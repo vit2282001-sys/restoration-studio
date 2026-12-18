@@ -16,7 +16,7 @@ trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Restoration Studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp App/Info.plist "$app/Contents/Info.plist"
-for f in index.html style.css app.js seed.js locale.js portable.js activity.js; do cp "Resources/$f" "$app/Contents/Resources/$f"; done
+for f in index.html style.css app.js seed.js locale.js portable.js activity.js assistant.js; do cp "Resources/$f" "$app/Contents/Resources/$f"; done
 if [[ -f Resources/icon.png ]]; then
   mkdir "$tmp/AppIcon.iconset"
   for n in 16 32 128 256 512; do
@@ -29,7 +29,7 @@ fi
 echo "Сборка приложения для $(uname -m)…"
 xcrun clang++ -std=c++17 -O2 -target "$(uname -m)-apple-macos13.0" App/WordBinary.cpp -o "$app/Contents/MacOS/WordBinary"
 codesign --force --sign - "$app/Contents/MacOS/WordBinary"
-xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" -framework Cocoa -framework WebKit -framework Security App/main.swift App/SourceImporter.swift App/LocalEditor.swift -o "$app/Contents/MacOS/RestorationStudio"
+xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" -framework Cocoa -framework WebKit App/main.swift App/SourceImporter.swift App/LocalEditor.swift -o "$app/Contents/MacOS/RestorationStudio"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" == "--build-only" ]]; then
