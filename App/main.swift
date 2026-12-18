@@ -164,6 +164,16 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     }
     private func export(_ id: String, _ p: [String: Any]) throws {
         let filename = try str(p, "filename"), text = try str(p, "text")
+        let bytes: Data
+        if p["docx"] as? Bool == true {
+            guard filename.hasSuffix(".docx"), let data = Data(base64Encoded: text),
+                  data.starts(with: [0x50, 0x4b, 0x03, 0x04]) else {
+                throw StudioError.message("Не удалось сформировать DOCX.")
+            }
+            bytes = data
+        } else {
+            bytes = Data(text.utf8)
+        }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = URL(fileURLWithPath: filename).lastPathComponent
         panel.canCreateDirectories = true
@@ -171,7 +181,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         panel.beginSheetModal(for: window) { response in
             do {
                 guard response == .OK, let url = panel.url else { self.reply(id, .success(false)); return }
-                try Data(text.utf8).write(to: url, options: [.atomic])
+                try bytes.write(to: url, options: [.atomic])
                 self.reply(id, .success(true))
             } catch { self.reply(id, .failure(error)) }
         }
