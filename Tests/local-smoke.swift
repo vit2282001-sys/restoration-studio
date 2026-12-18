@@ -22,6 +22,13 @@ struct Smoke {
         }
         check("status") { value in
             guard (value as? Bool) == true else { fail("Загрузите " + model + " в редакторе.") }
+            check("chat") { answer in
+                guard let response = answer as? String, !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { fail("Чат не вернул ответ.") }
+                print("Локальный чат ответил.")
+                testEditor()
+            }
+        }
+        func testEditor() {
             check("review") { result in
                 guard let text = result as? String,
                       let obj = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String:Any],

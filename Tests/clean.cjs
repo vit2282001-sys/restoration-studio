@@ -6,6 +6,7 @@ const ctx=vm.createContext({window:{},document:{documentElement:{dataset:{}},que
 vm.runInContext(fs.readFileSync(path.join(root,"seed.js"),"utf8"),ctx);
 vm.runInContext(fs.readFileSync(path.join(root,"locale.js"),"utf8"),ctx);
 vm.runInContext(fs.readFileSync(path.join(root,"activity.js"),"utf8"),ctx);
+vm.runInContext(fs.readFileSync(path.join(root,"assistant.js"),"utf8"),ctx);
 const src=fs.readFileSync(path.join(root,"app.js"),"utf8").split("(async()=>{try{await loadPreferences();let saved=await call")[0];
 vm.runInContext(src,ctx);
 const test=s=>vm.runInContext(s,ctx);
