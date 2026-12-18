@@ -48,7 +48,7 @@ struct NativeImportTest {
         let id = result["archiveID"] as! String
         check(bytes > 25_000_000, "large real extracted text passes former limit")
         check((result["text"] as! String).utf8.count <= SourceImporter.inlineLimit, "bounded preview")
-        check((result["method"] as! String).contains("без изображений"), "direct DOCX path")
+        check((result["method"] as? String)?.hasPrefix("DOCX") == true, "direct DOCX path")
         let full = try SourceImporter.archiveURL(id, folder: dataFolder)
         let actual = (try full.resourceValues(forKeys: [.fileSizeKey])).fileSize
         check(actual == bytes, "full text retained")
@@ -61,6 +61,10 @@ struct NativeImportTest {
             concatenated.append(contentsOf: str.utf8)
         }
         let fullData = try Data(contentsOf: full)
+        // Match the fixture body exactly, excluding ZIP metadata and media bytes.
+        let expectedParagraph = String(repeating: text, count: 250) + "\n"
+        let expected = String(repeating: expectedParagraph, count: 1600) + "КОНЕЦ-ПАСПОРТА\n"
+        check(fullData == Data(expected.utf8), "exact DOCX body without embedded media")
         check(concatenated == fullData, "all chunks reproduce complete source")
         check(String(decoding: concatenated.suffix(100), as: UTF8.self).contains("КОНЕЦ-ПАСПОРТА"), "last text retained")
         let second = try SourceImporter.extract(archive, folder: dataFolder)
