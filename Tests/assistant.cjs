@@ -2,7 +2,7 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const root=path.resolve(__dirname,"../Resources");
 const el={},get=k=>el[k]??={innerHTML:"",value:"",dataset:{},classList:{add(){},remove(){}},focus(){},select(){},showModal(){},close(){}};
 const calls=[], copied=[];
-const ctx=vm.createContext({window:{},document:{documentElement:{dataset:{}},querySelector:get,addEventListener(){}},
+const ctx=vm.createContext({TextEncoder,window:{},document:{documentElement:{dataset:{}},querySelector:get,addEventListener(){}},
  setTimeout:(f,t)=>setTimeout(f,t).unref(),clearTimeout,AbortController,console,navigator:{clipboard:{writeText:async text=>copied.push(text)}},
  fetch:async(url,opt)=>{
   assert.ok(["http://127.0.0.1:11434/api/tags","http://127.0.0.1:11434/api/chat"].includes(url));
@@ -47,5 +47,43 @@ const run=s=>vm.runInContext(s,ctx);
  run('modal=(title,desc,body,submit)=>submit()');
  await run('assistantAction("clearChat",{})');assert.equal(run("transcript()"),"");
  assert.equal(copied.length,1);
+ run('assistantDoc="one";const reportOne=getDoc("one");reportOne.title="Тест & краски";reportOne.sourceText="Музей: АБВ\\nРазмеры: 60 × 40 см\\nВладелец: А\\nВладелец: Б";reportOne.form={museum:"Введено",paint:"Линия > 1\\nПроверка"}');
+ assert.equal(run("suggestions(reportOne).size"),"60 × 40 см");
+ assert.equal(run("suggestions(reportOne).owner"),undefined);
+ assert.equal(run("suggestions(reportOne).museum"),undefined);
+ assert.match(run("draftPanel(reportOne)"),/Скачать Word/);
+ assert.match(run("draftText(reportOne)"),/\[уточнить\]/);
+ const documentBytes=run("wordDraft(reportOne)");
+ assert.equal(documentBytes[0],80);assert.equal(documentBytes[1],75);
+ if(process.env.DOCX_SAMPLE)fs.writeFileSync(process.env.DOCX_SAMPLE,run('wordDraft({title:""})'));
+ const original="BEGIN"+"a".repeat(4394)+"🎨"+"Б".repeat(24300)+"END";
+ ctx.original=original;
+ run('reportOne.sourceText=original;session().page=5;session().useText=true;session().draft="Термины"');
+ assert.equal(run('Array.from(reviewSlices(original)).join("")'),original);
+ const payloads=[];
+ ctx.mock=async(op,input)=>{if(op==="status")return true;payloads.push(input);return "Анализ".repeat(200)};
+ run('edCall=mock;const beforeFull=JSON.stringify(state)');
+ await run('doAction("reviewAll",{})');
+ const blocks=payloads.filter(x=>x.includes("Основной блок "));
+ assert.equal(blocks.length,7);
+ assert.equal(blocks.map(t=>t.split(/Основной блок \d+:\n/)[1]).join(''),original);
+ assert.ok(payloads.length>8);
+ assert.match(run('transcript()'),/Итоговая сводка/);
+ assert.equal(run('JSON.stringify(state)===beforeFull'),true);
+ const stored=["ПЕРВАЯ","СЕРЕДИНА","ПОСЛЕДНЯЯ"];
+ ctx.read=async(action,{index})=>({index,count:3,text:stored[index],bytes:Buffer.byteLength(stored.join(""))});
+ run('call=read;reportOne.sourceArchiveID="f".repeat(64);reportOne.sourceBytes=new TextEncoder().encode("ПЕРВАЯСЕРЕДИНАПОСЛЕДНЯЯ").length;session().turns=[];session().part={archiveID:reportOne.sourceArchiveID,text:"test",index:1}');
+ payloads.length=0;await run('reviewEntire()');
+ assert.ok(payloads[0].endsWith(stored[0])&&payloads[2].endsWith(stored[2]));
+ run('session().turns=[];edCall=async(op,input)=>{if(op==="status")return true;if(input.includes("Основной блок 2:"))stopped=true;return "1"}');
+ await run('reviewEntire()');
+ assert.match(run('transcript()'),/не завершена/);
+ assert.doesNotMatch(run('transcript()'),/Итоговая сводка/);
+ run('session().turns=[];reportOne.sourceArchiveID="";reportOne.sourceBytes=600000;edCall=mock');
+ await run('reviewEntire()');
+ assert.match(run('assistantNotice'),/только начало/);
+ payloads.length=0;await run('reviewEntire(true)');
+ assert.match(payloads[0],/Тест & краски/);assert.doesNotMatch(payloads[0],/BEGIN/);
+ console.log("PASS: seven sections, archive, final synthesis, incomplete review, template and DOCX");
  console.log("PASS: loopback chat simulation, isolation, excerpt limits, log redaction, cancellation and missing model");
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{server.closeAllConnections();server.close()});
