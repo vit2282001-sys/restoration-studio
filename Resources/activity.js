@@ -1,14 +1,14 @@
 // Report real completion only. An absent total means the OS or service gives no count.
 const taskNames={
  load:["Загрузка реестра","Loading register"],save:["Сохранение реестра","Saving register"],
- preferences:["Настройки интерфейса","Interface settings"],hasKey:["Проверка ключа","Checking key"],
- setKey:["Сохранение ключа","Saving key"],clearKey:["Удаление ключа","Removing key"],
+ preferences:["Настройки интерфейса","Interface settings"],
+
  importSource:["Импорт документа","Importing document"],refreshSource:["Обновление текста","Refreshing text"],
  readExtract:["Чтение фрагмента","Reading excerpt"],exportExtract:["Выгрузка полного текста","Exporting full text"],
  importBackup:["Чтение резервной копии","Reading backup"],export:["Экспорт файла","Exporting file"],
  chooseWord:["Выбор оригинала","Selecting original"],openWord:["Запуск Word","Opening Word"],
  openDataFolder:["Открытие папки","Opening folder"],open:["Открытие сайта","Opening site"],
- api:["Запрос к ChatGPT","ChatGPT request"],copy:["Копирование","Copying"],
+ chat:["Ответ локальной модели","Local response"],copy:["Копирование","Copying"],
  getOllama:["Открытие страницы Ollama","Opening Ollama site"],status:["Проверка Ollama","Checking Ollama"],
  pull:["Загрузка модели","Downloading model"],unload:["Выгрузка модели","Unloading model"],
  stop:["Остановка","Stopping"],rules:["Проверка по правилам","Checking rules"],review:["Проверка Qwen","Qwen review"],
@@ -52,5 +52,5 @@ async function call(action,payload={}){
   const cancel=["export","exportExtract","chooseWord","importBackup"].includes(action)&&!value;
   job.finish(cancel?"cancel":op==="status"&&!value?"missing":"done");
   return value;
- }catch(e){job.finish(op==="status"&&edStop?"cancel":"fail");throw e;}
+ }catch(e){job.finish((op==="status"||op==="chat")&&(assistantBusy?stopped:edStop)?"cancel":"fail");throw e;}
 }
