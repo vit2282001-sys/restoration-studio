@@ -11,7 +11,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check empty registry and user actions
-        run: node Tests/clean.cjs && node Tests/portable.cjs
+        run: node Tests/clean.cjs && node Tests/portable.cjs && node Tests/assistant.cjs
       - name: Test imports
         run: bash Проверить.command
       - name: Build and verify macOS bundle
@@ -30,6 +30,7 @@ jobs:
           persist-credentials: false
       - run: node Tests/clean.cjs
       - run: node Tests/portable.cjs
+      - run: node Tests/assistant.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Restoration-Studio-Windows
