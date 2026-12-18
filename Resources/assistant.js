@@ -90,7 +90,8 @@ function assistant(){
  '<aside><section class="panel"><h3>'+say("Контекст","Context")+'</h3><select style="width:100%" aria-label="Report" id="assistantDoc" '+dis+'><option value="">'+L("Без паспорта")+'</option>'+
  state.documents.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===assistantDoc?"selected":"")+'>'+esc(v.title)+'</option>').join("")+'</select>'+
  (d?'<p><label><input type="checkbox" id="useText" '+(s.useText?"checked ":"")+dis+'> '+say("Включить текст","Include text")+'</label></p>'+
- (archiveFor(d)?'<p class="notice">'+(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
+ (s.useText?'<div style="margin:12px 0">'+b(say("Проверить весь паспорт","Review entire report"),"reviewAll","btn primary")+'<p class="note">'+say("Все блоки источника по порядку, затем общая сводка. Стрелки ниже нужны только для отдельного вопроса.","All source sections in order, then a summary. Arrows below apply only to single questions.")+'</p></div>':"")+
+ (archiveFor(d)?'<p class="notice">' +(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
  (s.useText&&page.count>1?'<div class="flex">'+b("←","prevPage")+say("Фрагмент ","Excerpt ")+(s.page+1)+" / "+page.count+b("→","nextPage")+'</div>':"")+
  '<details><summary>'+say("Проверить контекст","Review context")+'</summary><pre class="prompt-preview">'+esc(localContext())+'</pre></details>':"")+'</section>'+
  '<section class="panel"><h3>'+say("Модель на компьютере","On-device model")+'</h3><select id="localModel" aria-label="Model" '+dis+'>'+opts({"qwen3:4b":"Qwen3 4B","qwen3:8b":"Qwen3 8B"},model)+'</select>'+
@@ -150,3 +151,104 @@ document.addEventListener("change",e=>{
  if(t.id==="useText"){session().useText=t.checked;render();}
  if(t.id==="localModel"){state.editorModel=t.value;assistantNotice="";update();}
 });
+
+// Read the complete stored source, independently of the fragment shown in chat.
+function* reviewSlices(text){
+ let pos=0;
+ while(pos<text.length){
+  let end=Math.min(pos+4400,text.length);
+  if(end<text.length){
+   const tail=text.slice(pos+3100,end);
+   let cut=tail.lastIndexOf("\n");
+   if(cut<0)cut=tail.lastIndexOf(" ");
+   if(cut>=0)end=pos+3100+cut+1;
+   if(/[\uDC00-\uDFFF]/.test(text[end]))end--;
+  }
+  yield text.slice(pos,end);pos=end;
+ }
+}
+async function* allSource(d,template){
+ if(template){yield template;return;}
+ if(!archiveFor(d)){
+  if(d.sourceBytes>400000)throw Error(say("В копии есть только начало. Импортируйте оригинал.","Only a preview is available. Import the original."));
+  yield d.sourceText||"";return;
+ }
+ const archiveID=d.sourceArchiveID;
+ let count=1;
+ for(let index=0;index<count;index++){
+  const part=await call("readExtract",{archiveID,index});
+  if(!part||part.index!==index||!Number.isSafeInteger(part.count)||part.count<=index||
+    (index&&count!==part.count)||typeof part.text!=="string"||!part.text.length||
+    (d.sourceBytes&&part.bytes!==d.sourceBytes))throw Error(say("Не удалось прочитать все части.","Incomplete archive."));
+  count=part.count;yield part.text;
+ }
+}
+async function reviewEntire(useTemplate=false){
+ if(assistantBusy||edBusy||sourceBusy)throw Error(say("Дождитесь окончания текущей операции.","Wait for the current operation."));
+ const d=getDoc(assistantDoc);if(!d)throw Error(say("Выберите паспорт.","Select a report."));
+ const s=session(),model=edModel(),title=d.title,template=useTemplate?draftText(d):"";
+ const archive=d.sourceArchiveID,initial=d.sourceText,question=s.draft.trim();
+ const label=useTemplate?say("Проверка черновика","Draft review"):say("Проверка всего паспорта","Full report review");
+ const request=(!useTemplate&&question)||say("Проверь терминологию, сохранность, обоснование работ и оформление.","Check terminology, condition, rationale and formatting.");
+ const job=beginTask("whole");
+ let previous="",reviewed=0,complete=false,received=0;
+ const notes=[];
+ assistantBusy="whole";stopped=false;
+ function check(){
+  if(stopped)throw Error(say("Остановлено.","Stopped."));
+  if(getDoc(d.id)!==d||(!template&&(d.sourceArchiveID!==archive||d.sourceText!==initial))||(template&&draftText(d)!==template))
+   throw Error(say("Текст изменился. Запустите проверку заново.","Text changed. Start again."));
+ }
+ function show(msg){assistantNotice=msg;if(view==="assistant")render();}
+ async function ask(prompt){
+  check();
+  const result=await edCall("chat",prompt);
+  check();must(result,say("Модель не вернула ответ.","Empty response."));return result.trim();
+ }
+ try{
+  show(say("Подключение к модели…","Checking model…"));
+  if(!template&&(!archive&&!initial?.trim()))throw Error(say("Сначала импортируйте текст во вкладке «Источник».","Import a source document first."));
+  if(!await edCall("status"))throw Error(say("Сначала загрузите модель.","Download the model first."));
+  const bytes=template?0:archive?d.sourceBytes:0;
+  const total=bytes||String(template||initial||"").length;
+  const lang=language==="en"?"Answer in English.":"Ответь по-русски.";
+  const base=lang+" "+label+" · "+title.slice(0,180)+"\n"+request.slice(0,1600);
+  for await(const text of allSource(d,template)){
+   check();
+   if(unreadable(text))throw Error(say("Нечитаемый текст. Обновите источник.","Unreadable text. Refresh the source."));
+   for(const piece of reviewSlices(text)){
+    check();
+    if(total)job.count(Math.floor(100*received/total),100);
+    show(say("Анализ текста · блок ","Reading section ")+(reviewed+1));
+    const result=await ask(base+"\nРазбери только основной блок. Приведи короткие точные цитаты, наблюдения и конкретные правки. Отличай гипотезы от фактов и план от выполненных работ. Сохрани ключевые сведения о дефектах, программе и результате для сопоставления. До 900 знаков. Не выдумывай недостающие сведения.\nКонец предыдущего блока для связи:\n"+previous+"\nОсновной блок "+(reviewed+1)+":\n"+piece);
+    notes.push("§"+(++reviewed)+"\n"+result);
+    received+=bytes?new TextEncoder().encode(piece).length:piece.length;
+    previous=piece.slice(-240);
+   }
+  }
+  if(!reviewed||(!template&&!archive&&!initial?.trim())||(total&&received!==total))throw Error(say("Полный текст недоступен. Импортируйте оригинал.","Full text unavailable. Import the original."));
+  show(say("Сопоставление разделов и подготовка заключения…","Comparing sections and preparing findings…"));
+  job.count(0,0);
+  let summaries=notes.flatMap(note=>Array.from(reviewSlices(note)));
+  const instruction="\nСопоставь выводы из разных блоков. Выдели противоречия между сохранностью, программой и журналом работ, пробелы, ошибки терминологии и оформления. Указывай номера блоков. Не подтверждай подписи, работы и проверки. Это замечания к тексту.\n";
+  while(summaries.join("\n").length>6600){
+   const reduced=[];
+   for(let i=0;i<summaries.length;i+=2){
+    const group=summaries.slice(i,i+2);
+    if(group.length===1&&group[0].length<=1600){reduced.push(group[0]);continue;}
+    const digest=await ask(base+instruction+"Промежуточная сводка до 1200 знаков.\n"+group.join("\n"));
+    reduced.push(digest.slice(0,1600));
+   }
+   summaries=reduced;
+  }
+  const summary=await ask(base+instruction+summaries.join("\n"));
+  s.turns.push({role:"user",text:label+"\n"+request},{role:"assistant",model,text:notes.join("\n\n")+"\n\n"+say("Итоговая сводка","Overall findings")+"\n"+summary});
+  if(!useTemplate)s.draft="";complete=true;
+  assistantNotice=say("Весь текст обработан. Блоков — ","All text processed. Sections reviewed: ")+reviewed+say(". Сверьте замечания с оригиналом.",". Verify against the original.");
+ }catch(e){
+  assistantNotice=say("Проверка не завершена. Обработано блоков — ","Incomplete review. Sections reviewed: ")+reviewed+". "+(stopped?say("Остановлено.","Stopped."):e.message);
+  if(notes.length)s.turns.push({role:"user",text:label+"\n"+request},{role:"assistant",model,text:assistantNotice+"\n\n"+notes.join("\n\n")});
+ }finally{
+  job.finish(complete?"done":stopped?"cancel":"fail");assistantBusy="";if(view==="assistant")render();
+ }
+}

@@ -27,7 +27,7 @@ async function browserCall(action,p){
  if(action==="save"){localStorage.setItem("restoration-studio-community-v1",JSON.stringify(p.state));return true;}
  if(action==="copy"){await navigator.clipboard.writeText(p.text);return true;}
 
- if(action==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([p.text],{type:"text/plain;charset=utf-8"}));a.download=p.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true;}
+ if(action==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([p.docx?Uint8Array.from(atob(p.text),x=>x.charCodeAt(0)):p.text],{type:p.docx?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));a.download=p.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true;}
  if(action==="importBackup")return new Promise((resolve,reject)=>{let i=document.createElement("input");i.type="file";i.accept=action==="importBackup"?".json":".txt,.md";i.onchange=async()=>{try{resolve(i.files?.[0]?{name:i.files[0].name,text:await i.files[0].text()}:null)}catch(e){reject(e)}};i.oncancel=()=>resolve(null);i.click();});
  throw new Error(L("Эта функция доступна в собранном приложении macOS."));
 }
@@ -41,6 +41,7 @@ function validate(s){
  const ids=new Set();
  for(const d of s.documents){
   if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||!physical[d.physical]||!stages[d.stage]||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
+  if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.values(d.form).some(x=>typeof x!=="string"||x.length>40000)))throw Error(say("Некорректный шаблон.","Invalid report template."));
   if(d.sourceArchiveID!==undefined&&d.sourceArchiveID!==""&&!/^[a-f0-9]{64}$/.test(d.sourceArchiveID))throw new Error(L("Некорректная ссылка на полный текст."));
   if(d.sourceBytes!==undefined&&(!Number.isSafeInteger(d.sourceBytes)||d.sourceBytes<0||d.sourceBytes>1e9))throw new Error(L("Некорректный размер текста."));
   if(d.sourceBookmark!==undefined&&(typeof d.sourceBookmark!=="string"||d.sourceBookmark.length>280000))throw new Error(L("Некорректная привязка оригинала."));
@@ -119,15 +120,16 @@ function renderSource(d){
 }
 function renderDoc(d){
  const checkCount=d.checks.filter(c=>c.done).length;
- const tabs={issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
+ const tabs={form:say("Шаблон","Template"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
  let body="";
+ if(tab==="form")body=draftPanel(d);
  if(tab==="issues")body=issueList([d]);
  if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
  let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
  body+='</div>';}
  if(tab==="source")body=renderSource(d);
  if(tab==="audit"){body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+ (d.audit.length?d.audit.map(a=>'<div class="audit"><b>'+esc(new Date(a.time).toLocaleString((language==="en"?"en-GB":"ru-RU")))+'</b><br>'+esc(a.action)+'</div>').join(""):L('<div class="empty">Пользовательские изменения ещё не внесены.</div>'))+'</div>';}
- return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Спросить локально","Ask locally"),"askDoc","btn primary"))+
+ return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button(say("Шаблон Word","Word template"),"tab","btn secondary",'data-id="form"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Спросить локально","Ask locally"),"askDoc","btn primary"))+
  '<div class="panel"><div class="flex space-between"><div class="inline-summary">'+chip(physical[d.physical])+chip(stages[d.stage])+'</div><span class="tiny muted">'+openIssues(d).length+L(' открытых замечаний</span></div><p style="margin:5px 0 0">')+esc(d.statusEvidence==="Новый паспорт: этапы пока не подтверждены."?L(d.statusEvidence):d.statusEvidence)+'</p>'+(d.stage==="signed"?L('<p class="note" style="margin:8px 0 0">Статус подтверждён вручную. Замечания и чек-лист ведутся отдельно.</p>'):"")+'</div>'+
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Этапы реставрации и оформления</h3>')+button(L("Править"),"editMilestones","btn small")+'</div>'+d.milestones.map(m=>'<div class="milestone"><strong>'+esc(L(m.label))+'</strong>'+chip(milestones[m.status])+'<p>'+esc(m.evidence==="Не подтверждено."?L(m.evidence):m.evidence)+'</p></div>').join("")+'</div>'+
  L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
@@ -246,13 +248,21 @@ function report(){let out=L("# Контроль готовности реста�
 async function exportFile(filename,text){if(await call("export",{filename,text}))toast(L("Экспорт сохранён."));}
 
 async function doAction(a,el){
+ if(a==="reviewAll")return reviewEntire();
+ if(a==="autoForm")return autoForm(getDoc());
+ if(a==="wordForm")return exportDraft(getDoc());
+ if(a==="reviewForm"){
+  if(assistantBusy||edBusy||sourceBusy)throw Error(say("Дождитесь текущей операции.","Wait for the current operation."));
+  selectReport(getDoc().id);
+  return reviewEntire(true);
+ }
  if(["openLog","copyLog","saveLog","closeLog","appendDraft","appendContext","askLocal","testLocal","pullLocal","stopLocal","clearChat","nextPage","prevPage"].includes(a))return assistantAction(a,el);
  const id=el.dataset.id,d=getDoc(id||view),i=d?.issues.find(i=>i.id===el.dataset.issue);
  if(a.startsWith("ed-"))return edAction(a.slice(3),el);
  switch(a){
  case "nav":nav(id);break;
  case "allIssues":case "settings":case "assistant":nav(a);break;
- case "tab":tab=id;render();break;
+ case "tab":tab=id;render();if(id==="form")$(".tabs")?.scrollIntoView?.({block:"start"});break;
  case "addDoc":newDoc();break;
  case "editDoc":editDoc(d);break;
  case "markSigned":markSigned(d);break;
@@ -453,4 +463,117 @@ document.addEventListener("change",e=>{
  if(t.id==="edModel"){assistantNotice="";state.editorModel=t.value;edMessage="";update();}
  if(t.id==="edEnabled"){state.localEnabled=t.checked;if(!t.checked)edCall("unload").catch(()=>{});update();}
 });
+// Draft fields are separate from the imported text, evidence, and signature status.
+const formSections=[
+ ["Паспортные данные","Object details",[
+  ["museum","Организация","Institution"],["owner","Владелец","Owner"],["record","Номер паспорта","Report number"],["act","Акт приёма и дата","Intake record and date"],
+  ["materials","Материал и техника","Materials and technique"],["size","Размеры с единицами измерения","Dimensions with units"],["conservator","Реставратор","Conservator"],["supervisor","Руководитель","Supervisor"]]],
+ ["Описание произведения","Description",[
+  ["image","Композиция, сюжет, колорит","Composition, subject, palette"],["marks","Подписи, надписи, маркировки","Inscriptions and markings"],["history","Бытование и прежние вмешательства","Provenance and previous treatments"]]],
+ ["Сохранность до реставрации","Condition before treatment",[
+  ["support","Подрамник, основа и кромки","Stretcher, support and edges"],["ground","Грунт и связь с основой","Ground and adhesion"],["paint","Красочный слой, локализация и размеры повреждений","Paint layer, damage location and extent"],["varnish","Покровный слой и загрязнения","Coating and surface deposits"]]],
+ ["Исследования и программа","Examination and proposal",[
+  ["research","Метод, участок, результаты проб и ссылки на протоколы","Methods, test areas, results and records"],["rationale","Дефект, цель вмешательства и обоснование метода","Damage, treatment goal and rationale"],["plan","Предлагаемые мероприятия","Proposed treatment"],["approval","Решение совета и согласованные изменения","Approvals and revisions"]]],
+ ["Ход реставрации","Treatment record",[
+  ["work","Только выполненные операции по журналу. Дата, участок, состав, концентрация, режим, результат, исполнитель","Completed work only. Date, site, materials, concentration, method, result, conservator"],["deviation","Отклонения от программы и причины","Changes and reasons"]]],
+ ["Итоги и приложения","Outcome and attachments",[
+  ["after","Состояние после работ и оставшиеся особенности","Condition after treatment and remaining issues"],["photos","Фотофиксация до, в процессе и после. Номера и подписи","Before, during and after photographs. IDs and captions"],["storage","Рекомендации по хранению и экспонированию","Storage and display recommendations"],["returnAct","Акт возврата и дата","Return record and date"]]]
+];
+const draftFields=formSections.flatMap(section=>section[2]);
+const identity=d=>[[say("Название","Title"),d.title],[say("Автор / атрибуция","Artist / attribution"),d.subtitle],[say("Датировка","Date"),d.year],[say("Инвентарный номер","Inventory number"),d.inventory]];
+const formValue=(d,k)=>typeof d.form?.[k]==="string"?d.form[k]:"";
+const missing=()=>say("[уточнить]","[to verify]");
+function draftRows(d){
+ const rows=[["title",say("Реставрационный паспорт","Conservation report")],["draft",say("РАБОЧИЙ ЧЕРНОВИК · СТАНКОВАЯ ЖИВОПИСЬ","WORKING DRAFT · EASEL PAINTING")]];
+ formSections.forEach(([ru,en,fields],i)=>{
+  rows.push(["heading",(i+1)+". "+say(ru,en)]);
+  if(!i)for(const [label,value] of identity(d))rows.push(["field",label,value||missing()]);
+  for(const [key,r,e] of fields)rows.push(["field",say(r,e),formValue(d,key).trim()||missing()]);
+ });
+ rows.push(["heading",say("Подписи","Signatures")],["line",say("Реставратор","Conservator")+" __________________   "+say("Дата","Date")+" __________"],
+ ["line",say("Руководитель","Supervisor")+" __________________   "+say("Дата","Date")+" __________"]);
+ return rows;
+}
+const draftText=d=>draftRows(d).map(r=>r.slice(1).join(" — ")).join("\n\n");
+function suggestions(d){
+ const found={},aliases={museum:"организация|музей|учреждение",owner:"владелец|собственник",record:"номер паспорта|паспорт №",materials:"материал и техника|материалы и техника|техника и материал",size:"размеры|размер произведения|размеры произведения",conservator:"реставратор|художник-реставратор",supervisor:"руководитель|научный руководитель"};
+ for(const [key,pattern] of Object.entries(aliases)){
+  if(formValue(d,key).trim())continue;
+  const re=new RegExp("^[ \\t]*(?:"+pattern+")[ ]*(?::[ \\t]*|\\t+)([^\\r\\n\\t]{1,180})[ ]*$","gimu");
+  const values=[...new Set(Array.from((d.sourceText||"").slice(0,30000).matchAll(re),m=>m[1].trim()).filter(x=>/[а-яёa-z0-9]/iu.test(x)))];
+  if(values.length===1)found[key]=values[0];
+ }
+ return found;
+}
+function draftPanel(d){
+ const suggested=suggestions(d);
+ return '<section class="panel"><div class="section-title"><h3>'+say("Рабочий паспорт","Working report")+'</h3>'+chip([say("Черновик","Draft"),"amber"])+'</div><p class="note">'+
+ say("Реквизиты связаны с карточкой. Остальные поля сохраняются отдельно. В Word незаполненные поля отмечаются [уточнить].","Object details follow the record. Other fields are kept separately. Empty fields are marked [to verify] in Word.")+'</p>'+
+ '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
+ '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
+ (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
+ button(say("Проверить черновик целиком","Review full draft"),"reviewForm","btn secondary")+
+ button(say("Скачать Word","Export Word"),"wordForm","btn primary")+'</div>'+
+ formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
+ '<p class="note">'+say("Подписи и даты подписания остаются пустыми. Шаблон не заменяет утверждённую форму учреждения.","Signature and signing date lines stay blank. This working template does not replace an institutional form.")+'</p></section>';
+}
+function autoForm(d){
+ const fields=Object.entries(suggestions(d));
+ modal(say("Реквизиты из источника","Source details"),say("Отметьте только проверенные значения. Поиск выполняется в начале текста.","Select verified values only. The beginning of the text is searched."),fields.map(([k,val])=>{
+  const [,ru,en]=draftFields.find(f=>f[0]===k);
+  return '<p><label><input type="checkbox" name="'+k+'"> <b>'+say(ru,en)+'</b> · '+esc(val)+'</label></p>';
+ }).join(""),selected=>{
+  d.form={...d.form};for(const [k,v] of fields)if(selected[k]&&!formValue(d,k).trim())d.form[k]=v;
+  update();
+ });
+}
+document.addEventListener("input",e=>{
+ const key=e.target.dataset?.form,d=getDoc();
+ if(!key||!d||tab!=="form"||!draftFields.some(f=>f[0]===key))return;
+ d.form={...d.form,[key]:e.target.value};persist();
+});
+
+// Minimal OOXML package, stored ZIP entries with CRC-32. No macros or external relationships.
+function packWord(parts){
+ const enc=new TextEncoder(),chunks=[],directory=[];
+ const u16=n=>new Uint8Array([n,n>>>8]),u32=n=>new Uint8Array([n,n>>>8,n>>>16,n>>>24]);
+ let offset=0;
+ for(const [path,xml] of Object.entries(parts)){
+  const name=enc.encode(path),data=enc.encode(xml);let crc=-1;
+  for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  const common=[u16(20),u16(0),u16(0),u16(0),u16(33),u32(~crc),u32(data.length),u32(data.length),u16(name.length),u16(0)];
+  chunks.push(u32(0x04034b50),...common,name,data);
+  directory.push(u32(0x02014b50),u16(20),...common,u16(0),u16(0),u16(0),u32(0),u32(offset),name);
+  offset+=30+name.length+data.length;
+ }
+ const count=Object.keys(parts).length;
+ chunks.push(...directory,u32(0x06054b50),u32(0),u16(count),u16(count),u32(directory.reduce((n,a)=>n+a.length,0)),u32(offset),u16(0));
+ const out=new Uint8Array(chunks.reduce((n,a)=>n+a.length,0));let pos=0;
+ for(const a of chunks){out.set(a,pos);pos+=a.length;}
+ return out;
+}
+function wordDraft(d){
+ const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns="http://schemas.openxmlformats.org";
+ function run(text,bold=false,size=23,color="202B28"){
+  const safe=esc(String(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,"")).replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">');
+  return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+safe+'</w:t></w:r>';
+ }
+ const body=draftRows(d).map(([kind,label,value])=>{
+  const heading=kind==="heading"||kind==="title",center=kind==="title"||kind==="draft";
+  return '<w:p><w:pPr>'+(heading?'<w:keepNext/>':'')+'<w:spacing w:before="'+(heading?220:40)+'" w:after="100"/>'+(center?'<w:jc w:val="center"/>':'')+'</w:pPr>'+
+  (kind==="field"?run(label+" — ",true)+run(value,false,23,value===missing()?"816032":"202B28"):run(label,heading,kind==="title"?36:heading?28:22,"20594A"))+'</w:p>';
+ }).join("");
+ return packWord({
+ "[Content_Types].xml":xml+'<Types xmlns="'+ns+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+ "_rels/.rels":xml+'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+ns+'/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+ "word/document.xml":xml+'<w:document xmlns:w="'+ns+'/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1417" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>'
+ });
+}
+async function exportDraft(d){
+ const data=wordDraft(d);let raw="";
+ for(let i=0;i<data.length;i+=16384)raw+=String.fromCharCode(...data.subarray(i,i+16384));
+ const filename=(d.title.replace(/[\\/:*?"<>|]/g,"-").slice(0,80)||"Report")+say(" — черновик.docx"," — draft.docx");
+ if(await call("export",{filename,text:btoa(raw),docx:true}))toast(L("Экспорт сохранён."));
+}
+
 (async()=>{try{await loadPreferences();let saved=await call("load");if(saved)state=validate(saved);ready=true;render();}catch(e){beginTask("load").finish("fail");$("#main").innerHTML=L('<div class="panel"><h2>Не удалось загрузить локальные данные</h2><p>')+esc(e.message)+L('</p><p>Файл не изменён. Сохраните его копию и при необходимости восстановите резервную копию.</p>')+button(L("Импорт JSON"),"importBackup","btn primary")+'</div>';$("#sidebar").innerHTML=L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация живописи</h1></div></div>');}})();

@@ -43,3 +43,10 @@ body{display:flex;flex-direction:column}
 .job progress:indeterminate::-webkit-progress-bar{background:transparent}
 @keyframes busy{from{background-position:100% 0}to{background-position:-100% 0}}
 @media(prefers-reduced-motion:reduce){.job progress:indeterminate{animation:none}}
+
+.form-section{border-top:1px solid var(--line);padding:14px 0}
+.form-section summary{font-weight:650;color:var(--accent);cursor:pointer}
+.form-line{display:grid;gap:6px;margin:12px 0;font-weight:600;font-size:13px}
+.form-line textarea,.form-line input{width:100%;font-weight:400;font-size:14px}
+.form-section .pref-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.chat-log>.chat-msg{flex-shrink:0}

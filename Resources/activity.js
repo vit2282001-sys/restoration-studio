@@ -1,5 +1,6 @@
 // Report real completion only. An absent total means the OS or service gives no count.
 const taskNames={
+ whole:["Проверка всего текста","Full review"],
  load:["Загрузка реестра","Loading register"],save:["Сохранение реестра","Saving register"],
  preferences:["Настройки интерфейса","Interface settings"],
 
