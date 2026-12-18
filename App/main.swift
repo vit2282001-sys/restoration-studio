@@ -1,52 +1,12 @@
 import Cocoa
 import WebKit
-import Security
 import Foundation
 
 private let appName = "Restoration Studio"
-private let service = "com.restoration.studio.community.openai"
 
 enum StudioError: LocalizedError {
     case message(String)
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
-}
-
-final class Keychain {
-    private static let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: service,
-        kSecAttrAccount as String: "OpenAI"
-    ]
-    static func get() throws -> String? {
-        var q = query
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(q as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data,
-              let value = String(data: data, encoding: .utf8) else {
-            throw StudioError.message("Не удалось прочитать Связку ключей (\(status)).")
-        }
-        return value
-    }
-    static func set(_ key: String) throws {
-        let data = Data(key.utf8)
-        let changes = [kSecValueData as String: data]
-        var status = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
-        if status == errSecItemNotFound {
-            var add = query
-            add[kSecValueData as String] = data
-            status = SecItemAdd(add as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw StudioError.message("Не удалось сохранить API-ключ (\(status)).") }
-    }
-    static func clear() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw StudioError.message("Не удалось удалить API-ключ (\(status)).")
-        }
-    }
 }
 
 final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
@@ -169,26 +129,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 guard bytes.count <= 30_000_000 else { throw StudioError.message("Реестр превышает 30 МБ. Экспортируйте архив.") }
                 try bytes.write(to: try appData, options: [.atomic])
                 reply(id, .success(true))
-            case "hasKey": reply(id, .success(try Keychain.get() != nil))
-            case "setKey":
-                let key = try str(payload, "key").trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !key.isEmpty && key.count < 4096 else { throw StudioError.message("Некорректный ключ.") }
-                try Keychain.set(key)
-                reply(id, .success(true))
-            case "clearKey": try Keychain.clear(); reply(id, .success(true))
             case "copy":
                 let text = try str(payload, "text")
                 NSPasteboard.general.clearContents()
                 guard NSPasteboard.general.setString(text, forType: .string) else { throw StudioError.message("Не удалось скопировать запрос.") }
-                reply(id, .success(true))
-            case "open":
-                let raw = try str(payload, "url")
-                guard let url = URL(string: raw), url.scheme == "https",
-                      let host = url.host, ["chatgpt.com", "platform.openai.com"].contains(host),
-                      url.user == nil, url.password == nil, (url.port == nil || url.port == 443) else {
-                    throw StudioError.message("Разрешены только ссылки ChatGPT и OpenAI.")
-                }
-                guard NSWorkspace.shared.open(url) else { throw StudioError.message("Не удалось открыть ссылку.") }
                 reply(id, .success(true))
             case "export": try export(id, payload)
             case "importBackup": openFile(id, source: false)
@@ -213,7 +157,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 reply(id, .success(true))
             case "localEditor": try LocalEditor.shared.run(payload) { self.reply(id, $0) }
             case "getOllama": reply(id, .success(NSWorkspace.shared.open(URL(string: "https://ollama.com/download/mac")!)))
-            case "api": try api(id, payload)
+
             default: throw StudioError.message("Неизвестная команда.")
             }
         } catch { reply(id, .failure(error)) }
@@ -319,47 +263,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             }
         }
     }
-    private func api(_ id: String, _ p: [String: Any]) throws {
-        guard let key = try Keychain.get() else { throw StudioError.message("API-ключ не настроен.") }
-        let model = try str(p, "model"), prompt = try str(p, "prompt")
-        guard !model.isEmpty, model.count <= 100, !prompt.isEmpty, prompt.utf8.count <= 650_000 else {
-            throw StudioError.message("Проверьте модель и объём контекста.")
-        }
-        let requestBody: [String: Any] = ["model": model, "input": prompt, "store": false, "max_output_tokens": 4000]
-        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!, timeoutInterval: 150)
-        request.httpMethod = "POST"
-        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: requestBody)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForResource = 170
-        let session = URLSession(configuration: configuration)
-        session.dataTask(with: request) { data, response, error in
-            defer { session.finishTasksAndInvalidate() }
-            do {
-                if let error = error { throw error }
-                guard let http = response as? HTTPURLResponse, let data = data else { throw StudioError.message("Нет ответа API.") }
-                let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-                guard (200..<300).contains(http.statusCode) else {
-                    let msg = (obj["error"] as? [String: Any])?["message"] as? String ?? "Проверьте доступ, модель и баланс."
-                    // Don't echo the user's API key even if a server message contains it.
-                    throw StudioError.message("HTTP \(http.statusCode): " + msg.replacingOccurrences(of: key, with: "[ключ скрыт]"))
-                }
-                var texts: [String] = []
-                for item in obj["output"] as? [[String: Any]] ?? [] {
-                    for content in item["content"] as? [[String: Any]] ?? [] {
-                        if content["type"] as? String == "output_text", let text = content["text"] as? String { texts.append(text) }
-                        if content["type"] as? String == "refusal", let reason = content["refusal"] as? String { texts.append(reason) }
-                    }
-                }
-                if texts.isEmpty, let direct = obj["output_text"] as? String { texts.append(direct) }
-                guard !texts.isEmpty else { throw StudioError.message("API вернул ответ без текста. Проверьте модель и лимит.") }
-                var text = texts.joined(separator: "\n\n")
-                if obj["status"] as? String == "incomplete" { text += "\n\n[Ответ неполный: уточните запрос или модель.]"}
-                self.reply(id, .success(text))
-            } catch { self.reply(id, .failure(error)) }
-        }.resume()
-    }
+
 }
 
 let app = NSApplication.shared

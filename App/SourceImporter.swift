@@ -145,7 +145,7 @@ enum SourceImporter {
         } else if binary {
             guard let helper = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("WordBinary"),
                   fm.isExecutableFile(atPath: helper.path) else {
-                throw StudioError.message("Отсутствует модуль чтения DOC. Повторите установку версии 1.4.0.")
+                throw StudioError.message("Отсутствует модуль чтения DOC. Повторите установку версии 1.6.0.")
             }
             do {
                 try capture(helper.path, [url.path], to: output)
@@ -192,7 +192,7 @@ enum SourceImporter {
             "fingerprint": digest, "bookmark": (try? bookmark(url)) ?? ""
         ]
         // Long extracts are kept separately. The user can read them in bounded
-        // chunks, export the full TXT, or use one excerpt in a ChatGPT request.
+        // chunks, export the full TXT, or use one excerpt in the local assistant.
         if textBytes > inlineLimit {
             let archive = folder.appendingPathComponent(digest + ".txt")
             if !fm.fileExists(atPath: archive.path) {
