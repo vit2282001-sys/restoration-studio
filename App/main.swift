@@ -204,8 +204,6 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 let url = try appData.deletingLastPathComponent()
                 guard NSWorkspace.shared.open(url) else { throw StudioError.message("Не удалось открыть папку данных.") }
                 reply(id, .success(true))
-            case "localEditor": try LocalEditor.shared.run(payload) { self.reply(id, $0) }
-            case "getOllama": reply(id, .success(NSWorkspace.shared.open(URL(string: "https://ollama.com/download/mac")!)))
 
             default: throw StudioError.message("Неизвестная команда.")
             }
