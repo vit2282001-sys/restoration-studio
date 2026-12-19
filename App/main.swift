@@ -107,7 +107,8 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
 
     private func startReference() throws {
         let lang = englishUI ? "en" : "ru"
-        let theme = ["dark", "light"].first { $0 == UserDefaults.standard.string(forKey: "theme") } ?? "system"
+        let preferred = UserDefaults.standard.string(forKey: "theme") ?? "system"
+        let theme: String = ["dark", "light"].contains(preferred) ? preferred : "system"
         let settings = lang + "/" + theme + "/mac"
         if let child = referenceProcess, child.isRunning, requestedSettings == settings,
            let running = NSRunningApplication(processIdentifier: child.processIdentifier) {
