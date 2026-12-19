@@ -82,7 +82,8 @@ function assistant(){
  '<aside><section class="panel"><h3>'+say("Контекст","Context")+'</h3><select style="width:100%" aria-label="Report" id="assistantDoc" '+dis+'><option value="">'+L("Без паспорта")+'</option>'+
  state.documents.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===assistantDoc?"selected":"")+'>'+esc(v.title)+'</option>').join("")+'</select>'+
  (d?'<p><label><input type="checkbox" id="useText" '+(s.useText?"checked ":"")+dis+'> '+say("Включить текст","Include text")+'</label></p>'+
- (s.useText?'<div style="margin:12px 0">'+b(say("Проверить весь паспорт","Review entire report"),"deskFull","btn primary")+'<p class="note">'+say("Обрабатывается весь импортированный текст. Стрелки переключают только предпросмотр.","Full text is reviewed. Arrows only change the preview.")+'</p></div>':"")+
+ b(say("Открыть замечания","View findings")+" · "+openIssues(d).length,"deskIssues","btn secondary")+
+ (s.useText?'<div style="margin:12px 0">'+b(say("Проверить весь паспорт","Review entire report"),"deskFull","btn primary")+'<p class="note">'+say("Замечания сохраняются в паспорте. Локальная модель различает план, наблюдения и выполненные действия. Выводы требуют сверки.","Findings are saved with this report. Review the offline classifier’s suggestions.")+'</p></div>':"")+
  (archiveFor(d)?'<p class="notice">' +(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
  (s.useText&&page.count>1?'<div class="flex">'+b("←","prevPage")+say("Фрагмент ","Excerpt ")+(s.page+1)+" / "+page.count+b("→","nextPage")+'</div>':"")+
  '<details><summary>'+say("Проверить контекст","Review context")+'</summary><pre class="prompt-preview">'+esc(localContext())+'</pre></details>':"")+'</section>'+
@@ -204,71 +205,89 @@ function deskAnswer(query){
  if(!selected.length)return "Надёжного совпадения в справочнике нет. Проверьте первоисточник или уточните термин.\n\nТемы · "+deskCards.map(c=>c[0]).join(", ");
  return "Близкие темы справочника\n\n"+selected.map(([title,,note,id])=>title+" ["+id+"]\n"+note).join("\n\n")+"\n\n"+deskSources(selected.map(c=>c[3]));
 }
+function classifyRecord(text){
+ const scores=deskModel.bias.slice();
+ let hits=0;
+ for(const word of new Set(text.toLowerCase().match(/[а-яё]+/gu)||[])){
+  const w=deskModel.words[word];if(!w)continue;
+  hits++;w.forEach((v,i)=>scores[i]+=v);
+ }
+ const [a,b]=scores.slice().sort((x,y)=>y-x);
+ return hits&&a-b>=deskModel.margin?deskModel.labels[scores.indexOf(a)]:"unknown";
+}
 function deskState(){
- return {terms:new Set(),seen:new Set(),items:[],count:0,section:"",line:0,number:0,links:new Map()};
+ return {groups:new Map(),section:"",line:0,number:0};
 }
 function deskRead(s,text){
- const add=(quote,reason,ref="E",kind="Сверить")=>{
-  const key=quote+"|"+reason;
-  if(s.seen.has(key))return;
-  s.count++;
-  if(s.items.length>=60)return;
-  s.seen.add(key);
-  s.items.push({line:s.line,quote,reason,ref,kind});
- };
  for(const raw of text.split(/\r?\n/)){
   s.line++;
   const line=raw.trim();if(!line)continue;
   const heading=line.replace(/^\d{1,2}[. )]+/,"").toLowerCase();
-  if(/^(результаты (провед[её]нных|реставрации|работ)|итоги работ|состояние после|итоги и приложения)/u.test(heading)){s.section="result";s.results=true}
-  else if(/^(проведение реставрационных мероприятий|журнал работ|ход реставрации)/u.test(heading))s.section="journal";
+  if(/^(результаты (провед[её]нных|реставрации|работ)|итоги работ|состояние после|итоги и приложения)/u.test(heading))s.section="result";
+  else if(/^(проведение реставрационных мероприятий|журнал работ|ход реставрации|выполненные операции)/u.test(heading))s.section="journal";
   else if(/^(программа |план работ|предлагаемые мероприятия)/u.test(heading))s.section="plan";
-  else if(/^(рекомендации|приложени|наблюдения за|заключение реставрационного|состояние памятника при|изменения программы)/u.test(heading))s.section="";
- for(let i=0;i<deskCards.length;i++)if(deskCards[i][4].test(line)){
-   s.terms.add(i);
-   if(s.section&&deskCards[i][3]!=="A"){
-    const hits=s.links.get(i)||{};
-    hits[s.section]??=s.line;s.links.set(i,hits);
-   }
+  else if(/^(состояние (памятника|произведения) (при|до)|описание сохранности|сохранность до)/u.test(heading))s.section="condition";
+  else if(/^поле карточки$/u.test(heading))s.section="";
+  else if(/^(рекомендации|приложени|наблюдения за|заключение реставрационного|изменения программы|решение совета|отклонения от программы|фотофиксация до)/u.test(heading))s.section="";
+  function add(rule,category,title,reason,pos,len,change=""){
+   let g=s.groups.get(rule);
+   if(!g){g={rule,category,title,reason,examples:[],count:0};s.groups.set(rule,g)}
+   g.count++;
+   if(g.examples.length>=20)return;
+   const start=Math.max(0,pos-40),end=Math.min(line.length,pos+Math.min(len,120)+40);
+   const excerpt=(start?"…":"")+line.slice(start,end)+(end<line.length?"…":"");
+   const sample="Строка "+s.line+" · «"+excerpt+"»"+(change?" → «"+change+"»":"");
+   if(!g.examples.includes(sample))g.examples.push(sample);
   }
-  if(s.section==="journal"&&/планируется|предстоит|будет выполнен/iu.test(line))add(line.slice(0,135),"Будущее время в журнале. Сверьте, описана ли выполненная операция или только намерение.","A");
-  const checks=[
-   [/кое-где|местами|в плохом состоянии|сильно поврежд[а-яё]*/iu,"Проверьте, указаны ли слой, участок и характер повреждения в этом или соседнем предложении.","E"],
-   [/привести в порядок|подкрасить|замазать|починить/iu,"Назовите документированную операцию и участок. Проверьте, совпадает ли термин с характером вмешательства.","A"],
-   [/первоначальный вид полностью восстановлен|полностью восстановлен первоначальный вид|как нов[а-яё]+/iu,"Сверьте основание для сравнения с первоначальным видом. Укажите наблюдаемые изменения и сохранившиеся особенности.","A"]
-  ];
-  for(const [re,reason,ref] of checks){
-   const match=line.match(re);if(!match)continue;
-   add(match[0],reason,ref);
+  for(const sentence of line.matchAll(/[^.!?;]+/gu)){
+   const t=sentence[0].split(" — ").at(-1).trim();
+   if(!t||!s.section)continue;
+   const type=classifyRecord(t),p=sentence.index+sentence[0].lastIndexOf(t);
+   if(["journal","result"].includes(s.section)&&type==="plan"&&/планируется|предстоит|запланировано|будет (провед|выполн)|намечено/iu.test(t)&&!/(?:^|\s)не\s|ранее|отмен|отлож/iu.test(t))
+    add("future-"+s.section,categories[2],"Будущее время в разделе «"+(s.section==="journal"?"Ход работ":"Результаты")+"»","Сверьте с журналом. Если это план, отделите его от выполненных операций. Результат указывайте только при наличии записи.",p,t.length);
+   if(s.section==="plan"&&type==="done"&&/выполнен|провед[её]?н|завершен/iu.test(t)&&!/(?:^|\s)не\s|после|ранее|будет|были|при условии/iu.test(t))
+    add("past",categories[2],"В программе описано выполненное действие","Уточните, это предварительная проба, основание для выбора метода или запись о ходе работ. Сверьте дату и раздел.",p,t.length);
+   if(s.section==="condition"&&type==="condition"&&/утрат|трещин|осыпани|шелушени|отставани/iu.test(t)&&!/[0-9]|слева|справа|вверху|внизу|верхн|нижн|право|лево|центр|угл|кромк|по всей|вдоль|на фоне|в зоне|в области|по периметру|картограмм/iu.test(line))
+    add("location",categories[1],"Уточнить локализацию повреждения","Проверьте соседние строки и схему. Если привязки нет, укажите участок и распространённость по данным осмотра.",p,t.length);
   }
-  if(s.items.length<60){
-   for(const [re,to,kind,reason] of edRules){
-    const m=line.match(new RegExp(re.source,re.flags.replace("g","")));if(!m)continue;
-    const change=to.replace(/\$(\d)/g,(_,n)=>m[Number(n)]||"");
-    if(m[0]!==change)add(m[0],reason+(change?" Вариант «"+change+"».":""),"",kind);
+  for(const [re,cat,title,reason] of [
+   [/кое-где|в плохом состоянии|сильно поврежд[а-яё]*/iu,1,"Общая оценка сохранности","Уточните наблюдаемые признаки повреждения и затронутый слой."],
+   [/привести в порядок|подкрасить|замазать|починить/iu,0,"Уточнить название операции","Укажите документированную операцию, её цель и участок."],
+   [/первоначальный вид полностью восстановлен|полностью восстановлен первоначальный вид|как нов[а-яё]+/iu,2,"Обоснование вывода о результате","Укажите основание сравнения, наблюдаемые изменения и оставшиеся особенности."]
+  ]){
+   const m=line.match(re);if(m)add(title,categories[cat],title,reason,m.index,m[0].length);
+  }
+  for(const [re,to,kind,reason] of edRules){
+   for(const m of line.matchAll(re)){
+    const value=edValue(m,to);
+    if(value===m[0])continue;
+    const cat=kind==="Терминология"?0:kind==="Обоснование"?2:3;
+    add(re.source,categories[cat],kind+" · "+reason.split(".")[0],reason,m.index,m[0].length,value);
    }
   }
  }
 }
-function deskReport(s){
- const refs=[],out=["Проверено символов · "+s.number+"   |   Строк · "+s.line];
- const links=[];
- for(const [i,h] of s.links){
-  const found=[["plan","программа"],["journal","журнал"],["result","результаты"]].filter(([key])=>h[key]).map(([key,title])=>title+" · строка "+h[key]);
-  if(found.length>1)links.push(deskCards[i][0]+" — "+found.join(", "));
+function recordReview(d,s,draft){
+ const scope=draft?"Карточка":"Паспорт",lines=[],fresh=[];
+ const prev=d.issues.filter(i=>i.autoScope===scope);
+ let added=0;
+ for(const g of s.groups.values()){
+  const body=g.examples.join("\n")+(g.count>20?"\nПоказаны первые 20 из "+g.count:"");
+  let i=prev.find(x=>x.autoRule===g.rule&&x.status!=="closed")||prev.find(x=>x.autoRule===g.rule&&x.lastSample===body);
+  if(!i){
+   i={id:uid(),autoScope:scope,autoRule:g.rule,category:g.category,title:g.title,priority:"normal",status:"open",action:g.reason,resolution:""};
+   added++;
+  }
+  if(!i.evidence||i.evidence===i.lastSample)i.evidence=body;
+  i.lastSample=body;i.absent=false;
+  fresh.push(i);
+  lines.push(g.title+" ("+g.count+")"+(i.status==="closed"?" · проверено":"")+"\n"+g.examples.slice(0,2).join("\n"));
  }
- if(links.length)out.push("Темы в разных разделах · первые упоминания, для ручного сравнения\n"+links.join("\n"));
- out.push(s.count?"Замечания для сверки"+(s.count>60?" · показаны первые 60":""):"По встроенным правилам замечаний нет. Это не подтверждает полноту документа.");
- for(const x of s.items){
-  if(x.ref)refs.push(x.ref);
-  out.push(x.kind+" · строка "+x.line+" · «"+x.quote+"»\n"+x.reason+(x.ref?" ["+x.ref+"]":""));
- }
- if(s.terms.size)out.push("Темы справочника в тексте\n"+[...s.terms].sort((a,b)=>a-b).map(i=>{
-  const [title,,,id]=deskCards[i];refs.push(id);return "• "+title+" ["+id+"]";
- }).join("\n"));
- out.push("Номера строк относятся к извлечённому тексту. Графические элементы, подписи и фактическое состояние объекта требуют отдельной проверки.");
- if(refs.length)out.push(deskSources(refs));
- return out.join("\n\n");
+ for(const i of prev)if(!fresh.includes(i))i.absent=true;
+ d.issues=[...fresh,...d.issues.filter(i=>!fresh.includes(i))];
+ const summary=scope+" · строк "+s.line+" · групп замечаний "+fresh.length+" · новых "+added;
+ audit(d,summary);persist();
+ return [summary,...lines,lines.length?"Подробности и решения — в разделе «Замечания». Нумерация по строкам извлечённого текста.":"Совпадений с правилами нет. Полноту документа проверьте вручную."].join("\n\n");
 }
 const deskName="Справочник реставратора";
 function askDesk(){
@@ -313,11 +332,13 @@ async function scanDesk(d,draft=false){
   }
   check();if(tail)deskRead(data,tail);
   if(!received||(!bytes&&!String(template||source||"").trim())||(total&&total!==received))throw Error("Нужен полный текст. Импортируйте оригинал.");
-  s.turns.push({role:"user",text:draft?"Сверка полей карточки":"Сверка всего паспорта"},{role:"assistant",model:deskName,text:deskReport(data)});
-  assistantNotice="Проверка завершена на устройстве. Статусы не менялись.";done=true;
+  s.turns.push({role:"user",text:draft?"Сверка полей карточки":"Сверка всего паспорта"},{role:"assistant",model:"Локальная сверка",text:recordReview(d,data,draft)});
+  assistantNotice="Сверка завершена. Замечания обновлены. Статус паспорта сохранён.";done=true;
  }catch(e){assistantNotice="Проверка не завершена. "+e.message}
- finally{assistantBusy="";job.finish(done?"done":stopped?"cancel":"fail");if(view==="assistant")render()}
+ finally{assistantBusy="";job.finish(done?"done":stopped?"cancel":"fail");if(done||view==="assistant")render()}
 }
 function deskDraftText(d){
- return templateFields().map(([k,label])=>[label,valueFor(d,k)]).filter(x=>x[1].trim()).map(x=>x.join(" — ")).join("\n");
+ const headings={condition:"Описание сохранности",support:"Описание сохранности",paint:"Описание сохранности",ground:"Описание сохранности",plan:"План работ",work:"Журнал работ",after:"Итоги работ"};
+ return templateFields().map(([k])=>[headings[k]||"Поле карточки",valueFor(d,k)]).filter(x=>x[1].trim()).map(x=>x.join("\n")).join("\n");
 }
+const deskModel={"labels":["condition","done","other","plan"],"bias":[-395,-566,-58,-618],"words":{"будет":[-195,-884,-254,903],"в":[99,-160,-365,77],"вероятно":[-756,-108,928,-88],"видна":[357,-81,-227,-66],"видны":[370,-85,-235,-69],"возможно":[-254,-159,508,-129],"выполнена":[-172,1120,-300,-671],"выполнено":[-53,1410,-1322,-147],"выполнены":[-204,897,-183,-184],"выполнить":[-21,-172,-694,862],"выявлены":[696,-159,-443,-129],"грунта":[-70,-100,-10,-109],"дальнейшем":[-136,-521,0,263],"данных":[-130,-81,260,-66],"деформации":[696,-159,-443,-129],"для":[-172,-108,344,-88],"до":[-130,-81,492,-298],"живописи":[-47,-67,-7,-73],"завершена":[-170,674,-374,0],"завершено":[-38,1742,-1432,-277],"заметно":[696,-159,-443,-129],"заметны":[696,-159,-443,-129],"запланировано":[-36,-152,-1365,1547],"зафиксированы":[696,-159,-443,-129],"зоне":[-204,417,-183,-73],"имеются":[353,-81,-224,-66],"исследование":[-495,-167,575,19],"исследования":[-254,792,-443,-129],"история":[-485,-303,967,-247],"картограмма":[-172,537,-300,-88],"красочного":[-35,-50,-5,-55],"лакового":[-35,-50,-5,-55],"левкаса":[-70,-100,-10,-109],"масляной":[-23,-34,-3,-37],"материалы":[-172,-108,344,-88],"мелкие":[17,-4,-11,-3],"местами":[353,-81,-224,-66],"на":[357,-81,-227,-66],"наблюдается":[1055,-108,-884,-88],"наблюдаются":[440,-56,-183,-113],"намечено":[-36,-152,-1365,1547],"необходимо":[-18,0,-694,795],"нет":[-130,-81,260,-66],"о":[-130,-81,260,-66],"обнаружено":[696,-159,-443,-129],"обнаружены":[353,-81,-224,-66],"обследование":[-282,-780,-443,947],"обследования":[-254,-159,508,-129],"обследовать":[-254,0,-443,768],"описание":[-485,-303,967,-247],"осмотр":[-496,-37,528,-56],"основы":[-70,-100,-10,-109],"осыпание":[696,-159,-443,-129],"отмечено":[696,-159,-443,-129],"отставание":[299,-215,44,-175],"паволоки":[-70,-100,-10,-109],"планируем":[-229,0,-443,707],"планируется":[-136,-521,-1322,1667],"поверхности":[357,-81,-227,-66],"повреждение":[-254,-159,508,-129],"повреждений":[-172,537,-300,-88],"повреждения":[696,-159,-443,-129],"покрытия":[-35,-50,-5,-55],"получены":[-172,537,-300,-88],"потёртости":[696,-159,-443,-129],"предлагается":[-21,-172,-694,862],"предполагается":[-35,-269,-1322,1616],"предстоит":[-254,-480,-443,879],"предусмотрена":[-172,-691,-300,1140],"прежней":[353,-81,-224,-66],"пробы":[-204,417,-183,-73],"проведена":[-183,664,-398,93],"проведено":[-40,1484,-1322,-169],"проведены":[-254,792,-443,-129],"проведён":[-35,1542,-1322,-196],"провести":[-18,-480,-694,906],"произведён":[-35,1542,-1322,-196],"раскрытия":[-130,-81,492,-298],"расслоение":[696,-159,-443,-129],"расчистка":[-348,921,-519,-306],"расчистки":[353,-81,-224,-66],"результаты":[-254,-159,508,-129],"сделаны":[-172,537,-300,-88],"следует":[-130,-81,-459,653],"следы":[353,-81,-224,-66],"слоя":[-35,-50,-5,-55],"снимки":[-345,1073,-600,-175],"составлена":[-172,537,-300,-88],"состояние":[-261,-163,33,355],"состоянии":[-130,-81,260,-66],"состояния":[-254,-159,508,-129],"схема":[-254,-159,508,-129],"съёмка":[-142,-104,-254,663],"темперной":[-23,-34,-3,-37],"толще":[440,-56,-183,-113],"трещина":[357,-81,-227,-66],"трещины":[440,-56,-183,-113],"укрепление":[-491,27,528,-85],"укрепления":[-172,-108,344,-88],"уточнить":[-130,-81,-459,653],"утраты":[1075,-246,-684,-200],"фотографии":[-485,-303,967,-247],"фотофиксация":[-345,429,-600,469],"фрагмент":[-485,-303,967,-247],"шелушение":[696,-159,-443,-129]},"margin":420};

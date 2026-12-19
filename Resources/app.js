@@ -89,7 +89,7 @@ function renderOverview(){
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Критичные замечания</h3>')+button(L("Все замечания →"),"allIssues","btn flat small")+'</div>'+criticalList.map(({d,i})=>'<div class="issue-row"><div><button class="link issue-name" data-action="revealIssue" data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'">'+esc(i.title)+'</button><small>'+esc(d.title)+' · '+esc(L(i.category))+'</small></div>'+chip(priorities[i.priority])+'</div>').join("")+(criticalList.length?"":L('<div class="empty">Нет открытых критичных замечаний.</div>'))+'</div>'+
  L('<div class="panel"><div class="section-title"><h3>Как читать статусы</h3></div><div class="help-card"><strong>Реставрация завершена ≠ паспорт подписан.</strong><p style="margin:6px 0 0">Фактическая подпись отмечается вручную независимо от замечаний и чек-листа. Открытые замечания не исчезают при смене статуса.</p></div><div class="separator"></div><p class="muted" style="margin:0">Каждый паспорт начинается с пустого чек-листа. Отмечайте только подтверждённые этапы.</p></div></div>');
 }
-function issueHTML(d,i,all=false){return '<article class="issue-card" id="issue-'+esc(i.id)+'"><div class="issue-top"><div class="flex">'+chip(priorities[i.priority])+'<span class="tiny muted">'+esc(L(i.category))+(all?" · "+esc(d.title):"")+'</span></div><div class="flex">'+chip(issueStatuses[i.status])+button(L("Изменить"),"editIssue","btn small",'data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'"')+'</div></div><h4 style="margin:9px 0">'+esc(i.title)+L('</h4><div class="issue-details"><div class="detail-text"><label>Основание</label><p>')+esc(i.evidence)+L('</p></div><div class="detail-text"><label>Что исправить / проверить</label><p>')+esc(i.action)+'</p></div></div>'+(i.resolution?L('<div class="detail-text resolved" style="margin-top:8px"><label>Подтверждение / комментарий</label><p>')+esc(i.resolution)+'</p></div>':"")+'</article>';}
+function issueHTML(d,i,all=false){return '<article class="issue-card" id="issue-'+esc(i.id)+'"><div class="issue-top"><div class="flex">'+chip(priorities[i.priority])+'<span class="tiny muted">'+esc(L(i.category))+(i.autoScope?" · "+esc(i.autoScope)+(i.absent?say(" · при повторной сверке не найдено"," · no longer detected"):""):"")+(all?" · "+esc(d.title):"")+'</span></div><div class="flex">'+chip(issueStatuses[i.status])+button(L("Изменить"),"editIssue","btn small",'data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'"')+'</div></div><h4 style="margin:9px 0">'+esc(i.title)+L('</h4><div class="issue-details"><div class="detail-text"><label>Основание</label><p>')+esc(i.evidence)+(i.lastSample&&i.lastSample!==i.evidence?"<br>"+esc(i.lastSample):"")+L('</p></div><div class="detail-text"><label>Что исправить / проверить</label><p>')+esc(i.action)+'</p></div></div>'+(i.resolution?L('<div class="detail-text resolved" style="margin-top:8px"><label>Подтверждение / комментарий</label><p>')+esc(i.resolution)+'</p></div>':"")+'</article>';}
 function issueList(docs,all=false){
  let list=docs.flatMap(d=>d.issues.map(i=>({d,i}))).filter(({i})=>(issueFilter==="all"||i.category===issueFilter)&&(statusFilter==="all"||statusFilter==="unresolved"&&i.status!=="closed"||statusFilter===i.status));
  return L('<div class="filters"><select id="issueFilter"><option value="all">Все категории</option>')+categories.map(c=>'<option value="'+esc(c)+'" '+(issueFilter===c?"selected":"")+'>'+esc(L(c))+'</option>').join("")+'</select><select id="statusFilter"><option value="unresolved" '+(statusFilter==="unresolved"?"selected":"")+L('>Открытые и в процессе</option><option value="all" ')+(statusFilter==="all"?"selected":"")+L('>Все состояния</option>')+opts(issueStatuses,statusFilter)+'</select>'+(all?"":button(L("+ Замечание"),"addIssue","btn small",'data-id="'+esc(docs[0].id)+'"'))+'</div>'+
@@ -253,6 +253,7 @@ async function exportFile(filename,text){if(await call("export",{filename,text})
 async function doAction(a,el){
  if(a==="browseDesk"){session().draft="";return askDesk()}
  if(a==="deskQuery")return askDesk();
+ if(a==="deskIssues")return nav(assistantDoc);
  if(a==="deskFull")return scanDesk(getDoc(assistantDoc));
  if(a==="deskDraft")return scanDesk(getDoc(),true);
  if(a==="autoForm")return autoForm(getDoc());
@@ -301,16 +302,15 @@ document.addEventListener("change",e=>{const el=e.target;if(el.id==="docFilter")
 let editorId="", editorPart=null, edBusy=false, edStop=false, edMessage="", edResults=[], edText="", edBefore="", edKey="", edUndo=[], edFilter="Все";
 const edTerms=()=>Array.isArray(state.editorTerms)?state.editorTerms.filter(x=>typeof x?.from==="string"&&x.from.trim()&&typeof x.to==="string"):[];
 const edRules=[
- [/пред[ \t]+реставрационн/giu,"предреставрационн","Орфография","Первая часть слова пишется слитно."],
- [/мелко[ \t]+ячеист/giu,"мелкоячеист","Орфография","Сложное прилагательное пишется слитно."],
+ [/пред[ \t]+(реставрационн[а-яё]*)/giu,"пред$1","Орфография","Первая часть слова пишется слитно."],
+ [/мелко[ \t]+(ячеист[а-яё]*)/giu,"мелко$1","Орфография","Сложное прилагательное пишется слитно."],
  [/длинной(?=\s+\d)/giu,"длиной","Орфография","При указании протяжённости используется «длиной»."],
  [/в следствии(?=\s+ослаблен)/giu,"вследствие","Орфография","Причинный предлог пишется слитно."],
  [/ала-прима/giu,"алла прима","Терминология","Проверьте также основания для определения техники."],
- [/красного слоя/giu,"красочного слоя","Терминология","Если речь о слое живописи в целом, уточните термин. Для красной краски сохраните исходный текст."],
  [/торчащие нити/giu,"выступающие свободные концы нитей холста","Терминология","При описании среза кромки уточните характер повреждения."],
  [/грунт плохо держится/giu,"наблюдается ослабление связи грунта с основой","Терминология","Уточните границу расслоения по наблюдениям."],
  [/площадью\s*=?\s*(\d+(?:[.,]\d+)?)\s*[хx×]\s*(\d+(?:[.,]\d+)?)\s*(мм|см)(?![²2а-я])/giu,"размером $1 × $2 $3","Размеры","Указаны два линейных размера. Площадь требует квадратных единиц."],
- [/(\d)(мм|см|нм)(?![а-я])/giu,"$1 $2","Размеры","Отделите единицу от числа пробелом."],
+ [/(\d+(?:[.,]\d+)?(?:[ \t]*[хx×][ \t]*\d+(?:[.,]\d+)?)?)(мм|см|нм)(?![а-я])/giu,"$1 $2","Размеры","Отделите единицу от числа пробелом."],
  [/[ \t]+([,;])/g,"$1","Пунктуация","Перед знаком препинания пробел не нужен."],
  [/([а-яё])([,;])([а-яё])/giu,"$1$2 $3","Пунктуация","После знака нужен пробел."],
  [/([а-яё]),?\s+но\s+(ослаблен|нарушен)/giu,"$1, но $2","Пунктуация","Проверьте запятую перед противительным союзом."],
@@ -318,6 +318,12 @@ const edRules=[
  [/добавить хим формулы|описать количество гвоздевых проколов/giu,"","Оформление","Черновая пометка. Сверьте данные с оригиналом и протоколом."],
  [/все повреждения[^.\n]{0,120}от механических воздействий/giu,"","Обоснование","Проверьте, подтверждена ли причина каждого повреждения."]
 ];
+function edValue(m,to){
+ let value=to.replace(/\$(\d)/g,(_,n)=>m[Number(n)]||"");
+ if(/^[А-ЯЁ]/.test(m[0])&&value)value=value[0].toUpperCase()+value.slice(1);
+ if(value&&JSON.stringify(m[0].match(/\d+(?:[.,]\d+)?/g)||[])!==JSON.stringify(value.match(/\d+(?:[.,]\d+)?/g)||[]))return "";
+ return value;
+}
 function edScan(text){
  const rows=[], seen=new Set();
  const add=(start,quote,replacement,kind,reason)=>{
@@ -331,8 +337,7 @@ function edScan(text){
  for(const [re,to,k,r] of edRules){
  for(const m of text.matchAll(re)){
  if(rows.length>=500)break;
- let value=to.replace(/\$(\d)/g,(_,n)=>m[Number(n)]||"");
- if(/^[А-ЯЁ]/.test(m[0])&&value)value=value[0].toUpperCase()+value.slice(1);
+ const value=edValue(m,to);
  add(m.index,m[0],value,k,r);
  }}
  return rows.sort((a,b)=>a.start-b.start);
