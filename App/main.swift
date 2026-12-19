@@ -12,6 +12,33 @@ enum StudioError: LocalizedError {
 final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
+    private var referenceWindow: NSWindow?
+    private var referenceSettings = ""
+    private func showReference() {
+        let lang = englishUI ? "en" : "ru"
+        let theme = UserDefaults.standard.string(forKey: "theme") ?? "system"
+        let settings = lang + "/" + theme + "/mac"
+        if let panel = referenceWindow, settings == referenceSettings {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        referenceWindow?.close()
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 780),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.minSize = NSSize(width: 520, height: 460)
+        panel.title = englishUI ? "Conservation reference" : "Справочник реставратора"
+        let reader = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        reader.navigationDelegate = self
+        panel.contentView = reader
+        panel.center()
+        referenceWindow = panel
+        referenceSettings = settings
+        var parts = URLComponents(url: resources.appendingPathComponent("reference.html"), resolvingAgainstBaseURL: false)
+        parts?.fragment = settings
+        if let url = parts?.url { reader.loadFileURL(url, allowingReadAccessTo: resources) }
+        panel.makeKeyAndOrderFront(nil)
+    }
     private var resources: URL!
     private var appData: URL {
         get throws {
@@ -75,6 +102,12 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     // Never allow remote documents to run inside the privileged bridge WebView.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if webView === referenceWindow?.contentView, navigationAction.navigationType == .linkActivated,
+           let url = navigationAction.request.url, url.scheme == "https" {
+            decisionHandler(.cancel)
+            NSWorkspace.shared.open(url)
+            return
+        }
         if let url = navigationAction.request.url, url.isFileURL,
            url.standardizedFileURL.deletingLastPathComponent().path == resources.standardizedFileURL.path {
             decisionHandler(.allow)
@@ -105,6 +138,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
               let payload = body["payload"] as? [String: Any] else { return }
         do {
             switch action {
+            case "reference":
+                showReference()
+                reply(id, .success(true))
             case "chooseForm":
                 let panel = NSOpenPanel()
                 panel.allowedFileTypes = ["docx"]
