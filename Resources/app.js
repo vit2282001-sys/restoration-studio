@@ -15,7 +15,7 @@ let sourceChunk=null, sourceBusy=false;
 const pending=new Map();
 window.nativeReply=(id,reply)=>{const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.timer);if(reply.ok)p.resolve(reply.value);else p.reject(new Error(reply.error||L("Ошибка приложения")));};
 function rawCall(action,payload={}){
- if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="localEditor"?(payload.op==="pull"?3600000:260000):["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
+ if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="onlineReview"?600000:action==="localEditor"?(payload.op==="pull"?3600000:260000):["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
  return browserCall(action,payload);
 }
 async function browserCall(action,p){
@@ -41,7 +41,11 @@ function validate(s){
  const ids=new Set();
  for(const d of s.documents){
   if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||!physical[d.physical]||!stages[d.stage]||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
-  if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.values(d.form).some(x=>typeof x!=="string"||x.length>40000)))throw Error(say("Некорректный шаблон.","Invalid report template."));
+  if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.entries(d.form).some(([k,x])=>{
+   const cols=k.endsWith("Rows")&&grids[k.slice(0,-4)]?.[1];
+   if(cols)return !Array.isArray(x)||!x.length||x.some(row=>!Array.isArray(row)||row.length!==cols.length||row.some(v=>typeof v!=="string"||v.length>40000));
+   return typeof x!=="string"||x.length>40000;
+  })))throw Error(say("Некорректный шаблон.","Invalid report template."));
   if(d.sourceArchiveID!==undefined&&d.sourceArchiveID!==""&&!/^[a-f0-9]{64}$/.test(d.sourceArchiveID))throw new Error(L("Некорректная ссылка на полный текст."));
   if(d.sourceBytes!==undefined&&(!Number.isSafeInteger(d.sourceBytes)||d.sourceBytes<0||d.sourceBytes>1e9))throw new Error(L("Некорректный размер текста."));
   if(d.sourceBookmark!==undefined&&(typeof d.sourceBookmark!=="string"||d.sourceBookmark.length>280000))throw new Error(L("Некорректная привязка оригинала."));
@@ -159,8 +163,8 @@ const field=(label,name,value="",type="text",required=false)=>'<div class="field
 const area=(label,name,value="",required=false)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><textarea id="fld_'+name+'" name="'+name+'" '+(required?"required":"")+'>'+esc(value)+'</textarea></div>';
 const selectField=(label,name,mapping,value)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><select id="fld_'+name+'" name="'+name+'">'+opts(mapping,value)+'</select></div>';
 const must=(s,msg)=>{if(!String(s||"").trim())throw new Error(msg);};
-function newDoc(){modal(L("Новый паспорт"),L("Добавьте данные произведения. Все этапы и проверки начнутся неподтверждёнными."),field(L("Название / рабочее название"),"title","", "text",true)+field(L("Автор / уточнение"),"subtitle")+field(L("Датировка"),"year")+field(L("Инвентарный номер"),"inventory"),f=>{
- must(f.title,L("Введите название."));let base=window.NEW_TEMPLATE;let d={id:uid(),title:f.title.trim(),subtitle:f.subtitle,year:f.year,inventory:f.inventory,sourceName:"",sourceLink:"",sourceText:"",physical:"unknown",stage:"draft",statusEvidence:"Новый паспорт: этапы пока не подтверждены.",notes:"",issues:[],checks:base.checks.map(c=>({...c,done:false,evidence:""})),milestones:base.milestones.map(m=>({label:m.label,status:"unknown",evidence:"Не подтверждено."})),audit:[]};state.documents.push(d);audit(d,L("Создан паспорт"));view=d.id;tab="source";update();});}
+function newDoc(){modal(say("Новая картина","New painting"),L("Добавьте данные произведения. Все этапы и проверки начнутся неподтверждёнными."),field(L("Название / рабочее название"),"title","", "text",true)+field(L("Автор / уточнение"),"subtitle")+field(L("Датировка"),"year")+field(L("Инвентарный номер"),"inventory")+["museum","owner","materials","technique","size","conservator"].map(k=>{const [,ru,en]=draftFields.find(x=>x[0]===k);return field(say(ru,en),k)}).join("")+area(say("Состояние при поступлении","Initial condition"),"condition"),f=>{
+ must(f.title,L("Введите название."));if(Object.values(f).some(v=>v.length>40000))throw Error("До 40 000 символов в одном поле.");let base=window.NEW_TEMPLATE;let d={id:uid(),title:f.title.trim(),subtitle:f.subtitle,year:f.year,inventory:f.inventory,sourceName:"",sourceLink:"",sourceText:"",physical:"unknown",stage:"draft",statusEvidence:"Новый паспорт: этапы пока не подтверждены.",notes:"",issues:[],checks:base.checks.map(c=>({...c,done:false,evidence:""})),milestones:base.milestones.map(m=>({label:m.label,status:"unknown",evidence:"Не подтверждено."})),audit:[]};d.form=Object.fromEntries(Object.entries(f).filter(([k])=>!keysForCard.includes(k)));state.documents.push(d);audit(d,L("Создан паспорт"));view=d.id;tab="form";update();});}
 function editDoc(d){modal(L("Статус и реквизиты"),L("Подписанный паспорт можно отметить независимо от замечаний, чек-листа и этапов. Для других изменений статуса укажите основание."),field(L("Название"),"title",d.title,"text",true)+field(L("Автор / сведения"),"subtitle",d.subtitle)+field(L("Датировка"),"year",d.year)+field(L("Инвентарный номер"),"inventory",d.inventory)+selectField(L("Статус физических работ"),"physical",physical,d.physical)+selectField(L("Статус паспорта"),"stage",stages,d.stage)+area(L("Фактическое основание статуса"),"statusEvidence",d.statusEvidence,true),f=>{
  must(f.title,L("Введите название."));must(f.statusEvidence,L("Укажите основание."));
  const markingSigned=f.stage==="signed"&&d.stage!=="signed";
@@ -250,6 +254,11 @@ async function exportFile(filename,text){if(await call("export",{filename,text})
 async function doAction(a,el){
  if(a==="reviewAll")return reviewEntire();
  if(a==="autoForm")return autoForm(getDoc());
+ if(a==="loadForm")return loadForm(getDoc());
+ if(a==="mapForm")return mapForm(getDoc());
+ if(a==="forgetForm"){formFile=null;render();return}
+ if(a==="offlineForm")return reviewPanel(getDoc());
+ if(a==="onlineForm"&&native)return onlineDraft(getDoc());
  if(a==="wordForm")return exportDraft(getDoc());
  if(a==="reviewForm"){
   if(assistantBusy||edBusy||sourceBusy)throw Error(say("Дождитесь текущей операции.","Wait for the current operation."));
@@ -467,7 +476,7 @@ document.addEventListener("change",e=>{
 const formSections=[
  ["Паспортные данные","Object details",[
   ["museum","Организация","Institution"],["owner","Владелец","Owner"],["record","Номер паспорта","Report number"],["act","Акт приёма и дата","Intake record and date"],
-  ["materials","Материал и техника","Materials and technique"],["size","Размеры с единицами измерения","Dimensions with units"],["conservator","Реставратор","Conservator"],["supervisor","Руководитель","Supervisor"]]],
+  ["materials","Материал, основа","Material and support"],["size","Размеры с единицами измерения","Dimensions with units"],["conservator","Реставратор","Conservator"],["supervisor","Руководитель","Supervisor"]]],
  ["Описание произведения","Description",[
   ["image","Композиция, сюжет, колорит","Composition, subject, palette"],["marks","Подписи, надписи, маркировки","Inscriptions and markings"],["history","Бытование и прежние вмешательства","Provenance and previous treatments"]]],
  ["Сохранность до реставрации","Condition before treatment",[
@@ -475,10 +484,55 @@ const formSections=[
  ["Исследования и программа","Examination and proposal",[
   ["research","Метод, участок, результаты проб и ссылки на протоколы","Methods, test areas, results and records"],["rationale","Дефект, цель вмешательства и обоснование метода","Damage, treatment goal and rationale"],["plan","Предлагаемые мероприятия","Proposed treatment"],["approval","Решение совета и согласованные изменения","Approvals and revisions"]]],
  ["Ход реставрации","Treatment record",[
-  ["work","Только выполненные операции по журналу. Дата, участок, состав, концентрация, режим, результат, исполнитель","Completed work only. Date, site, materials, concentration, method, result, conservator"],["deviation","Отклонения от программы и причины","Changes and reasons"]]],
+  ["work","Выполненные операции. Участок, состав, концентрация, режим, результат, исполнитель","Completed work only. Date, site, materials, concentration, method, result, conservator"],["deviation","Отклонения от программы и причины","Changes and reasons"]]],
  ["Итоги и приложения","Outcome and attachments",[
   ["after","Состояние после работ и оставшиеся особенности","Condition after treatment and remaining issues"],["photos","Фотофиксация до, в процессе и после. Номера и подписи","Before, during and after photographs. IDs and captions"],["storage","Рекомендации по хранению и экспонированию","Storage and display recommendations"],["returnAct","Акт возврата и дата","Return record and date"]]]
 ];
+const grids={
+ research:[3,["Вид исследования","Описание и результат","Место хранения, № и дата заключения","Исполнитель, должность"]],
+ work:[4,["Описание операции","Даты начала и окончания"]],
+ photos:[5,["Дата","Наименование и условия выполнения","Количество","Место хранения и архивный №"]],
+ observations:[7,["Дата осмотра","Состояние памятника","Должность, Ф. И. О."]]
+};
+const additional=[
+ [["arrival","Дата поступления","Date received"],["kind","Характер памятника","Object type"],["kindCode","Вид памятника, №","Type code"],["accession","№ по книге поступления","Accession number"],["technique","Техника исполнения","Technique"],["notes","Примечания к каталожным данным","Catalogue notes"],["basis","Основание для реставрации","Reason for treatment"]],
+ [],
+ [["frame","Рама","Frame"],["condition","Общее заключение о состоянии","Condition summary"]],
+ [["protocol","Задание, протокол и дата","Assignment and minutes"],["special","Особые условия","Special conditions"]],
+ [],
+ [["decision","Заключение совета, протокол и дата","Council decision and minutes"],["appendix","Приложения","Appendices"],["recipient","Получатель памятника","Recipient"],["copies","Передача копий паспорта","Report copies"],["observations","Наблюдения после реставрации","Subsequent inspections"]]
+];
+additional.forEach((items,i)=>formSections[i][2].push(...items));
+function records(d,key){
+ const cols=grids[key][1],saved=d.form?.[key+"Rows"];
+ if(Array.isArray(saved))return saved.map(row=>cols.map((_,i)=>typeof row?.[i]==="string"?row[i]:""));
+ const row=cols.map(()=>"");
+ row[key==="research"||key==="photos"?1:0]=formValue(d,key);
+ return [row];
+}
+function gridEditor(d,k){
+ const labels=grids[k][1];
+ return '<div style="overflow:auto"><table style="min-width:580px;width:100%"><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
+ records(d,k).map((row,i)=>'<tr>'+row.map((v,j)=>'<td><textarea maxlength="40000" style="width:100%;min-width:100px" rows="4" aria-label="'+labels[j]+' '+(i+1)+'" data-grid="'+k+'" data-row="'+i+'" data-col="'+j+'">'+esc(v)+'</textarea></td>').join("")+'</tr>').join("")+
+ '</tbody></table><button type="button" class="btn secondary" data-more="'+k+'">'+say("+ Строка","+ Row")+'</button></div>';
+}
+document.addEventListener("input",e=>{
+ const k=e.target.dataset?.grid,d=getDoc();
+ if(!Object.hasOwn(grids,k)||!d||tab!=="form")return;
+ const rows=records(d,k);
+ rows[+e.target.dataset.row][+e.target.dataset.col]=e.target.value;
+ d.form={...d.form,[k+"Rows"]:rows};persist();
+});
+document.addEventListener("click",e=>{
+ const k=e.target.dataset?.more,d=getDoc();
+ if(!Object.hasOwn(grids,k)||!d||tab!=="form")return;
+ const rows=records(d,k);
+ rows.push(grids[k][1].map(()=>""));
+ d.form={...d.form,[k+"Rows"]:rows};persist();
+ const box=e.target.parentElement;
+ box.innerHTML=gridEditor(d,k).replace(/^<div[^>]*>|<\/div>$/g,"");
+ box.querySelector('[data-row="'+(rows.length-1)+'"]').focus();
+});
 const draftFields=formSections.flatMap(section=>section[2]);
 const identity=d=>[[say("Название","Title"),d.title],[say("Автор / атрибуция","Artist / attribution"),d.subtitle],[say("Датировка","Date"),d.year],[say("Инвентарный номер","Inventory number"),d.inventory]];
 const formValue=(d,k)=>typeof d.form?.[k]==="string"?d.form[k]:"";
@@ -488,7 +542,10 @@ function draftRows(d){
  formSections.forEach(([ru,en,fields],i)=>{
   rows.push(["heading",(i+1)+". "+say(ru,en)]);
   if(!i)for(const [label,value] of identity(d))rows.push(["field",label,value||missing()]);
-  for(const [key,r,e] of fields)rows.push(["field",say(r,e),formValue(d,key).trim()||missing()]);
+  for(const [key,r,e] of fields)if(Object.hasOwn(grids,key)){
+    rows.push(["heading",say(r,e)]);
+    records(d,key).forEach((row,n)=>{if(row.some(v=>v.trim()))rows.push(["field",String(n+1),row.map((v,j)=>grids[key][1][j]+" — "+(v||missing())).join(" / ")]);});
+   }else rows.push(["field",say(r,e),formValue(d,key).trim()||missing()]);
  });
  rows.push(["heading",say("Подписи","Signatures")],["line",say("Реставратор","Conservator")+" __________________   "+say("Дата","Date")+" __________"],
  ["line",say("Руководитель","Supervisor")+" __________________   "+say("Дата","Date")+" __________"]);
@@ -496,7 +553,7 @@ function draftRows(d){
 }
 const draftText=d=>draftRows(d).map(r=>r.slice(1).join(" — ")).join("\n\n");
 function suggestions(d){
- const found={},aliases={museum:"организация|музей|учреждение",owner:"владелец|собственник",record:"номер паспорта|паспорт №",materials:"материал и техника|материалы и техника|техника и материал",size:"размеры|размер произведения|размеры произведения",conservator:"реставратор|художник-реставратор",supervisor:"руководитель|научный руководитель"};
+ const found={},aliases={technique:"техника исполнения",accession:"№ по книге поступления",kind:"характер памятника",museum:"организация|музей|учреждение",owner:"владелец|собственник",record:"номер паспорта|паспорт №",materials:"материал и техника|материалы и техника|техника и материал",size:"размеры|размер произведения|размеры произведения",conservator:"реставратор|художник-реставратор",supervisor:"руководитель|научный руководитель"};
  for(const [key,pattern] of Object.entries(aliases)){
   if(formValue(d,key).trim())continue;
   const re=new RegExp("^[ \\t]*(?:"+pattern+")[ ]*(?::[ \\t]*|\\t+)([^\\r\\n\\t]{1,180})[ ]*$","gimu");
@@ -508,14 +565,17 @@ function suggestions(d){
 function draftPanel(d){
  const suggested=suggestions(d);
  return '<section class="panel"><div class="section-title"><h3>'+say("Рабочий паспорт","Working report")+'</h3>'+chip([say("Черновик","Draft"),"amber"])+'</div><p class="note">'+
- say("Реквизиты связаны с карточкой. Остальные поля сохраняются отдельно. В Word незаполненные поля отмечаются [уточнить].","Object details follow the record. Other fields are kept separately. Empty fields are marked [to verify] in Word.")+'</p>'+
+ say("Выберите пустой DOCX. Метки {{Название}}, {{Автор}}, {{Год}} и пустые ячейки можно связать с полями карточки. Бланк доступен до закрытия приложения.","Choose a blank DOCX. Map {{title}}, {{author}}, {{year}} or empty cells. The template is available for this session.")+'</p>'+
+ '<div class="flex">'+button(say("Загрузить свой DOCX","Load DOCX"),"loadForm","btn primary")+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn")+button(say("Убрать бланк","Clear template"),"forgetForm","btn"):"")+'</div>'+
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
  '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
- button(say("Проверить черновик целиком","Review full draft"),"reviewForm","btn secondary")+
+ button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
+ (native?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
+ button(say("Проверить через Ollama","Review via Ollama"),"reviewForm","btn secondary")+
  button(say("Скачать Word","Export Word"),"wordForm","btn primary")+'</div>'+
- formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
- '<p class="note">'+say("Подписи и даты подписания остаются пустыми. Шаблон не заменяет утверждённую форму учреждения.","Signature and signing date lines stay blank. This working template does not replace an institutional form.")+'</p></section>';
+ formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
+ '<p class="note">'+say("Экспорт создаёт отдельную копию. Исходные текст, подписи и изображения бланка сохраняются. Используйте только чистый бланк.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';
 }
 function autoForm(d){
  const fields=Object.entries(suggestions(d));
@@ -539,9 +599,9 @@ function packWord(parts){
  const u16=n=>new Uint8Array([n,n>>>8]),u32=n=>new Uint8Array([n,n>>>8,n>>>16,n>>>24]);
  let offset=0;
  for(const [path,xml] of Object.entries(parts)){
-  const name=enc.encode(path),data=enc.encode(xml);let crc=-1;
+  const name=enc.encode(path),data=typeof xml==="string"?enc.encode(xml):xml;let crc=-1;
   for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
-  const common=[u16(20),u16(0),u16(0),u16(0),u16(33),u32(~crc),u32(data.length),u32(data.length),u16(name.length),u16(0)];
+  const common=[u16(20),u16(2048),u16(0),u16(0),u16(33),u32(~crc),u32(data.length),u32(data.length),u16(name.length),u16(0)];
   chunks.push(u32(0x04034b50),...common,name,data);
   directory.push(u32(0x02014b50),u16(20),...common,u16(0),u16(0),u16(0),u32(0),u32(offset),name);
   offset+=30+name.length+data.length;
@@ -552,22 +612,197 @@ function packWord(parts){
  for(const a of chunks){out.set(a,pos);pos+=a.length;}
  return out;
 }
-function wordDraft(d){
- const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns="http://schemas.openxmlformats.org";
- function run(text,bold=false,size=23,color="202B28"){
-  const safe=esc(String(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,"")).replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">');
-  return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+safe+'</w:t></w:r>';
+// A session template is never written to the register or included in backups.
+let formFile=null;
+const keysForCard=["title","subtitle","year","inventory"];
+const labelsForCard=["Название","Автор","Датировка","Инвентарный номер"];
+const templateFields=()=>[...keysForCard.map((k,i)=>[k,labelsForCard[i],["Title","Artist","Year","Inventory number"][i]]),...draftFields];
+function normalizeLabel(s){return s.toLowerCase().replace(/^\s*\d+[.)]\s*/,"").replace(/[^a-zа-яё0-9]/giu,"")}
+function keyFor(s){
+ const id=normalizeLabel(s);
+ const names={наименование:"title",названиепроизведения:"title",наименованиепамятника:"title",названиекартины:"title",авторпроизведения:"subtitle",author:"subtitle",год:"year",времясоздания:"year",датасоздания:"year",годсоздания:"year",инв:"inventory",инвномер:"inventory",инвентарный:"inventory",размеры:"size",размер:"size",материал:"materials",основа:"materials",материалы:"materials",техника:"technique",музей:"museum",описание:"image",сохранность:"condition",состояние:"condition",программа:"plan",исследования:"research",работы:"work",иллюстрации:"photos",результаты:"after",хранение:"storage",исполнитель:"conservator"};
+ return Object.hasOwn(names,id)?names[id]:templateFields().find(row=>row.some(v=>normalizeLabel(v)===id))?.[0]||"";
+}
+function valueFor(d,k){
+ if(keysForCard.includes(k))return String(d[k]??"");
+ if(Object.hasOwn(grids,k))return records(d,k).map(row=>row.filter(v=>v.trim()).join(" · ")).filter(Boolean).join("\n");
+ return formValue(d,k);
+}
+async function unpackForm(bytes){
+ const fail=()=>{throw Error("Нужен обычный DOCX без пароля, макросов и встроенных программ.")};
+ if(bytes.length>24*1024*1024||bytes.length<22)fail();
+ const a=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),u=i=>a.getUint16(i,true),v=i=>a.getUint32(i,true);
+ let end=bytes.length-22;
+ while(end>=0&&v(end)!==0x06054b50)end--;
+ if(end<0||u(end+10)>1500)fail();
+ const parts=Object.create(null),decoder=new TextDecoder("utf-8",{fatal:true});
+ let pos=v(end+16),total=0;
+ for(let i=0;i<u(end+10);i++){
+  if(v(pos)!==0x02014b50||u(pos+8)&1)fail();
+  const method=u(pos+10),len=v(pos+20),n=v(pos+24),h=v(pos+42);
+  const name=decoder.decode(bytes.subarray(pos+46,pos+46+u(pos+28)));
+  if(!name||name in parts||/^(\/|.*\\)|(^|\/)\.\.(\/|$)|vbaProject|activeX|embeddings\/|_xmlsignatures/i.test(name)||v(h)!==0x04034b50)fail();
+  const start=h+30+u(h+26)+u(h+28);
+  if((total+=n)>48000000||start+len>bytes.length||![0,8].includes(method))fail();
+  let data=bytes.subarray(start,start+len);
+  if(method===8&&n){
+   const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+   data=new Uint8Array(n);let off=0;
+   while(true){const {value,done}=await reader.read();if(done)break;
+    if(off+value.length>n){await reader.cancel();fail()}data.set(value,off);off+=value.length}
+   if(off!==n)fail();
+  }else if(!n)data=new Uint8Array();
+  if(data.length!==n)fail();
+  let crc=-1;for(const byte of data){crc^=byte;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  if((~crc>>>0)!==v(pos+16))fail();
+  parts[name]=data;
+  pos+=46+u(pos+28)+u(pos+30)+u(pos+32);
  }
- const body=draftRows(d).map(([kind,label,value])=>{
-  const heading=kind==="heading"||kind==="title",center=kind==="title"||kind==="draft";
-  return '<w:p><w:pPr>'+(heading?'<w:keepNext/>':'')+'<w:spacing w:before="'+(heading?220:40)+'" w:after="100"/>'+(center?'<w:jc w:val="center"/>':'')+'</w:pPr>'+
-  (kind==="field"?run(label+" — ",true)+run(value,false,23,value===missing()?"816032":"202B28"):run(label,heading,kind==="title"?36:heading?28:22,"20594A"))+'</w:p>';
- }).join("");
- return packWord({
- "[Content_Types].xml":xml+'<Types xmlns="'+ns+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- "_rels/.rels":xml+'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+ns+'/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
- "word/document.xml":xml+'<w:document xmlns:w="'+ns+'/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1417" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>'
+ if(!parts["word/document.xml"]||!parts["[Content_Types].xml"]||!parts["_rels/.rels"]||/macroEnabled/i.test(decoder.decode(parts["[Content_Types].xml"])))fail();
+ return parts;
+}
+function scanForm(parts,d=null,choices=[]){
+ const slots=[],output={...parts};
+ for(const [path,data] of Object.entries(parts)){
+  if(!/^word\/(document|header\d+|footer\d+)\.xml$/.test(path))continue;
+  const xml=new TextDecoder("utf-8",{fatal:true}).decode(data);
+  if(/<!DOCTYPE/i.test(xml))throw Error("Недопустимый XML");
+  const doc=new DOMParser().parseFromString(xml,"application/xml"),ns=doc.documentElement.namespaceURI;
+  if(doc.querySelector("parsererror")||!ns||!ns.includes("wordprocessingml"))throw Error("Проверьте формат DOCX");
+  const all=(e,k)=>Array.from(e.getElementsByTagNameNS(ns,k));
+  const texts=e=>all(e,"t").map(x=>x.textContent).join("");
+  const tables=all(doc,"tbl");
+  for(const para of all(doc,"p")){
+   const nodes=all(para,"t").filter(t=>t.closest("p")===para);
+   const full=nodes.map(t=>t.textContent).join("");
+   const spans=[];let offset=0;
+   for(const node of nodes){spans.push({node,start:offset,end:offset+node.textContent.length});offset+=node.textContent.length}
+   const cell=para.closest("tc"),row=cell?.closest("tr"),table=row?.closest("tbl");
+   const cells=row?Array.from(row.children).filter(x=>x.localName==="tc"):[];
+   const col=cells.indexOf(cell),left=col>0?texts(cells[col-1]).trim():"";
+   const rowIndex=table?all(table,"tr").indexOf(row):-1;
+   const above=rowIndex>0?all(all(table,"tr")[0],"tc")[col]:null;
+   const label=left||(above?texts(above):"");
+   const where=table?"Табл. "+(tables.indexOf(table)+1)+" · "+(rowIndex+1)+" × "+(col+1)+" · ":"";
+   const edits=[];
+   function slot(start,end,caption,guess,prefix=""){
+    if(slots.length>=800)throw Error("Более 800 полей. Используйте сокращённый бланк.");
+    const index=slots.length;
+    slots.push({caption:where+caption.slice(0,95),guess});
+    if(!d)return;
+    const k=choices[index],value=k?valueFor(d,k):"";
+    if(value.trim())edits.push({start,end,value:prefix+value});
+   }
+   for(const m of full.matchAll(/\{\{([^{}\n]{1,90})\}\}|_{3,}/g)){
+    const before=full.slice(0,m.index).split(/_{3,}/).pop().trim();
+    const hint=m[1]||before||label;
+    slot(m.index,m.index+m[0].length,hint||"Пустая строка",keyFor(hint));
+   }
+   if(!/[{}]|_{3,}/.test(full)){
+    if(!full.trim()&&cell&&all(cell,"p")[0]===para&&!texts(cell).trim()&&!all(cell,"drawing").length&&!all(cell,"vMerge").length){
+     slot(0,0,label||"Пустая ячейка",keyFor(left));
+    }else if(full.trim()&&(/[:：]\s*$/.test(full)||/«\s*»/.test(full)||keyFor(full)&&!cell)){
+     const at=full.includes("»")?full.lastIndexOf("»"):full.length;
+     slot(at,at,full,keyFor(full),at===full.length?" ":"");
+    }
+   }
+   for(const {start,end,value} of edits.reverse()){
+    let first=spans.find(x=>x.end>start)||spans.at(-1);
+    if(!first){
+     const r=doc.createElementNS(ns,"w:r"),t=doc.createElementNS(ns,"w:t");r.append(t);para.append(r);first={node:t,start:0,end:0};
+    }
+    const clean=value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,"");
+    for(const x of spans)if(x!==first&&x.start<end&&x.end>start)x.node.textContent=x.node.textContent.slice(Math.max(0,end-x.start));
+    const t=first.node,s=t.textContent;
+    t.textContent=s.slice(0,start-first.start)+clean+s.slice(Math.max(0,end-first.start));
+    t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+   }
+   if(edits.length)for(const t of all(para,"t")){
+    const lines=t.textContent.split(/\r?\n/);if(lines.length<2)continue;
+    t.textContent=lines.shift();let prev=t;
+    for(const l of lines){const n=t.cloneNode(false);n.textContent=l;prev.after(doc.createElementNS(ns,"w:br"),n);prev=n}
+   }
+  }
+  if(d)output[path]=new XMLSerializer().serializeToString(doc);
+ }
+ return {slots,output};
+}
+async function chooseForm(){
+ if(native){const res=await call("chooseForm");if(!res)return;return {name:res.name,bytes:Uint8Array.from(atob(res.data),c=>c.charCodeAt(0))}}
+ const file=await new Promise(resolve=>{const el=document.createElement("input");el.type="file";el.accept=".docx";el.onchange=()=>resolve(el.files[0]);el.oncancel=()=>resolve();el.click()});
+ if(!file)return;
+ if(file.size>24*1024*1024)throw Error("Шаблон больше 24 МБ");
+ return {name:file.name,bytes:new Uint8Array(await file.arrayBuffer())};
+}
+async function loadForm(d){
+ const file=await chooseForm();if(!file)return;
+ const job=beginTask("load");
+ try{
+ const parts=await unpackForm(file.bytes),{slots}=scanForm(parts);
+ if(!slots.length)throw Error("Добавьте в Word метки {{Название}}, {{Автор}}, {{Год}} или пустые ячейки таблицы.");
+ const selected={name:file.name,parts,slots,choices:slots.map(x=>x.guess)};
+ job.finish();mapForm(d,selected);
+ }catch(e){job.finish("fail");throw e}
+}
+function mapForm(d,tpl=formFile){
+ if(!tpl)throw Error("Сначала выберите бланк DOCX.");
+
+ const html=tpl.slots.map(({caption},i)=>'<label class="form-line">'+esc(caption)+'<select data-mapping="'+i+'" name="m'+i+'"><option value="">Оставить как есть</option>'+templateFields().map(([k,ru,en])=>'<option value="'+k+'" '+(tpl.choices[i]===k?"selected":"")+'>'+esc(say(ru,en))+'</option>').join("")+'</select><small id="sample'+i+'"></small></label>').join("");
+ modal("Поля бланка · "+tpl.name,"Сверьте соответствия. Незаполненные значения оставят исходный текст на месте. Проверьте, что в бланке нет данных другой картины.",html,fd=>{
+  formFile=tpl;tpl.choices=tpl.slots.map((_,i)=>fd["m"+i]||"");render();
  });
+ for(const el of document.querySelectorAll("[data-mapping]")){
+  el.onchange=()=>$("#sample"+el.dataset.mapping).textContent=el.value?valueFor(d,el.value).slice(0,120)||"Нет данных":"";
+  el.onchange();
+ }
+}
+function wordDraft(d){
+ if(!formFile)throw Error("Загрузите свой бланк Word.");
+ if(!formFile.choices.some(k=>k&&valueFor(d,k).trim()))throw Error("Нет заполненных соответствий. Сопоставьте поля бланка с данными картины.");
+ return packWord(scanForm(formFile.parts,d,formFile.choices).output);
+}
+function editorialReview(d){
+ const tips=[];
+ for(const [k,label] of draftFields){
+  const text=valueFor(d,k).trim();if(!text)continue;
+  for(const item of edScan(text))tips.push([label,item.quote,item.replacement,item.reason]);
+  for(const [re,reason] of [
+   [/в плохом состоянии|сильно поврежд[её]н[а-я]*|местами|кое-где|многочисленные дефекты/iu,"Укажите конкретный дефект, слой, участок и измеримый размер или распространённость, если они зафиксированы."],
+   [/очевидно|несомненно|вызван[аоы]? |из-за |в результате воздействия/iu,"Отделите наблюдение от объяснения причины. Укажите источник вывода или обозначьте его как предположение."],
+   [/привести в порядок|подправить|подкрасить|замазать|починить/iu,"Назовите операцию и участок. Если речь о восполнении цвета в границах утраты, уточните, применим ли термин «тонирование»."],
+   [/восстановлен первоначальный вид|полностью восстановлен[аоы]?|как нов[а-я]+/iu,"Опишите наблюдаемые изменения и оставшиеся особенности. Утверждение об исходном виде требует обоснования."]
+  ]){const m=text.match(re);if(m)tips.push([label,m[0],"",reason])}
+ }
+ const plan=valueFor(d,"plan"),work=valueFor(d,"work");
+ if(plan.trim()&&!valueFor(d,"rationale").trim())tips.push(["Программа",plan.slice(0,120),"","Добавьте связь между дефектом, целью и выбором метода."]);
+ if(/планируется|предстоит|предполагается|будет выполнен/iu.test(work))tips.push(["Журнал",work.slice(0,120),"","Проверьте, не попала ли запланированная операция в журнал выполненных работ."]);
+ if(plan.trim()&&plan.trim()===work.trim())tips.push(["Журнал","Текст совпадает с программой","","Сверьте с рабочими записями. Совпадение текста не подтверждает выполнение."]);
+ return tips;
+}
+function reviewPanel(d){
+ const tips=editorialReview(d);
+ modal("Проверка формулировок · "+tips.length,"Встроенные правила. Текст остаётся на устройстве. Статусы и исходные записи не меняются.",
+ tips.map(([label,quote,to,reason])=>'<p><b>'+esc(label)+'</b><br>«'+esc(quote)+'»'+(to?' → «'+esc(to)+'»':'')+'<br>'+esc(reason)+'</p>').join("")||"<p>Совпадений с правилами нет. Требуется вычитка.</p>",()=>{});
+ $("#cancelModal").hidden=true;$("#modalForm").querySelector('[type=submit]').textContent="Закрыть";
+}
+function onlineDraft(d){
+ const body=templateFields().map(([k,label])=>[label,valueFor(d,k)]).filter(x=>x[1].trim()).map(x=>x.join(" — ")).join("\n\n");
+ modal("Анализ OpenAI","Будет отправлен только текст ниже. Удалите персональные и служебные сведения. Требуется отдельный оплачиваемый API. Файл Word и ключ в реестр не записываются.",area("Текст для проверки","content",body,true)+'<p class="note">После нажатия «Продолжить» Mac запросит ключ и подтверждение отправки.</p>',({content})=>{
+  if(content.length>60000)throw Error("Оставьте до 60 000 символов.");
+  const submit=$("#modalForm").querySelector('[type=submit]');
+  submit.disabled=true;submit.textContent="Ожидание…";
+  const dialog=$("#modal");$("#cancelModal").hidden=true;
+  const lock=e=>e.preventDefault();dialog.addEventListener("cancel",lock);
+  const unlock=()=>{dialog.removeEventListener("cancel",lock);submit.disabled=false;submit.textContent="Продолжить";$("#cancelModal").hidden=false};
+  call("onlineReview",{content}).then(answer=>{
+   unlock();if(!answer)return;
+   dialog.close();
+   modal("OpenAI · "+d.title,"Ответ модели требует сверки. Текст паспорта не изменён.",'<div style="white-space:pre-wrap">'+esc(answer)+'</div>',()=>{});
+   $("#cancelModal").hidden=true;$("#modalForm").querySelector('[type=submit]').textContent="Закрыть";
+  }).catch(e=>{unlock();toast(e.message)});
+  return false;
+ });
+ $("#fld_content").style.height="36vh";$("#modalForm").querySelector('[type=submit]').textContent="Продолжить";
 }
 async function exportDraft(d){
  const data=wordDraft(d);let raw="";
