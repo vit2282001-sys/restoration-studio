@@ -9,9 +9,95 @@ enum StudioError: LocalizedError {
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
 }
 
+// Publisher pages have a separate, ephemeral web view with no app message handlers.
+final class ArticleReader: NSObject, WKNavigationDelegate {
+    private let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 760),
+                                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                 backing: .buffered, defer: false)
+    private let page: WKWebView
+    private let en: Bool
+    private let source: URL
+    private weak var reference: WKWebView?
+    private let save = NSButton()
+    init(url: URL, owner: WKWebView, english: Bool) {
+        en = english
+        source = url
+        reference = owner
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        page = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        page.navigationDelegate = self
+        panel.title = url.host ?? "Restoration Studio"
+        panel.isReleasedWhenClosed = false
+        panel.minSize = NSSize(width: 520, height: 440)
+        let container = NSView()
+        panel.contentView = container
+        let open = NSButton(title: en ? "Browser" : "В браузере", target: self, action: #selector(browser))
+        save.title = en ? "Save page text…" : "Сохранить текст страницы…"
+        save.target = self
+        save.action = #selector(extract)
+        save.bezelStyle = .rounded
+        save.isEnabled = false
+        let bar = NSStackView(views: [save, open])
+        bar.orientation = .horizontal
+        for item in [bar as NSView, page as NSView] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(item)
+        }
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            page.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 10),
+            page.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            page.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        page.load(URLRequest(url: url))
+    }
+    func close() { page.stopLoading(); panel.close() }
+    @objc private func browser() { NSWorkspace.shared.open(source) }
+    @objc private func extract() {
+        let js = """
+        (() => {
+          const selected = window.getSelection()?.toString().trim();
+          return selected || (document.querySelector("article") || document.querySelector("main") || document.body).innerText;
+        })()
+        """
+        page.evaluateJavaScript(js, in: nil, in: .defaultClient) { [weak self] result in
+            guard let self = self else { return }
+            guard case .success(let value) = result, let text = value as? String, !text.isEmpty,
+                  text.count <= 3000000, let target = self.reference, let window = target.window else {
+                self.panel.title = self.en ? "Copy text manually" : "Скопируйте текст вручную"
+                return
+            }
+            window.makeKeyAndOrderFront(nil)
+            target.callAsyncJavaScript("window.receiveReading(text)", arguments: ["text": text], in: nil, in: .page, completionHandler: nil)
+        }
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url, url.scheme == "https" else { decisionHandler(.cancel); return }
+        if action.navigationType == .linkActivated {
+            decisionHandler(.cancel)
+            NSWorkspace.shared.open(url)
+        } else { decisionHandler(.allow) }
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        save.isEnabled = true
+        panel.title = webView.url?.host ?? "Restoration Studio"
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        panel.title = error.localizedDescription
+    }
+}
+
 final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
+    private var articleReader: ArticleReader?
     private var referenceWindow: NSWindow?
     private var referenceSettings = ""
     private func showReference() {
@@ -22,6 +108,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             panel.makeKeyAndOrderFront(nil)
             return
         }
+        articleReader?.close()
         referenceWindow?.close()
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 780),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -105,7 +192,13 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         if webView === referenceWindow?.contentView, navigationAction.navigationType == .linkActivated,
            let url = navigationAction.request.url, url.scheme == "https" {
             decisionHandler(.cancel)
-            NSWorkspace.shared.open(url)
+            if url.fragment == "studio-read", var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                parts.fragment = nil
+                if let original = parts.url {
+                    articleReader?.close()
+                    articleReader = ArticleReader(url: original, owner: webView, english: englishUI)
+                }
+            } else { NSWorkspace.shared.open(url) }
             return
         }
         if let url = navigationAction.request.url, url.isFileURL,
