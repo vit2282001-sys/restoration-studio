@@ -16,7 +16,7 @@ trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Restoration Studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp App/Info.plist "$app/Contents/Info.plist"
-for f in index.html style.css app.js seed.js locale.js portable.js activity.js assistant.js reference.html reference.js catalog.js; do cp "Resources/$f" "$app/Contents/Resources/$f"; done
+for f in index.html style.css app.js seed.js locale.js portable.js activity.js assistant.js reference.html reference.js catalog.js lexicon.js completion.js; do cp "Resources/$f" "$app/Contents/Resources/$f"; done
 if [[ -f Resources/icon.png ]]; then
   mkdir "$tmp/AppIcon.iconset"
   for n in 16 32 128 256 512; do
