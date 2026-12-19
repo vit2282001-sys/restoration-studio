@@ -67,7 +67,10 @@ function progress(d){return d.checks.length?Math.round(d.checks.filter(c=>c.done
 function chip(x){return '<span class="chip '+esc(x[1])+'">'+esc(L(x[0]))+'</span>';}
 function opts(mapping,chosen){return Object.entries(mapping).map(([v,label])=>'<option value="'+esc(v)+'" '+(chosen===v?"selected":"")+'>'+esc(Array.isArray(label)?L(label[0]):label)+'</option>').join("");}
 function button(label,action,style="btn",attrs=""){if(!native&&["openWord","bindWord","refreshSource","openDataFolder","ed-word"].includes(action))return "";return '<button class="'+style+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';}
-function header(eyebrow,title,subtitle,actions=""){return '<header class="header"><div><div class="eyebrow">'+esc(eyebrow)+'</div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="actions">'+actions+'</div></header>';}
+function header(eyebrow,title,subtitle,actions=""){
+ const show=eyebrow===L("Паспорт")||eyebrow===L("Научный редактор")||title===L("Научный редактор");
+ return '<header class="header"><div><h2>'+esc(title)+'</h2>'+(show&&subtitle?'<p>'+esc(subtitle)+'</p>':"")+'</div><div class="actions">'+actions+'</div></header>';
+}
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
  L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация<br>живописи</h1><small>Паспорта и документация</small></div></div>')+
@@ -78,7 +81,7 @@ function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div
 function progressHTML(d){return '<div class="progress"><span style="width:'+progress(d)+'%"></span></div><span class="tiny muted">'+d.checks.filter(c=>c.done).length+' / '+d.checks.length+L(' проверок</span>');}
 function renderOverview(){
  if(!state.documents.length)return header("Restoration Studio",L("Реестр паспортов"),L("Начните с карточки произведения."))+
- L('<section class="panel"><h3>Ваш первый паспорт</h3><p>Введите название работы. Затем можно добавить документ Word или заполнить карточку вручную.</p><div class="actions">')+button(L("Создать первый паспорт"),"addDoc","btn primary")+button(L("Восстановить из копии"),"importBackup","btn secondary")+'</div></section>';
+ L('<section class="panel"><div class="actions">')+button(L("Создать первый паспорт"),"addDoc","btn primary")+button(L("Восстановить из копии"),"importBackup","btn secondary")+'</div></section>';
  const docs=state.documents, completion=docs.filter(d=>d.physical==="completed").length, critical=docs.flatMap(d=>openIssues(d)).filter(i=>i.priority==="critical").length, signed=docs.filter(d=>d.stage==="signed").length;
  const filtered=docs.filter(d=>(docFilter==="all"||d.stage===docFilter)&&[d.title,d.subtitle,d.inventory,d.sourceName].join(" ").toLowerCase().includes(query.toLowerCase()));
  const rows=filtered.map(d=>'<tr class="clickable" tabindex="0" data-action="nav" data-id="'+esc(d.id)+'"><td><button class="link doc-title" data-action="nav" data-id="'+esc(d.id)+'">'+esc(d.title)+'</button><span class="secondary-text">'+esc(d.subtitle)+'</span></td><td>'+chip(physical[d.physical])+'</td><td>'+chip(stages[d.stage])+'</td><td>'+openIssues(d).length+'</td><td>'+progressHTML(d)+'</td></tr>').join("");
@@ -140,7 +143,7 @@ function renderDoc(d){
  '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+
- '<section class="panel"><h3>'+say("Справочник реставратора","Conservation glossary")+'</h3><p>'+say("Поиск по русским терминам и сверка паспортов выполняются на устройстве. Для просмотра источников откройте список тем.","Offline Russian reference cards and document review. Open the topic list for sources.")+'</p>'+button(L("Перейти к помощнику"),"assistant","btn secondary")+'</section>'+
+ '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
 function render(){renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
@@ -521,7 +524,7 @@ function suggestions(d){
 function draftPanel(d){
  const suggested=suggestions(d);
  return '<section class="panel"><div class="section-title"><h3>'+say("Рабочий паспорт","Working report")+'</h3>'+chip([say("Черновик","Draft"),"amber"])+'</div><p class="note">'+
- say("Выберите пустой DOCX. Метки {{Название}}, {{Автор}}, {{Год}} и пустые ячейки можно связать с полями карточки. Бланк доступен до закрытия приложения.","Choose a blank DOCX. Map {{title}}, {{author}}, {{year}} or empty cells. The template is available for this session.")+'</p>'+
+ say("Бланк доступен до закрытия приложения.","Template available for this session.")+'</p>'+
  '<div class="flex">'+button(say("Загрузить свой DOCX","Load DOCX"),"loadForm","btn primary")+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn")+button(say("Убрать бланк","Clear template"),"forgetForm","btn"):"")+'</div>'+
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
  '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
@@ -530,7 +533,7 @@ function draftPanel(d){
  (native?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
  button(say("Скачать Word","Export Word"),"wordForm","btn primary")+'</div>'+
  formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
- '<p class="note">'+say("Экспорт создаёт отдельную копию. Исходные текст, подписи и изображения бланка сохраняются. Используйте только чистый бланк.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';
+ '<p class="note">'+say("Проверьте бланк перед экспортом. Его текст, подписи и изображения сохранятся.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';
 }
 function autoForm(d){
  const fields=Object.entries(suggestions(d));

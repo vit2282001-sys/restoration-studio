@@ -62,7 +62,6 @@ $("#close").textContent=say("Закрыть","Close");$("#close").hidden=platfor
 $("#q").placeholder=say("Термин, материал или автор на русском или английском","Term, material or author in English or Russian");
 $("#q").setAttribute("aria-label",$("#q").placeholder);
 $("#clear").textContent=say("Сбросить","Reset");
-$("#tip").textContent=say("Поиск по названиям, авторам, ключевым словам и заметкам работает без сети. Ссылки открывают сайт издателя. Доступность полных текстов зависит от источника.","Search titles, authors, keywords and notes offline. Links open publisher sites. Full text availability varies.");
 $("#prev").textContent=say("← Назад","← Previous");$("#next").textContent=say("Далее →","Next →");
 const external=a=>{a.rel="noopener noreferrer";if(platform!=="mac")a.target="_blank";return a};
 const outside=external($("#outside"));outside.textContent=say("Искать запрос в Google Академии ↗","Search this query in Google Scholar ↗");
@@ -72,20 +71,145 @@ function clearFilters(){
 for(const pair of [["Осетровый клей","Sturgeon glue"],["Левкас","Gesso"],["Дублирование","Lining"],["Темпера","Tempera"],["Лак","Varnish"],["Кракелюр","Craquelure"]]){
  const el=node("button",say(...pair));el.onclick=()=>{clearFilters();$("#q").value=el.textContent;search()};$(".suggestions").append(el);
 }
+const guides=[
+["Описание сохранности по слоям","Обследование • основа • грунт • живопись • покрытие",
+`Состояние произведения фиксируют на определённую дату и до конкретного этапа вмешательства. Начните с условий осмотра. Отметьте, доступны ли оборот и кромки, закрывает ли рама часть изображения, какие виды освещения использованы. Запись «осмотр ограничен фальцем рамы» объясняет пределы наблюдения и позволяет вернуться к недоступным участкам после изменения условий.
+
+Для каждого дефекта полезно последовательно ответить на четыре вопроса. Где находится участок, какой слой затронут, что именно видно и какова протяжённость явления? Единичное повреждение удобно привязать к двум краям, группу — к участку изображения с отсылкой к картограмме. Уточните, ведётся ли отсчёт по лицевой стороне или по обороту. Стороны на зеркально ориентированных фотографиях легко перепутать.
+
+При осмотре холста опишите плоскость полотна, натяжение, характер переплетения и повреждения нитей в доступных местах. На жёсткой основе отдельно фиксируют устройство щита, стыки, следы креплений, трещины и коробление. В зоне утраты двигайтесь от видимой поверхности к обнажённому слою. Если дно утраты закрыто загрязнением или поздним восполнением, пределы наблюдения указывают прямо.
+
+Для красочного слоя разделите признаки фактуры и нарушения сохранности. Высокий гребень мазка может быть частью живописной техники. О степени его сохранности судят по форме вершины, непрерывности краски и другим доступным признакам. У покрытия опишите прозрачность, блеск и равномерность. Причины обнаруженных изменений приводят отдельно со ссылкой на основание.
+
+Формулировка для заполнения по результатам осмотра — «На [участке] в пределах [слоя] наблюдается [признак]. Границы [характер границ]. Размеры [измерение]. См. [снимок или схему]». Заполните только подтверждённые части.`, "N10/7 "],
+["Прорыв холста и обоснование стыкового соединения","Разрыв • кромки • нити основы и утка • стыковка",
+`До описания способа соединения уточните геометрию разрыва. Отметьте направление относительно основы и утка, число ответвлений, положение краёв в плоскости и по высоте. Длину линии повреждения и габариты охватывающего её участка фиксируют раздельно. Для разрыва сложной формы особенно полезна схема с привязкой к общему виду.
+
+Оборот позволяет оценить состояние нитей и наличие прежних укреплений. На лицевой стороне осматривают прилегающие участки грунта и красочного слоя. Сопоставьте зоны, где сохранились оба конца разорванной нити, с местами утраты ткани. Утрата фрагмента холста меняет задачу вмешательства. Поэтому в программе следует разделить соединение сохранившихся нитей и восполнение отсутствующего участка.
+
+Стыковое соединение предполагает работу с концами разорванных нитей. Обоснование метода должно объяснять, какие особенности конкретного прорыва позволяют рассматривать такой вариант, какое изменение ожидается и какие ограничения создают деформации, локальная жёсткость и состояние прилегающей живописи. Материал соединения выбирают по результатам согласованных проб. В паспорт переносят фактически применённый состав по рабочей записи.
+
+При оценке результата проверьте непрерывность рисунка переплетения, рельеф стыка в скользящем свете и состояние прилегающей живописи. Если оценка проведена до окончательной натяжки, укажите это условие. Наблюдения после изменения натяжения относятся к другому моменту и требуют своей даты.`, "The Thread-by-Thread"],
+["Разграничение поверхностных загрязнений и изменений лака","Поверхность • прозрачность • расчистка • пробные участки",
+`Снижение читаемости изображения может сопровождать несколько процессов одновременно. На покрытии могут лежать поверхностные наслоения, сама плёнка может утратить прозрачность, а цвет видимого участка может зависеть от поздних красочных нанесений. Начальное описание должно сохранять эти варианты до появления достаточных оснований для вывода.
+
+Сопоставьте доступные наблюдения в рассеянном и скользящем свете. Запишите распределение матовых и блестящих участков, положение частиц относительно углублений фактуры, наличие резких границ и связь с краями рамы. Если имеются снимки люминесценции, укажите условия съёмки и наблюдаемый рисунок. Для определения материала нужны дополнительные основания.
+
+При документировании проб разграничьте поставленные задачи. Удаление поверхностных загрязнений, уменьшение толщины покрытия и удаление поздних записей затрагивают разные уровни структуры. Для каждой согласованной пробы нужны обозначение на схеме, исходное состояние, фактическое воздействие, результат после стабилизации внешнего вида и замеченные нежелательные изменения. Участки с отличающейся фактурой или историей вмешательств оценивают отдельно.
+
+В итоговой записи укажите границы обработанной зоны и сохранённые особенности. Если природа помутнения осталась неясной, это самостоятельный результат наблюдения. Изменение насыщенности цвета после пробы само по себе не доказывает удаление конкретного вещества.`, "N10/1 "],
+["Документирование раскрытия темперной живописи","Икона • левкас • паволока • поновление • запись",
+`При работе с многослойным памятником привяжите каждое наблюдение к конкретному участку. Выделите основу, доступные участки паволоки и левкаса, красочные нанесения, покрытия и поздние вмешательства. Последовательность слоёв в одной точке может отличаться от соседней. Для сравнения удобно присваивать пробным участкам постоянные номера и сохранять их на всех последующих схемах.
+
+Разделите описание видимого слоя и вывод о его происхождении. Если под верхней краской виден фрагмент более раннего изображения, зафиксируйте характер границы и его положение. Для атрибуции слоя как авторского приведите основания. Особенно тщательно отмечают надписи, следы изменения рисунка и участки совпадения контуров разновременных изображений.
+
+В программе раскрытия укажите, какие вопросы должны разрешить исследования и где требуется дополнительное согласование. В журнале отметьте установленную последовательность слоёв, степень сохранности нижнего изображения и границы фактически проведённой работы. Оставленные участки поздней живописи описывают с указанием оснований решения, когда они документированы.
+
+Для итоговой сверки сопоставьте общий вид, детали, картограммы и записи по каждому номеру участка. Отдельно укажите зоны, на которых работы остановлены или не проводились. Состояние открытой живописи и предположения о закрытых фрагментах должны оставаться различимыми.`, "Реставрация и научно-исследовательская документация"],
+["Сопоставление программы, журнала и результата","Паспорт • обоснование • выполненные операции • контроль",
+`Начните с пары «наблюдение и цель». Для каждого мероприятия найдите описание признака, вызвавшего необходимость его рассмотрения. Укажите ожидаемое изменение и способ, которым его можно оценить. Например, при локальной деформации полезно сопоставить форму и границы участка на снимках, выполненных с одинаковым направлением света.
+
+В программе сохраняют намерение и условия принятия решения. В журнале приводят действия, для которых есть запись, и отдельно фиксируют результат проб. Удачная проба на ограниченном участке подтверждает только объём этой пробы. Для распространения решения на другой участок требуется собственная запись.
+
+Если способ вмешательства изменился, сопоставьте первоначальное предложение, выявленные обстоятельства, решение и фактическую операцию. Дату согласования и реквизиты протокола указывают по документу. Отсутствие найденного протокола оставляет вопрос открытым.
+
+В результатах опишите наблюдаемое состояние на дату контрольного осмотра. Если во время работ возникла повторная деформация, найдите последующую запись о её состоянии. При отсутствии такой записи корректно оставить вопрос для уточнения. В конце проверьте, можно ли проследить каждое утверждение о результате до записи, фотографии, схемы или протокола.`, "N10/6 "]
+];
+
+const dictionary=lexicon.map(([title,en,alt,detail])=>({title,en,alt,detail,name:normalize(title+" "+en+" "+alt),search:normalize([title,en,alt,detail].join(" ")),subjects:[]}));
+const readingList=guides.map(([title,tags,detail,ref])=>({title,detail,name:normalize(title),search:normalize([title,tags,detail].join(" ")),url:records.find(r=>r.title.startsWith(ref)).url,subjects:[]}));
+let modeKey="publications",onlineRecord=null;
+const saved=new Map(),searchable=new Map(),keyOf=r=>r.url+"|"+r.title;
+const dbPromise=new Promise((resolve,reject)=>{
+ const req=indexedDB.open("studio-reference-texts",1);
+ req.onupgradeneeded=()=>req.result.createObjectStore("articles");
+ req.onsuccess=()=>resolve(req.result);
+ req.onerror=()=>reject(req.error);
+});
+async function storeText(key,value){
+ const db=await dbPromise;
+ await new Promise((ok,fail)=>{
+  const tx=db.transaction("articles","readwrite"),s=tx.objectStore("articles");
+  if(value)s.put(value,key);else s.delete(key);
+  tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);
+ });
+ if(value)saved.set(key,value);else saved.delete(key);searchable.delete(key);
+}
+dbPromise.then(db=>{
+ const req=db.transaction("articles").objectStore("articles").openCursor();
+ req.onsuccess=()=>{const c=req.result;if(c){saved.set(c.key,c.value);c.continue()}else search()};
+}).catch(()=>{$("#msg").textContent=say("Хранилище недоступно.","Storage unavailable.")});
+const modal=$("#reader");
+$("#dismiss").onclick=()=>modal.close();
+function openText(r,initial=null){
+ const key=keyOf(r),body=$("#reading"),current=saved.get(key);
+ $("#readTitle").textContent=r.title;body.replaceChildren();
+ if(!modal.open)modal.showModal();modal.scrollTop=0;
+ const bar=node("div","","row"),msg=node("p","","sub");
+ if(current&&initial===null){
+  const edit=node("button",say("Изменить","Edit"),"btn small"),remove=node("button",say("Удалить копию","Remove copy"),"btn small");
+  edit.onclick=()=>openText(r,current);
+  remove.onclick=()=>{remove.textContent=say("Подтвердить удаление","Confirm removal");remove.onclick=async()=>{try{await storeText(key,"");modal.close();search()}catch{msg.textContent=say("Не удалено","Removal failed")}}};
+  bar.append(edit,remove);body.append(bar,msg,node("pre",current));return;
+ }
+ const input=node("textarea","");input.value=initial||"";input.placeholder=say("Вставьте текст для личного чтения","Paste text for personal reading");
+ const save=node("button",say("Сохранить на устройстве","Save on device"),"btn primary");
+ save.onclick=async()=>{
+  const text=input.value.trim();
+  if(!text||text.length>3000000){msg.textContent=say("Введите текст до 3 млн знаков.","Enter up to 3 million characters.");return}
+  save.disabled=true;
+  try{await storeText(key,text);search();if(modal.open&&body.contains(input))openText(r)}
+  catch{msg.textContent=say("Не сохранено. Проверьте доступ к локальному хранилищу.","Local storage unavailable.")}
+  finally{save.disabled=false}
+ };
+ if(platform!=="mac"){
+  const file=node("input","");file.type="file";file.accept=".txt,.html,.htm";
+  file.onchange=async()=>{
+   try{
+    const f=file.files[0];if(!f)return;if(f.size>10000000)throw Error();
+    let text=await f.text();
+    if(/\.html?$/i.test(f.name)){
+     const template=document.createElement("template");template.innerHTML=text;
+     const root=template.content.querySelector("article,main")||template.content;
+     root.querySelectorAll("script,style,iframe,nav,footer,noscript").forEach(n=>n.remove());
+     root.querySelectorAll("p,li,h1,h2,h3,br").forEach(n=>n.after("\n"));
+     text=root.textContent;
+    }
+    input.value=text.trim();
+   }catch{msg.textContent=say("Нужен TXT или HTML до 10 МБ.","Choose TXT or HTML up to 10 MB.")}
+  };
+  bar.append(file);
+ }
+ bar.append(save);body.append(input,bar,msg);input.focus();
+}
+window.receiveReading=text=>{if(onlineRecord&&typeof text==="string")openText(onlineRecord,text)};
+for(const [id,ru,en] of [["publications","Каталог","Catalogue"],["words","Словарь","Dictionary"],["guides","Методики","Guides"],["shelf","Мои тексты","My texts"]]){
+ const button=$("#"+id);button.textContent=say(ru,en);
+ button.onclick=()=>{
+  modeKey=id;clearFilters();
+  for(const tab of document.querySelectorAll("#modes button"))tab.classList.toggle("active",tab===button);
+  $(".tools").hidden=$(".suggestions").hidden=id==="words"||id==="guides";
+  $("#q").placeholder=id==="words"?say("Термин или формулировка","Search Russian terms or English equivalents"):say("Название, автор, ключевые слова","Title, author, keywords");
+  search();$("#q").focus();
+ };
+}
+
 let page=0,results=[];
 const perPage=16;
+function savedIndex(r){const k=keyOf(r);if(!searchable.has(k))searchable.set(k,normalize(saved.get(k)));return searchable.get(k)}
 function search(){
  page=0;
  const query=$("#q").value.trim(),full=normalize(query),terms=full?full.split(" ").map(variants):[];
  const [lang,kind,topic,pub]=["#lang","#kind","#topic","#publisher"].map(k=>$(k).value);
- outside.hidden=!full;
+ outside.hidden=!full||modeKey!=="publications";
  if(full)outside.href="https://scholar.google.com/scholar?q="+encodeURIComponent(query+" "+say("реставрация живописи","painting conservation"));
  else outside.removeAttribute("href");
  results=[];
- for(const r of records){
+ const list=modeKey==="guides"?readingList:modeKey==="words"?dictionary:modeKey==="shelf"?records.filter(r=>saved.has(keyOf(r))):records;
+ for(const r of list){
   if(lang&&r.lang!==lang||kind&&r.type!==kind||pub&&r.publisher!==pub||topic&&!r.subjects.includes(topic))continue;
   const match=(s,w)=>w.length<4?(" "+s+" ").includes(" "+w+" "):s.includes(w);
-  if(!terms.every(set=>set.some(w=>match(r.search,w))))continue;
+  if(!terms.every(set=>set.some(w=>match(r.search,w)||modeKey==="shelf"&&match(savedIndex(r),w))))continue;
   let rank=(r.detail?3:0)+(full&&r.name.includes(full)?30:0)+(r.type==="article"?1:0);
   for(const set of terms)if(set.some(w=>match(r.name,w)))rank+=5;
   results.push({r,rank});
@@ -96,9 +220,23 @@ function search(){
 function renderPage(){
  $("#clip").hidden=true;$("#msg").textContent="";
  const out=$("#results");out.replaceChildren();
- $("#count").textContent=say("Найдено ","Matches ")+results.length+" / "+records.length;
- if(!results.length)out.append(node("p",say("Снимите часть фильтров или введите основу слова.","Try fewer filters or part of a word.")));
+ $("#count").textContent=say("Найдено ","Matches ")+results.length+" / "+(modeKey==="guides"?readingList.length:modeKey==="words"?dictionary.length:modeKey==="shelf"?saved.size:records.length);
+ if(!results.length)out.append(node("p",modeKey==="shelf"&&!saved.size?say("В каталоге нажмите «Добавить текст».","Choose Add text in the catalogue."):say("Снимите часть фильтров или введите основу слова.","Try fewer filters or part of a word.")));
  for(const {r} of results.slice(page*perPage,(page+1)*perPage)){
+  if(modeKey==="guides"){
+   const entry=node("article","","lex"),read=node("button",say("Читать","Read"),"btn primary small");
+   read.onclick=()=>{
+    $("#readTitle").textContent=r.title;
+    const link=external(node("a",say("Дополнительная литература","Further reading"),"btn secondary"));link.href=r.url;
+    $("#reading").replaceChildren(node("pre",r.detail),link);modal.showModal();modal.scrollTop=0;
+   };
+   entry.append(node("h2",r.title),node("p",r.detail.split(". ")[0]+"."),read);out.append(entry);continue;
+  }
+  if(modeKey==="words"){
+   const entry=node("article","","lex");
+   entry.append(node("span",r.en,"sub"),node("h2",r.title),node("p",r.alt.split("|").join(" · "),"alt"),node("p",r.detail));
+   out.append(entry);continue;
+  }
   const card=node("article",""),head=node("div","","row");
   head.append(node("span",r.lang.toUpperCase()+" · "+types[r.type],"tag"),node("span",r.source,"sub"));
   card.append(head,node("h2",r.title));
@@ -113,6 +251,17 @@ function renderPage(){
    try{await navigator.clipboard.writeText(value);copy.textContent=say("Скопировано","Copied")}
    catch{const box=$("#clip");box.hidden=false;box.value=value;box.focus();box.select();$("#msg").textContent=say("Скопируйте выделенную запись вручную.","Copy the selected reference manually.")}
   };
+  if(r.type!=="note"){
+   const read=node("button",saved.has(keyOf(r))?say("Читать","Read"):say("Добавить текст","Add text"),"btn small");
+   read.onclick=()=>openText(r);
+   links.append(read);
+   if(platform==="mac"&&["article","material","poster"].includes(r.type)){
+    const online=node("a",say("Читать онлайн","Read online"),"btn small primary");
+    online.href=r.url+"#studio-read";
+    online.addEventListener("click",()=>{onlineRecord=r});
+    links.prepend(online);
+   }
+  }
   links.append(a,copy);card.append(links);out.append(card);
  }
  $("#prev").disabled=!page;$("#next").disabled=(page+1)*perPage>=results.length;

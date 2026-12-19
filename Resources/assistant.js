@@ -73,17 +73,17 @@ function assistant(){
  const dis=busy?"disabled":"",b=(label,action,style="btn small")=>button(label,action,style,dis);
  const log=s.turns.map(t=>'<div class="chat-msg '+t.role+'"><b>'+esc(t.role==="user"?say("Вы","You"):t.model)+'</b>'+esc(t.text)+'</div>').join("");
  return header(say("Встроенная проверка · без сети","Built-in offline review"),say("Локальный помощник","Local assistant"),say("У каждого паспорта свой журнал. Он доступен до закрытия приложения.","Each report has a separate review log until you close the app."))+
- '<div class="chat-grid"><section class="panel"><div class="section-title"><h3>'+say("Журнал проверки","Review log")+'</h3>'+b(say("Очистить журнал","Clear log"),"clearChat","btn flat small")+'</div>'+
- '<div class="chat-log" id="chatLog">'+(log||'<div class="empty">'+say("Выберите паспорт для проверки или найдите термин в справочнике.","Search a term or select a report.")+'</div>')+'</div>'+
+ '<div class="chat-grid"><section class="panel"><div class="section-title"><h3>'+say("Журнал до закрытия приложения","Review log")+'</h3>'+b(say("Очистить журнал","Clear log"),"clearChat","btn flat small")+'</div>'+
+ '<div class="chat-log" id="chatLog">'+(log||'<div class="empty">'+say("Нет записей","Search a term or select a report.")+'</div>')+'</div>'+
  '<div class="chat-composer"><textarea spellcheck="false" id="question" maxlength="1600" '+dis+' placeholder="'+say("Поиск · например, «кракелюр» или «кромки»","Search Russian terms")+'">'+esc(s.draft)+'</textarea>'+
  '<p class="note" role="status">'+esc(assistantNotice)+'</p><div class="chat-actions">'+button(say("Журнал и копирование","Review and copy log"),"openLog","btn secondary")+
  (assistantBusy?button(L("Остановить"),"stopLocal","btn danger"):b(say("Найти в справочнике","Search glossary"),"deskQuery","btn primary"))+'</div></div>'+
- '<p class="note">'+say("Поиск по справочным карточкам. Совпадение по теме не подтверждает применение материала.","Topic matches do not establish which material was used.")+'</p></section>'+
+ '</section>'+
  '<aside><section class="panel"><h3>'+say("Контекст","Context")+'</h3><select style="width:100%" aria-label="Report" id="assistantDoc" '+dis+'><option value="">'+L("Без паспорта")+'</option>'+
  state.documents.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===assistantDoc?"selected":"")+'>'+esc(v.title)+'</option>').join("")+'</select>'+
  (d?'<p><label><input type="checkbox" id="useText" '+(s.useText?"checked ":"")+dis+'> '+say("Включить текст","Include text")+'</label></p>'+
  b(say("Открыть замечания","View findings")+" · "+openIssues(d).length,"deskIssues","btn secondary")+
- (s.useText?'<div style="margin:12px 0">'+b(say("Проверить весь паспорт","Review entire report"),"deskFull","btn primary")+'<p class="note">'+say("Замечания сохраняются в паспорте. Локальная модель различает план, наблюдения и выполненные действия. Выводы требуют сверки.","Findings are saved with this report. Review the offline classifier’s suggestions.")+'</p></div>':"")+
+ (s.useText?'<div style="margin:12px 0">'+b(say("Проверить весь паспорт","Review entire report"),"deskFull","btn primary")+'<p class="note">'+say("Замечания сохраняются в паспорте.","Findings are saved with this report. Review the offline classifier’s suggestions.")+'</p></div>':"")+
  (archiveFor(d)?'<p class="notice">' +(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
  (s.useText&&page.count>1?'<div class="flex">'+b("←","prevPage")+say("Фрагмент ","Excerpt ")+(s.page+1)+" / "+page.count+b("→","nextPage")+'</div>':"")+
  '<details><summary>'+say("Проверить контекст","Review context")+'</summary><pre class="prompt-preview">'+esc(localContext())+'</pre></details>':"")+'</section>'+

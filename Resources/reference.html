@@ -22,17 +22,28 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 .bar{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
 #outside{color:inherit}#tip{margin:15px 0 6px}#msg{color:var(--muted)}#clip{width:100%}
 @media(max-width:730px){#results{grid-template-columns:1fr}#library{padding:18px}article{padding:16px}}
+#reader{width:min(800px,92vw);max-width:92vw;max-height:88vh;overflow:auto;background:var(--surface);color:var(--ink);padding:22px;border:1px solid var(--line);border-radius:16px}
+#reader .top{display:grid;grid-template-columns:1fr auto;align-items:start}
+#reading pre{white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.65 Georgia,serif}
+#reading textarea{width:100%;height:43vh;margin:12px 0}
+#reading .row{margin-top:14px}
+#modes{margin:0 0 16px}
+#library [hidden]{display:none!important}
+.lex h2{font:600 22px Georgia,serif}.lex p{font-size:15px;line-height:1.55}
+.lex .alt{color:var(--accent);font-weight:600}
 </style></head>
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>
 <h1></h1>
+<div class="tabs" id="modes"><button class="tab active" id="publications"></button><button class="tab" id="words"></button><button class="tab" id="guides"></button><button class="tab" id="shelf"></button></div>
 <div class="row"><input id="q" type="search" maxlength="160" autofocus><button class="btn secondary" id="clear"></button></div>
 <div class="tools"><select id="lang"></select><select id="kind"></select><select id="topic"></select><select id="publisher"></select></div>
 <div class="row suggestions"></div>
-<p class="sub" id="tip"></p>
+
 <div class="bar"><strong id="count" role="status"></strong><a id="outside" hidden></a></div>
 <div id="msg" role="status"></div><textarea hidden readonly id="clip"></textarea>
 <div id="results"></div>
 <div id="foot"><button class="btn" id="prev"></button><span id="page"></span><button class="btn" id="next"></button></div>
 </div>
-<script src="assistant.js"></script><script src="catalog.js"></script><script src="reference.js"></script></body></html>
+<script src="assistant.js"></script><script src="catalog.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog>
+<script src="lexicon.js"></script><script src="reference.js"></script></body></html>

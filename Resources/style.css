@@ -50,3 +50,8 @@ body{display:flex;flex-direction:column}
 .form-line textarea,.form-line input{width:100%;font-weight:400;font-size:14px}
 .form-section .pref-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .chat-log>.chat-msg{flex-shrink:0}
+
+#completions{position:fixed;z-index:9999;background:var(--surface);padding:4px;border:1px solid var(--line);border-radius:11px;box-shadow:0 6px 25px #0003;max-height:34vh;overflow:auto}
+#completions button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-radius:7px;padding:7px 10px;overflow-wrap:anywhere}
+#completions button:hover,#completions button[aria-selected=true]{background:var(--accent2)}
+#completions button[aria-selected=true]::after{content:" ⇥";float:right}
