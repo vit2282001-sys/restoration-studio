@@ -1,4 +1,4 @@
-// Optional loopback origin for browsers that block Ollama from file: URLs.
+// Optional local origin for browser profiles using a dedicated registry.
 // Only fixed interface assets are served. No document or inference proxy.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const files=new Map(['index.html','style.css','activity.js','app.js','locale.js','portable.js','seed.js','assistant.js'].map(f=>['/'+f,fs.readFileSync(path.join(__dirname,'..','Resources',f))]));
