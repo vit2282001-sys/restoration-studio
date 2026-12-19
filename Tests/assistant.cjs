@@ -61,3 +61,17 @@ const run=code=>vm.runInContext(code,ctx);
  assert.equal(calls.length,0);
  console.log("PASS: 30 indexed topics, traceable findings, all parts, draft isolation, offline operation");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Validate bundled catalogue without loading remote content.
+{
+ const entries=vm.runInNewContext(fs.readFileSync(path.join(root,"catalog.js"),"utf8")+";catalog");
+ assert.equal(entries.length,701);
+ const ids=new Set();
+ for(const [lang,title,author,source,url,type] of entries){
+  assert.ok(["ru","en"].includes(lang)&&title.trim()&&source.trim());
+  assert.equal(new URL(url).protocol,"https:");
+  assert.ok(["article","volume","material","index","poster"].includes(type));
+  assert.ok(!ids.has(title+author));ids.add(title+author);
+ }
+ assert.equal(entries.filter(x=>x[5]==="material").length,113);
+}
