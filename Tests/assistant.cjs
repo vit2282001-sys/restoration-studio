@@ -75,3 +75,11 @@ const run=code=>vm.runInContext(code,ctx);
  }
  assert.equal(entries.filter(x=>x[5]==="material").length,113);
 }
+
+{
+ const words=vm.runInNewContext(fs.readFileSync(path.join(root,"lexicon.js"),"utf8")+";lexicon");
+ assert.ok(words.length>=32);
+ assert.equal(new Set(words.map(row=>row[0])).size,words.length);
+ for(const [term,en,alt,definition] of words)assert.ok(term&&en&&alt&&definition.length>120,term);
+ for(const name of ["reference.js","completion.js"])new vm.Script(fs.readFileSync(path.join(root,name),"utf8"));
+}
