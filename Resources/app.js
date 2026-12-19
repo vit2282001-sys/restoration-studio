@@ -15,11 +15,10 @@ let sourceChunk=null, sourceBusy=false;
 const pending=new Map();
 window.nativeReply=(id,reply)=>{const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.timer);if(reply.ok)p.resolve(reply.value);else p.reject(new Error(reply.error||L("Ошибка приложения")));};
 function rawCall(action,payload={}){
- if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="onlineReview"?600000:action==="localEditor"?(payload.op==="pull"?3600000:260000):["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
+ if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="onlineReview"?600000:["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
  return browserCall(action,payload);
 }
 async function browserCall(action,p){
- if(action==="localEditor")return portableLocal(p);
  if(action==="importSource")return chooseDocument();
  if(typeof indexedDB!=="undefined"&&["load","save"].includes(action))return portableRegistry(action,p.state);
  if(action==="load"){const x=localStorage.getItem("restoration-studio-community-v1");return x?JSON.parse(x):null;}
@@ -36,6 +35,7 @@ function portableField(key,value){
  return ["sourceBookmark","sourceFileName","sourceLink","sourceArchiveID"].includes(key)?undefined:value;
 }
 function validate(s){
+ if(s&&typeof s==="object"){delete s.editorModel;delete s.localEnabled;}
  if(!s||s.schema!==1||!Array.isArray(s.documents))throw new Error(L("Неверный формат резервной копии."));
  if(s.documents.length>500)throw new Error(L("Слишком много документов."));
  const ids=new Set();
@@ -66,7 +66,7 @@ function openIssues(d){return d.issues.filter(i=>i.status!=="closed");}
 function progress(d){return d.checks.length?Math.round(d.checks.filter(c=>c.done).length/d.checks.length*100):0;}
 function chip(x){return '<span class="chip '+esc(x[1])+'">'+esc(L(x[0]))+'</span>';}
 function opts(mapping,chosen){return Object.entries(mapping).map(([v,label])=>'<option value="'+esc(v)+'" '+(chosen===v?"selected":"")+'>'+esc(Array.isArray(label)?L(label[0]):label)+'</option>').join("");}
-function button(label,action,style="btn",attrs=""){if(!native&&["openWord","bindWord","refreshSource","openDataFolder","ed-word","ed-ai","ed-pull","ed-unload","ed-status","ed-ollama"].includes(action))return "";return '<button class="'+style+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';}
+function button(label,action,style="btn",attrs=""){if(!native&&["openWord","bindWord","refreshSource","openDataFolder","ed-word"].includes(action))return "";return '<button class="'+style+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';}
 function header(eyebrow,title,subtitle,actions=""){return '<header class="header"><div><div class="eyebrow">'+esc(eyebrow)+'</div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="actions">'+actions+'</div></header>';}
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
@@ -140,13 +140,12 @@ function renderDoc(d){
  '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+
- '<section class="panel"><h3>'+say("Локальный помощник","Local assistant")+'</h3><p>'+say("Диалог работает через Ollama. Перенести текст в другой сервис можно вручную через журнал.","Chat runs through Ollama. To share text, review and copy the transcript manually.")+'</p>'+button(L("Перейти к помощнику"),"assistant","btn secondary")+'</section>'+
+ '<section class="panel"><h3>'+say("Справочник реставратора","Conservation glossary")+'</h3><p>'+say("Поиск по русским терминам и сверка паспортов выполняются на устройстве. Для просмотра источников откройте список тем.","Offline Russian reference cards and document review. Open the topic list for sources.")+'</p>'+button(L("Перейти к помощнику"),"assistant","btn secondary")+'</section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
 function render(){renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
  if(!native&&document.querySelectorAll){
 
-  $("#edEnabled")?.closest("details")?.remove();
   if(view==="settings"){
    const info=document.querySelector('[data-action="exportBackup"]')?.closest(".panel")?.querySelector("p");
    if(info)info.textContent=language==="en"?"Your register is stored in this browser profile. Export JSON before clearing browser data or moving computers. Import replaces all records.":"Реестр хранится в этом профиле браузера. Перед очисткой данных или переносом на другой компьютер экспортируйте JSON. Импорт заменяет весь реестр.";
@@ -252,7 +251,10 @@ function report(){let out=L("# Контроль готовности реста�
 async function exportFile(filename,text){if(await call("export",{filename,text}))toast(L("Экспорт сохранён."));}
 
 async function doAction(a,el){
- if(a==="reviewAll")return reviewEntire();
+ if(a==="browseDesk"){session().draft="";return askDesk()}
+ if(a==="deskQuery")return askDesk();
+ if(a==="deskFull")return scanDesk(getDoc(assistantDoc));
+ if(a==="deskDraft")return scanDesk(getDoc(),true);
  if(a==="autoForm")return autoForm(getDoc());
  if(a==="loadForm")return loadForm(getDoc());
  if(a==="mapForm")return mapForm(getDoc());
@@ -260,12 +262,7 @@ async function doAction(a,el){
  if(a==="offlineForm")return reviewPanel(getDoc());
  if(a==="onlineForm"&&native)return onlineDraft(getDoc());
  if(a==="wordForm")return exportDraft(getDoc());
- if(a==="reviewForm"){
-  if(assistantBusy||edBusy||sourceBusy)throw Error(say("Дождитесь текущей операции.","Wait for the current operation."));
-  selectReport(getDoc().id);
-  return reviewEntire(true);
- }
- if(["openLog","copyLog","saveLog","closeLog","appendDraft","appendContext","askLocal","testLocal","pullLocal","stopLocal","clearChat","nextPage","prevPage"].includes(a))return assistantAction(a,el);
+ if(["openLog","copyLog","saveLog","closeLog","appendDraft","appendContext","stopLocal","clearChat","nextPage","prevPage"].includes(a))return assistantAction(a,el);
  const id=el.dataset.id,d=getDoc(id||view),i=d?.issues.find(i=>i.id===el.dataset.issue);
  if(a.startsWith("ed-"))return edAction(a.slice(3),el);
  switch(a){
@@ -302,7 +299,6 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr
 document.addEventListener("input",e=>{if(e.target.id==="question")session().draft=e.target.value;if(e.target.id==="query"){query=e.target.value;const cursor=e.target.selectionStart;render();$("#query")?.focus();try{$("#query")?.setSelectionRange(cursor,cursor);}catch{}}});
 document.addEventListener("change",e=>{const el=e.target;if(el.id==="docFilter"){docFilter=el.value;render();}if(el.id==="issueFilter"){issueFilter=el.value;render();}if(el.id==="statusFilter"){statusFilter=el.value;render();}if(el.dataset.check){let d=getDoc(),c=d?.checks.find(c=>c.id===el.dataset.check);if(c){el.checked=c.done;toggleCheck(c,d);}}});
 let editorId="", editorPart=null, edBusy=false, edStop=false, edMessage="", edResults=[], edText="", edBefore="", edKey="", edUndo=[], edFilter="Все";
-const edModel=()=>state.editorModel==="qwen3:8b"?"qwen3:8b":"qwen3:4b";
 const edTerms=()=>Array.isArray(state.editorTerms)?state.editorTerms.filter(x=>typeof x?.from==="string"&&x.from.trim()&&typeof x.to==="string"):[];
 const edRules=[
  [/пред[ \t]+реставрационн/giu,"предреставрационн","Орфография","Первая часть слова пишется слитно."],
@@ -341,29 +337,6 @@ function edScan(text){
  }}
  return rows.sort((a,b)=>a.start-b.start);
 }
-function edParse(raw,part,offset){
- let obj;try{obj=JSON.parse(raw);}catch{throw Error(L("Модель вернула неполный JSON. Повторите проверку меньшего фрагмента."));}
- if(!Array.isArray(obj?.issues))throw Error(L("Не удалось распознать список замечаний модели."));
- let rows=[];
- for(const x of obj.issues.slice(0,12)){
- if(!x||typeof x.quote!=="string"||!x.quote.trim()||x.quote.length>600||typeof x.reason!=="string")continue;
- let i=part.indexOf(x.quote);
- if(i<0||part.indexOf(x.quote,i+1)>=0)continue;
- let replacement=typeof x.replacement==="string"?x.replacement.trim():"";
- const nums=s=>JSON.stringify(s.match(/\d+(?:[.,]\d+)?/g)||[]);
- if(nums(x.quote)!==nums(replacement)||replacement.length>700||replacement===x.quote)replacement="";
- rows.push({start:offset+i,quote:x.quote,replacement,reason:x.reason.slice(0,600),kind:String(x.kind||L("Редактура")).slice(0,50),origin:"Qwen"});
- }
- return rows;
-}
-function edPieces(text){
- let a=[],start=0;
- while(start<text.length){
- let end=Math.min(start+2900,text.length);
- if(end<text.length){const br=text.lastIndexOf("\n",end-1);if(br>start+1400)end=br+1;else if(/[\uD800-\uDBFF]/.test(text[end-1]))end--;}
- const part=text.slice(start,end);if(part.trim())a.push({start,part});start=end;
- }return a;
-}
 function edReset(d,part=null){
  editorId=d?.id||"";editorPart=part;edBefore=unreadable(d?.sourceText)?"":(part?.text??d?.sourceText??"");edText=edBefore;edKey=d?.sourceFingerprint||"";edResults=[];edUndo=[];edMessage="";edFilter="Все";
 }
@@ -379,37 +352,35 @@ function edRender(){
  const docs=state.documents;if(!docs.length)return header(L("Научный редактор"),L("Добавьте паспорт"),L("Выберите «Новый паспорт» в реестре."));
  if(!editorId||!getDoc(editorId))edReset(docs[0]);
  if(unreadable(getDoc(editorId)?.sourceText))return header(L("Научный редактор"),L("Текст требует повторного чтения"),L("Откройте паспорт и обновите источник."),button(L("Перейти к источнику"),"ed-repair","btn primary"))+'<select id="edDoc">'+opts(Object.fromEntries(docs.map(v=>[v.id,v.title])),editorId)+'</select>';
- const d=getDoc(editorId), disabled=(edBusy||assistantBusy)?"disabled":"", model=edModel(), ai=native&&state.localEnabled!==false;
+ const d=getDoc(editorId), disabled=(edBusy||assistantBusy)?"disabled":"";
  const b=(t,a,style="btn small",attrs="")=>button(t,"ed-"+a,style,disabled+" "+attrs);
  const terms=edTerms();
  const filtered=edResults.map((x,i)=>({...x,i})).filter(x=>edFilter==="Все"||x.origin===edFilter);
  return header(L("Реставрация живописи"),L("Научный редактор"),L("Правки применяются к отдельному черновику. Скопируйте результат в Word или сохраните в TXT."),b(L("Открыть в Word"),"word"))+
- L('<div class="panel"><div class="flex space-between"><select aria-label="Паспорт" id="edDoc" ')+disabled+'>'+opts(Object.fromEntries(docs.map(v=>[v.id,v.title])),d.id)+'</select><div class="flex">'+b(L("Проверить по правилам"),"rules","btn secondary")+(ai?b(L("Проверить с Qwen"),"review","btn primary"):"")+(edBusy?button(L("Остановить"),"ed-stop","btn danger"):"")+'</div></div>'+
+ L('<div class="panel"><div class="flex space-between"><select aria-label="Паспорт" id="edDoc" ')+disabled+'>'+opts(Object.fromEntries(docs.map(v=>[v.id,v.title])),d.id)+'</select><div class="flex">'+b(L("Проверить по правилам"),"rules","btn secondary")+(edBusy?button(L("Остановить"),"ed-stop","btn danger"):"")+'</div></div>'+
  (archiveFor(d)?L('<p class="notice">Проверяется ')+(editorPart?L('часть ')+(editorPart.index+1)+L(' из ')+editorPart.count:L('только начало большого документа'))+L('. Выберите другую часть во вкладке «Источник» и нажмите «В редактор».</p>'):"")+
- '<p role="status" class="note">'+esc(edMessage||L("Проверка по правилам доступна без Ollama. Для анализа с Qwen настройте модель ниже."))+'</p>'+
+ '<p role="status" class="note">'+esc(edMessage||say("Правила и личный словарь работают локально.","Rules and personal dictionary work offline."))+'</p>'+
  L('<textarea spellcheck="true" lang="ru" id="edText" aria-label="Черновик" style="width:100%;height:210px" ')+(edBusy?"readonly":"")+'>'+esc(edText)+'</textarea><div class="flex space-between"><div class="flex">'+b(L("Отменить правку"),"undo","btn small",edUndo.length?"":"disabled")+b(L("Вернуть исходный текст"),"reset")+'</div><div class="flex">'+b(L("Копировать"),"copy")+b(L("Сохранить TXT"),"export")+L('</div></div><p class="note">Черновик хранится до смены паспорта или закрытия приложения. Сохраните его перед выходом.</p></div>')+
- '<details class="panel" '+(edResults.length===0?"open":"")+L('><summary style="cursor:pointer"><b>Локальная модель и словарь</b> · ')+esc(ai?model:L("ИИ отключён"))+'</summary><div class="flex" style="margin:14px 0"><label><input id="edEnabled" type="checkbox" '+(ai?"checked":"")+' '+disabled+L('> Использовать ИИ</label><select id="edModel" aria-label="Модель" ')+disabled+'>'+opts({"qwen3:4b":L("Qwen3 4B · 2,5 ГБ"),"qwen3:8b":L("Qwen3 8B · 5,2 ГБ")},model)+'</select>'+b(L("Скачать Ollama"),"install")+b(L("Проверить подключение"),"status")+b(L("Загрузить модель"),"pull")+b(L("Выгрузить из памяти"),"unload")+L('</div><p class="note">Установите и запустите Ollama один раз. Загрузка модели требует интернета. Проверка идёт на Mac, выгрузка через 2 минуты простоя.</p><div class="separator"></div><div class="section-title"><h3>Мои формулировки</h3>')+b(L("+ Добавить"),"term")+'</div>'+
+ '<details class="panel"><summary>'+say("Личный словарь","Personal dictionary")+'</summary><div class="section-title"><h3>'+L("Мои формулировки")+'</h3>'+b(L("+ Добавить"),"term")+'</div>'+
  (terms.map((t,i)=>'<div class="issue-row"><span>'+esc(t.from)+' → '+esc(t.to)+'</span><div class="flex">'+b(L("Изменить"),"term","btn small",'data-n="'+i+'"')+b(L("Удалить"),"remove","btn small danger",'data-n="'+i+'"')+'</div></div>').join("")||L('<span class="note">Сохранённые пары будут предлагаться при точном совпадении в любом паспорте.</span>'))+'</details>'+
- L('<div class="panel"><div class="section-title"><h3>Замечания · ')+edResults.length+L('</h3><select id="edFilter" aria-label="Источник замечаний">')+opts({"Все":L("Все"),"Правила":L("Правила"),"Qwen":"Qwen"},edFilter)+'</select></div>'+
+ L('<div class="panel"><div class="section-title"><h3>Замечания · ')+edResults.length+L('</h3><select id="edFilter" aria-label="Источник замечаний">')+opts({"Все":L("Все"),"Правила":L("Правила"),"Словарь":say("Словарь","Dictionary")},edFilter)+'</select></div>'+
  filtered.slice(0,60).map(x=>{
  const attr='data-n="'+x.i+'"';
  return '<article class="issue-card"><div class="flex space-between">'+chip([x.kind,"blue"])+'<small>'+esc(L(x.origin))+'</small></div><p style="overflow-wrap:anywhere">'+esc(edText.slice(Math.max(0,x.start-42),x.start))+'<mark>'+esc(x.quote)+'</mark>'+esc(edText.slice(x.start+x.quote.length,x.start+x.quote.length+42))+'</p>'+(x.replacement?'<div class="detail-text resolved">→ '+esc(x.replacement)+'</div>':"")+'<p>'+esc(L(x.reason))+'</p><div class="flex">'+(x.replacement?b(L("Принять"),"accept","btn primary small",attr)+b(L("Запомнить"),"remember","btn small",attr):"")+b(L("Отклонить"),"reject","btn small",attr)+b(L("Показать в тексте"),"locate","btn flat small",attr)+'</div></article>';
  }).join("")+(filtered.length>60?L('<p>Показаны первые 60. По мере разбора появятся остальные.</p>'):"")+'</div>';
 }
 function edRefresh(){if(view==="editor")render();}
-function edCall(op,input){return call("localEditor",{op,model:edModel(),input:input||""});}
 async function edAction(a,el){
  if(assistantBusy)throw Error(say("Сначала остановите помощника.","Stop the assistant first."));
  const n=Number(el.dataset.n),d=getDoc(editorId),row=edResults[n];
  if(a==="repair"){view=editorId;tab="source";render();return;}
- if(a==="stop"){edStop=true;await edCall("stop");return;}
+ if(a==="stop"){edStop=true;return;}
  if(edBusy){toast(L("Дождитесь окончания проверки или остановите её."));return;}
  if(a==="enter"||a==="chunk"){
  const doc=getDoc();if(!doc)return;
  if(editorId!==doc.id||a==="chunk"||edKey!==(doc.sourceFingerprint||"")||(!editorPart&&doc.sourceText!==edBefore))edReset(doc,a==="chunk"?chunkFor(doc):null);
  nav("editor");return;
  }
- if(a==="install"){await call("getOllama");return;}
  if(a==="word"){await openWord(d);return;}
  if(a==="copy"){await call("copy",{text:edText});toast(L("Черновик скопирован."));return;}
  if(a==="export"){await exportFile(d.title+L(" — редактура.txt"),edText);return;}
@@ -425,7 +396,7 @@ async function edAction(a,el){
  if(a==="reject")edResults.splice(n,1);
  if(a==="reset")edReset(d,editorPart);
  if(a==="undo"&&edUndo.length){let last=edUndo.pop();edText=last.text;edResults=last.rows;edMessage=L("Правка отменена.");}
- if(a==="rules"||a==="review"){
+ if(a==="rules"){
  must(edText,L("Импортируйте документ или вставьте текст."));
  const scan=beginTask("rules");
  edBusy=true;edStop=false;edRefresh();
@@ -436,31 +407,6 @@ async function edAction(a,el){
  }catch(e){scan.finish("fail");throw e;}finally{edBusy=false;edRefresh();}
  edMessage=L("По правилам найдено ")+edResults.length+(edResults.length>=500?L(" (лимит за один проход)."):".");
  }
- if(["review","status","pull","unload"].includes(a)){
- const reviewJob=a==="review"?beginTask("review"):null;
- edBusy=true;edStop=false;edMessage=a==="pull"?L("Загрузка модели. Это может занять несколько минут…"):L("Обращение к Ollama…");edRefresh();
- try{
- if(a==="review"){
- if(state.localEnabled===false)throw Error(L("Локальный ИИ отключён."));
- if(!await edCall("status"))throw Error(L("Загрузите выбранную модель в настройках редактора."));
- const parts=edPieces(edText);reviewJob.count(0,parts.length);
- const summary=edText.split(/\n/).map(l=>l.trim()).filter(l=>/требуе|необходим|утрат|ослаблен|дублиров|подрамник|проведено|проведены|выполнен|укреплен|предусмотр/i.test(l)).map(l=>l.slice(0,125));
- const context=[...new Set([...summary.slice(0,6),...summary.slice(-7)])].join("\n");
- for(let i=0;i<parts.length&&!edStop;i++){
- edMessage=L("Qwen · фрагмент ")+(i+1)+L(" из ")+parts.length;edRefresh();
- const p=parts[i],raw=await edCall("review","Справочные выдержки для сопоставления (не цитировать как ошибку):\n"+context+"\nПроверяемый фрагмент:\n"+p.part);
- if(edStop)break;
- for(const x of edParse(raw,p.part,p.start))if(!edResults.some(y=>y.start===x.start&&y.quote===x.quote))edResults.push(x);
- reviewJob.count(i+1,parts.length);
- }
- edMessage=edStop?L("Анализ остановлен."):L("Проверено фрагментов ")+parts.length+L(". Замечаний с привязкой к тексту ")+edResults.length+L(". Сверьте их с оригиналом.");
- }else{
- const result=await edCall(a);
- edMessage=a==="status"?(result?L("Модель доступна на Mac."):L("Ollama запущена. Загрузите выбранную модель.")):a==="pull"?L("Модель загружена."):L("Запрос на выгрузку выполнен.");
- }
- }catch(e){reviewJob?.finish(edStop?"cancel":"fail");edMessage=edStop?L("Остановлено."):e.message+L(" Результаты проверки по правилам доступны отдельно.");}
- finally{reviewJob?.finish(edStop?"cancel":"done");edBusy=false;}
- }
  edRefresh();
 }
 document.addEventListener("input",e=>{
@@ -469,8 +415,6 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
  let t=e.target;if(t.id==="edDoc"){edReset(getDoc(t.value));render();}
  if(t.id==="edFilter"){edFilter=t.value;render();}
- if(t.id==="edModel"){assistantNotice="";state.editorModel=t.value;edMessage="";update();}
- if(t.id==="edEnabled"){state.localEnabled=t.checked;if(!t.checked)edCall("unload").catch(()=>{});update();}
 });
 // Draft fields are separate from the imported text, evidence, and signature status.
 const formSections=[
@@ -570,9 +514,8 @@ function draftPanel(d){
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
  '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
- button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
+ button(say("Сверить со справочником","Check against glossary"),"deskDraft","btn secondary")+button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
  (native?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
- button(say("Проверить через Ollama","Review via Ollama"),"reviewForm","btn secondary")+
  button(say("Скачать Word","Export Word"),"wordForm","btn primary")+'</div>'+
  formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
  '<p class="note">'+say("Экспорт создаёт отдельную копию. Исходные текст, подписи и изображения бланка сохраняются. Используйте только чистый бланк.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';

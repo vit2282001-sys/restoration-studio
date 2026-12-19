@@ -10,10 +10,8 @@ const taskNames={
  importBackup:["Чтение резервной копии","Reading backup"],export:["Экспорт файла","Exporting file"],
  chooseWord:["Выбор оригинала","Selecting original"],openWord:["Запуск Word","Opening Word"],
  openDataFolder:["Открытие папки","Opening folder"],open:["Открытие сайта","Opening site"],
- chat:["Ответ локальной модели","Local response"],copy:["Копирование","Copying"],
- getOllama:["Открытие страницы Ollama","Opening Ollama site"],status:["Проверка Ollama","Checking Ollama"],
- pull:["Загрузка модели","Downloading model"],unload:["Выгрузка модели","Unloading model"],
- stop:["Остановка","Stopping"],rules:["Проверка по правилам","Checking rules"],review:["Проверка Qwen","Qwen review"],
+ copy:["Копирование","Copying"],
+ rules:["Проверка по правилам","Checking rules"],review:["Проверка","Review"],
  restore:["Восстановление реестра","Restoring register"],error:["Операция","Operation"]
 };
 const jobs=new Set();
@@ -26,7 +24,7 @@ function paintJobs(){
  box.innerHTML=visible.map(j=>{
   const title=(taskNames[j.op]||taskNames.error)[lang];
   const done=j.result==="done";
-  const suffix=({missing:["Нет модели","Model missing"],done:["Готово","Done"],cancel:["Отменено","Cancelled"],fail:["Ошибка","Failed"]}[j.result]||[])[lang];
+  const suffix=({done:["Готово","Done"],cancel:["Отменено","Cancelled"],fail:["Ошибка","Failed"]}[j.result]||[])[lang];
   const count=j.total?' · '+j.current+' / '+j.total+' ('+Math.floor(100*j.current/j.total)+'%)':'';
   const numeric=done?'value="1" max="1"':j.total?'value="'+j.current+'" max="'+j.total+'"':j.result?'value="0" max="1"':'';
   return '<div class="job '+j.result+'"><span>'+title+count+'</span><progress aria-label="'+title+'" '+numeric+'></progress><b>'+(suffix||'…')+'</b></div>';
@@ -46,13 +44,13 @@ function beginTask(op){
  jobs.add(job);paintJobs();return job;
 }
 async function call(action,payload={}){
- const op=action==="localEditor"?payload.op:action;
+ const op=action;
  if(op==="review"||action==="importSource"||action==="refreshSource")return rawCall(action,payload);
  const job=beginTask(op);
  try{
   const value=await rawCall(action,payload);
   const cancel=["export","exportExtract","chooseWord","importBackup"].includes(action)&&!value;
-  job.finish(cancel?"cancel":op==="status"&&!value?"missing":"done");
+  job.finish(cancel?"cancel":"done");
   return value;
- }catch(e){job.finish((op==="status"||op==="chat")&&(assistantBusy?stopped:edStop)?"cancel":"fail");throw e;}
+ }catch(e){job.finish("fail");throw e;}
 }
