@@ -1,6 +1,6 @@
 "use strict";
 addEventListener("hashchange",()=>location.reload());
-const [language,mode,platform]=location.hash.slice(1).split("/");
+const [language,mode,platform]= (window.studioReferenceSettings || location.hash.slice(1)).split("/");
 const $=q=>document.querySelector(q);
 document.documentElement.lang=say("ru","en");
 document.documentElement.dataset.theme=["dark","light"].includes(mode)?mode:"system";
