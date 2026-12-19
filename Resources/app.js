@@ -71,7 +71,7 @@ function header(eyebrow,title,subtitle,actions=""){return '<header class="header
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
  L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация<br>живописи</h1><small>Паспорта и документация</small></div></div>')+
- L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Локальный помощник","Local assistant"))+'</nav></div>'+
+ L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Локальный помощник","Local assistant"))+navRow("reference","▥",say("Справочник","Reference"))+'</nav></div>'+
  L('<div class="side-docs"><span class="nav-label">Паспорта</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
@@ -267,7 +267,14 @@ async function doAction(a,el){
  const id=el.dataset.id,d=getDoc(id||view),i=d?.issues.find(i=>i.id===el.dataset.issue);
  if(a.startsWith("ed-"))return edAction(a.slice(3),el);
  switch(a){
- case "nav":nav(id);break;
+ case "nav":
+  if(id==="reference"){
+   if(native)return rawCall("reference");
+   const popup=window.open("reference.html#"+language+"/"+theme+"/web","studioReference","popup,width=1080,height=800,resizable=yes,scrollbars=yes");
+   if(popup)popup.focus();else toast(say("Разрешите всплывающие окна для справочника.","Allow pop-ups to open the reference window."));
+   return;
+  }
+  nav(id);break;
  case "allIssues":case "settings":case "assistant":nav(a);break;
  case "tab":tab=id;render();if(id==="form")$(".tabs")?.scrollIntoView?.({block:"start"});break;
  case "addDoc":newDoc();break;
