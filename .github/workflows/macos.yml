@@ -16,6 +16,8 @@ jobs:
           for test in Tests/*.cjs; do
             node "$test"
           done
+      - name: Check standalone HTML reproducibility
+        run: python3 Tests/standalone_pack.py
       - name: Test imports
         run: bash check-macos.command
       - name: Build and verify macOS bundle
@@ -39,8 +41,15 @@ jobs:
             node $_.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check standalone HTML reproducibility
+        run: python Tests/standalone_pack.py
       - name: Generate standalone reference HTML
         run: python QA/pack.py
+      - name: Verify generated HTML matches the committed release
+        run: git diff --exit-code -- Restoration-Reference-2.6.0-Windows.html
       - uses: actions/upload-artifact@v4
         with:
           name: Restoration-Studio-2.6.0-Windows
@@ -50,7 +59,7 @@ jobs:
             README.md
             Restoration-Reference-2.6.0-Windows.html
   chromium:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +73,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright==1.60.0
       - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python Tests/standalone_pack.py
       - run: python QA/pack.py
       - run: git diff --exit-code -- Restoration-Reference-2.6.0-Windows.html
       - run: python QA/persistence.py

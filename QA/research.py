@@ -54,8 +54,8 @@ def test(tmp, pw):
     folder = tmp / 'archive'
     folder.mkdir()
     original = folder / 'Паспорт 01.txt'
-    original.write_text('1. Исследования\n'+sample+'\nВыполнена расчистка на пробном участке.\n10.3390/min14060557')
-    (folder / 'Паспорт 02.md').write_text('Икона. Древесина и левкас. Обнаружен кракелюр.\nПланируется укрепление.')
+    original.write_text('1. Исследования\n'+sample+'\nВыполнена расчистка на пробном участке.\n10.3390/min14060557', encoding='utf-8')
+    (folder / 'Паспорт 02.md').write_text('Икона. Древесина и левкас. Обнаружен кракелюр.\nПланируется укрепление.', encoding='utf-8')
     digest = hashlib.sha256(original.read_bytes()).digest()
     with p.expect_file_chooser() as picker:
         action('folder')
@@ -216,7 +216,7 @@ with TemporaryDirectory() as work, sync_playwright() as pw:
     shutil.copytree(root/'Windows',tmp/'Windows',ignore=shutil.ignore_patterns('node_modules'))
     if os.getenv('QA_PDFJS'):
         shutil.copytree(os.environ['QA_PDFJS'],tmp/'Resources/vendor',dirs_exist_ok=True)
-    server=subprocess.Popen(['node',str(tmp/'Windows/Local.cjs')],stdout=subprocess.PIPE,text=True)
+    server=subprocess.Popen(['node',str(tmp/'Windows/Local.cjs')],stdout=subprocess.PIPE,encoding='utf-8')
     try:
         assert url in server.stdout.readline()
         test(tmp,pw)

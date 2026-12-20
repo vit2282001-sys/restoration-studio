@@ -18,9 +18,9 @@ PDF_SHA512 = 'vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHO
 
 def build(runtime, pdfjs):
     import base64
-    package = json.loads((PACKAGE / 'package.json').read_text())
+    package = json.loads((PACKAGE / 'package.json').read_text(encoding='utf-8'))
     if (hashlib.sha256(runtime.read_bytes()).hexdigest() != WIN_SHA256 or
-            base64.b64encode(hashlib.sha512(pdfjs.read_bytes()).digest()).decode() != PDF_SHA512):
+            base64.b64encode(hashlib.sha512(pdfjs.read_bytes()).digest()).decode('ascii') != PDF_SHA512):
         raise ValueError('Dependency integrity check failed')
     if (package['devDependencies']['electron'].lstrip('^') != ELECTRON or
             package['dependencies']['pdfjs-dist'].lstrip('^') != PDFJS):
@@ -29,7 +29,7 @@ def build(runtime, pdfjs):
     dest.parent.mkdir(exist_ok=True)
     prefix = 'Restoration Studio/'
     app = prefix+'resources/app/'
-    assets = subprocess.check_output(['git','ls-files','-z','Resources'],cwd=ROOT).decode().split('\0')
+    assets = subprocess.check_output(['git','ls-files','-z','Resources'],cwd=ROOT).decode('utf-8').split('\0')
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as out:
         with zipfile.ZipFile(runtime) as files:
             for name in files.namelist():
@@ -55,7 +55,7 @@ def build(runtime, pdfjs):
         assert out.read(prefix+'Restoration Studio.exe')[:2] == b'MZ'
         for name in ('main.cjs','preload.cjs','domestic-pdf.cjs','Resources/index.html','Resources/vendor/pdf.mjs','Resources/vendor/pdf.worker.mjs'):
             assert out.getinfo(app+name).file_size > 0
-        docs = json.loads(out.read(app+'Resources/open-pdf-catalog.json'))['items']
+        docs = json.loads(out.read(app+'Resources/open-pdf-catalog.json').decode('utf-8'))['items']
         for doc in docs:
             assert hashlib.sha256(out.read(app+'Resources/'+doc['file'])).hexdigest() == doc['sha256']
             assert out.getinfo(app+'Resources/'+doc['preview']).file_size > 0

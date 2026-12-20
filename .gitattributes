@@ -1,5 +1,6 @@
 *.cmd text eol=crlf
 *.command text eol=lf
+Restoration-Reference-*-Windows.html text eol=lf
 *.png binary
 
 # Preserve the legacy CRLF blob without a false worktree diff.

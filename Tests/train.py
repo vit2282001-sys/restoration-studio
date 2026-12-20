@@ -73,6 +73,7 @@ for k,phrases in holdout.items():
             print('miss',phrase,model['labels'][scores.index(top)])
 print(len(samples),'training;',total,'holdout;',right,'correct;',unknown,'abstentions')
 f = Path(__file__).resolve().parents[1]/'Resources/assistant.js'
-s = f.read_text(encoding='utf8')
+s = f.read_text(encoding='utf-8')
 start = s.index('const deskModel=')
-f.write_text(s[:start]+'const deskModel='+json.dumps(model,ensure_ascii=False,separators=(',',':'))+';'+s[s.index('\n',start):],encoding='utf8')
+script = s[:start]+'const deskModel='+json.dumps(model,ensure_ascii=False,separators=(',',':'))+';'+s[s.index('\n',start):]
+f.write_bytes(script.encode('utf-8'))
