@@ -56,7 +56,7 @@ body{display:flex;flex-direction:column}
 #completions button:hover,#completions button[aria-selected=true]{background:var(--accent2)}
 #completions button[aria-selected=true]::after{content:" ⇥";float:right}
 
-/* 2.4.4 visual refinement: quieter surfaces, stronger hierarchy, consistent controls. */
+/* Visual refinement: quieter surfaces, stronger hierarchy, consistent controls. */
 :root{--radius:13px;--shadow:0 8px 24px rgba(25,48,39,.055)}
 #main{padding-top:32px} .panel,.metric,article{transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
 .panel:hover,.metric:hover,article:hover{border-color:color-mix(in srgb,var(--accent) 22%,var(--line));box-shadow:0 10px 28px rgba(25,48,39,.075)}
@@ -65,3 +65,5 @@ input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}inp
 .header h2{letter-spacing:-.035em}.nav-row{transition:background .14s ease,color .14s ease}.nav-row.active{box-shadow:inset 3px 0 0 #d7c39c}
 .suggestions{margin:8px 0 14px}.suggestions button{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:6px 11px;color:var(--muted);font-size:12px}.suggestions button:hover{color:var(--ink);background:var(--accent2);border-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+#main.reference-main{padding:0;overflow:hidden}#referenceFrame{display:block;width:100%;height:100%;border:0;background:var(--bg)}

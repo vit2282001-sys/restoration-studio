@@ -11,6 +11,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Run all JavaScript tests
+        shell: pwsh
+        run: |
+          Get-ChildItem Tests/*.cjs | ForEach-Object {
+            node $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Install dependencies
         working-directory: Windows/electron
         run: npm install
@@ -19,6 +26,6 @@ jobs:
         run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-Windows
+          name: Restoration-Studio-2.5.0-Windows
           path: dist/windows/*
           if-no-files-found: error

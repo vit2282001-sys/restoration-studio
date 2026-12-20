@@ -74,7 +74,7 @@ function header(eyebrow,title,subtitle,actions=""){
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
  L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация<br>живописи</h1><small>Паспорта и документация</small></div></div>')+
- L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("blank","▤",say("Шаблон Word","Word template"))+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("reference","▥",say("Справочник","Reference"))+'</nav></div>'+
+ L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("blank","▤",say("Шаблон Word","Word template"))+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("reference","▥",say("Материалы и библиотека","Materials & library"))+'</nav></div>'+
  L('<div class="side-docs"><span class="nav-label">Паспорта</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
@@ -142,11 +142,12 @@ function renderDoc(d){
  L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
  '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
+function renderReference(){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы и библиотека","Materials and library"))+'" src="reference.html#'+language+"/"+theme+"/"+platform+'" loading="eager"></iframe>';}
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
-function render(){renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+function render(){renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(view==="reference")html=renderReference();else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;$("#main").classList?.toggle?.("reference-main",view==="reference");
  if(!native&&document.querySelectorAll){
 
   if(view==="settings"){
@@ -278,12 +279,6 @@ async function doAction(a,el){
    return modal(say("Шаблон Word","Word template"),formFile.name,
     '<select name="next"><option value="map">'+say("Сопоставить поля","Map fields")+'</option><option value="new">'+say("Создать паспорт","Create report")+'</option><option value="load">'+say("Заменить DOCX","Replace DOCX")+'</option></select>',
     f=>setTimeout(()=>{if(f.next==="load")loadForm(card).catch(e=>toast(e.message));else if(f.next==="new")newDoc();else mapForm(card)},0));
-  }
-  if(id==="reference"){
-   if(native)return rawCall("reference");
-   const popup=window.open("reference.html#"+language+"/"+theme+"/web","studioReference","popup,width=1080,height=800,resizable=yes,scrollbars=yes");
-   if(popup)popup.focus();else toast(say("Разрешите всплывающие окна для справочника.","Allow pop-ups to open the reference window."));
-   return;
   }
   nav(id);break;
  case "allIssues":case "settings":case "assistant":nav(a);break;

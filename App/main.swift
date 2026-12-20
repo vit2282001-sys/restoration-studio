@@ -100,103 +100,60 @@ final class ArticleReader: NSObject, WKNavigationDelegate {
 final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
-    private var articleReader: ArticleReader?
-    private var referenceWindow: NSWindow?
-    private var referenceProcess: Process?
     private let testingReference = CommandLine.arguments.contains("--test-reference")
-    private let referenceOnly = CommandLine.arguments.contains("--reference-window")
-    private var requestedSettings = ""
     private var testStarted = false
+    private var lastReferenceTestState = ""
+    private var referenceTestStarted = false
+    private var referenceTestFrame: WKFrameInfo?
+    private var requestFrames: [String: WKFrameInfo] = [:]
 
-    private func startReference() throws {
-        let lang = englishUI ? "en" : "ru"
-        let preferred = UserDefaults.standard.string(forKey: "theme") ?? "system"
-        let theme: String = ["dark", "light"].contains(preferred) ? preferred : "system"
-        let settings = lang + "/" + theme + "/mac"
-        if let child = referenceProcess, child.isRunning, requestedSettings == settings,
-           let running = NSRunningApplication(processIdentifier: child.processIdentifier) {
-            running.activate(options: [.activateIgnoringOtherApps])
+    // Exercise the reference as an iframe inside the real Studio window.
+    private func verifyReference(_ remaining: Int = 150) {
+        guard remaining > 0 else {
+            print("Embedded reference failed: \(lastReferenceTestState.isEmpty ? "no response" : lastReferenceTestState)")
+            exit(6)
+        }
+        if !referenceTestStarted {
+            web.evaluateJavaScript("(() => { const m=document.querySelector('#sidebar [data-id=\\\"reference\\\"]'); if (!m) return false; m.click(); return true; })()") { result, _ in
+                if result as? Bool == true { self.referenceTestStarted = true }
+                else { self.lastReferenceTestState = "waiting-for-menu" }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.verifyReference(remaining - 1) }
+            }
             return
         }
-        guard let executable = Bundle.main.executableURL else { throw StudioError.message("Не найден файл приложения.") }
-        let child = Process()
-        child.executableURL = executable
-        child.arguments = ["--reference-window", settings] + (testingReference ? ["--test-reference"] : [])
-        child.terminationHandler = { [weak self] task in
-            DispatchQueue.main.async {
-                guard let self = self, self.referenceProcess === task else { return }
-                self.referenceProcess = nil
-                if self.testingReference {
-                    guard task.terminationStatus == 0 else { exit(4) }
-                    self.web.evaluateJavaScript("document.querySelector('[data-id=reference]') !== null") { value, _ in
-                        guard (value as? Bool) == true else { exit(5) }
-                        print("Reference menu OK")
-                        exit(0)
-                    }
-                } else if task.terminationStatus != 0 && !NSWorkspace.shared.open(self.resources.appendingPathComponent("reference.html")) {
-                    self.web.evaluateJavaScript("toast('Не удалось открыть справочник')")
-                }
-            }
+        guard let frame = referenceTestFrame else {
+            lastReferenceTestState = "waiting-for-frame"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.verifyReference(remaining - 1) }
+            return
         }
-        try child.run()
-        referenceProcess = child
-        requestedSettings = settings
-    }
-
-    private func showReference() {
-        let args = CommandLine.arguments
-        let setting = args.dropFirst(2).first ?? ""
-        let valid = ["ru", "en"].flatMap { lang in ["dark","light","system"].map { lang + "/" + $0 + "/mac" } }
-        let settings = valid.contains(setting) ? setting : "ru/system/mac"
-        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 780),
-                             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: 520, height: 460)
-        panel.title = settings.hasPrefix("en/") ? "Conservation reference" : "Справочник реставратора"
-        let config = WKWebViewConfiguration()
-        let setup = WKUserScript(source: "window.studioReferenceSettings = '\(settings)'", injectionTime: .atDocumentStart, forMainFrameOnly: true)
-        config.userContentController.addUserScript(setup)
-        config.userContentController.add(self, name: "restoration")
-        let reader = WKWebView(frame: panel.contentView?.bounds ?? .zero, configuration: config)
-        reader.navigationDelegate = self
-        panel.contentView = reader
-        panel.center()
-        referenceWindow = panel
-        panel.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        reader.loadFileURL(resources.appendingPathComponent("reference.html"), allowingReadAccessTo: resources)
-    }
-
-    // Exercise the real sidebar and the separate reader in the assembled app.
-    private func verifyReference(_ remaining: Int = 150) {
-        guard remaining > 0 else { exit(6) }
-        let script = referenceOnly ? """
-        (() => {
-          if (!document.querySelector('#results article')) return false;
-          document.getElementById('words').click();
-          const q = document.getElementById('q');
-          q.value = 'кракелюр';
-          q.dispatchEvent(new Event('input'));
-          return !!document.querySelector('#results .lex') && !!window.webkit?.messageHandlers?.restoration;
-        })()
-        """ : """
-        (() => {
-          const button = document.querySelector('#sidebar [data-id="reference"]');
-          if (!button) return false;
-          button.click();
-          return true;
-        })()
+        let script = """
+        const tab = document.querySelector('#materials');
+        if (!tab) return 'materials-tab-unavailable';
+        tab.click();
+        const q = document.querySelector('#q');
+        if (!q) return 'search-unavailable';
+        q.value = 'азурит';
+        q.dispatchEvent(new Event('input'));
+        const card = document.querySelector('#results .material-card');
+        if (!card) return 'material-search-empty';
+        if (!card.querySelector('.material-swatch')) return 'pigment-swatch-unavailable';
+        card.click();
+        return document.querySelector('#reader')?.open === true ? 'ok' : 'details-unavailable';
         """
-        guard let target = referenceOnly ? (referenceWindow?.contentView as? WKWebView) : web else { exit(7) }
-        target.evaluateJavaScript(script) { result, error in
-            if (result as? Bool) == true {
-                if self.referenceOnly {
-                    print("Reference search OK")
-                    exit(0)
-                }
-                return
+        web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
+            let state: String
+            switch result {
+            case .success(let value): state = value as? String ?? "value: \(String(describing: value))"
+            case .failure(let error): state = error.localizedDescription
             }
-            if let error = error { print(error.localizedDescription) }
+            if state == "ok" {
+                print("Embedded reference OK")
+                exit(0)
+            }
+            if state != self.lastReferenceTestState {
+                print("Embedded reference: \(state)")
+                self.lastReferenceTestState = state
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.verifyReference(remaining - 1) }
         }
     }
@@ -222,12 +179,6 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         resources = resourceURL
         if testingReference {
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(8) }
-        }
-        if referenceOnly {
-            applyTheme()
-            makeMenu()
-            showReference()
-            return
         }
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "restoration")
@@ -279,22 +230,23 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     // Never allow remote documents to run inside the privileged bridge WebView.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if webView === referenceWindow?.contentView, navigationAction.navigationType == .linkActivated,
-           let url = navigationAction.request.url, url.scheme == "https" {
+        if let url = navigationAction.request.url, url.scheme == "https", navigationAction.targetFrame == nil {
             decisionHandler(.cancel)
-            if url.fragment == "studio-read", var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-                parts.fragment = nil
-                if let original = parts.url {
-                    articleReader?.close()
-                    articleReader = ArticleReader(url: original, owner: webView, english: englishUI)
-                }
-            } else { NSWorkspace.shared.open(url) }
+            NSWorkspace.shared.open(url)
             return
         }
-        if let url = navigationAction.request.url, url.isFileURL,
-           url.standardizedFileURL.deletingLastPathComponent().path == resources.standardizedFileURL.path {
-            decisionHandler(.allow)
-        } else { decisionHandler(.cancel) }
+        if let url = navigationAction.request.url, url.isFileURL {
+            let resourceRoot = resources.standardizedFileURL.path
+            let localPath = url.standardizedFileURL.path
+            if localPath == resourceRoot || localPath.hasPrefix(resourceRoot + "/") {
+                if testingReference && url.lastPathComponent == "reference.html" {
+                    referenceTestFrame = navigationAction.targetFrame
+                }
+                decisionHandler(.allow)
+                return
+            }
+        }
+        decisionHandler(.cancel)
     }
     private func reply(_ id: String, _ result: Result<Any, Error>) {
         DispatchQueue.main.async { [weak self] in
@@ -304,9 +256,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             case .success(let output): value = ["ok": true, "value": output]
             case .failure(let error): value = ["ok": false, "error": error.localizedDescription]
             }
-            let target = self.referenceOnly ? (self.referenceWindow?.contentView as? WKWebView) : self.web
-            target?.callAsyncJavaScript("window.nativeReply(id, result)", arguments: ["id": id, "result": value],
-                                        in: nil, in: .page, completionHandler: nil)
+            let frame = self.requestFrames.removeValue(forKey: id)
+            self.web.callAsyncJavaScript("window.nativeReply(id, result)", arguments: ["id": id, "result": value],
+                                         in: frame, in: .page, completionHandler: nil)
         }
     }
     private func str(_ p: [String: Any], _ name: String) throws -> String {
@@ -314,27 +266,15 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         return val
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame,
-              let frameURL = message.frameInfo.request.url, frameURL.isFileURL,
+        guard let frameURL = message.frameInfo.request.url, frameURL.isFileURL,
               frameURL.standardizedFileURL.deletingLastPathComponent().path == resources.standardizedFileURL.path,
               let body = message.body as? [String: Any],
               let id = body["id"] as? String, let action = body["action"] as? String,
               let payload = body["payload"] as? [String: Any] else { return }
-        if referenceOnly && action != "indexPDF" { return }
+        requestFrames[id] = message.frameInfo
         do {
             switch action {
             case "indexPDF": try indexPDF(id)
-            case "reference":
-                DispatchQueue.main.async {
-                    do {
-                        try self.startReference()
-                        self.reply(id, .success(true))
-                    } catch {
-                        if !self.testingReference && NSWorkspace.shared.open(self.resources.appendingPathComponent("reference.html")) {
-                            self.reply(id, .success(true))
-                        } else { self.reply(id, .failure(error)) }
-                    }
-                }
             case "chooseForm":
                 let panel = NSOpenPanel()
                 panel.allowedFileTypes = ["docx"]

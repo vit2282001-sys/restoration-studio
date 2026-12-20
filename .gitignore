@@ -26,6 +26,7 @@ node_modules/
 
 # Application data bundled as source assets
 !Resources/*.json
+!Resources/open-pdfs/*.pdf
 !Windows/electron/package.json
 
 # Generated Windows installers

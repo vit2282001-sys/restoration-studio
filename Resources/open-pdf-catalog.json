@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "description": "Three complete publisher PDFs distributed under CC BY 4.0; textPages are offline search indexes extracted from included PDFs.",
+  "items": [
+    {
+      "id": "open-pdf-copper-greens-2019",
+      "filename": "buse-otero-melo-2019-copper-greens.pdf",
+      "title": "New Insights into Synthetic Copper Greens: The Search for Specific Signatures by Raman and Infrared Spectroscopy for Their Characterization in Medieval Artworks",
+      "author": "Juliana Buse; Vanessa Otero; Maria J. Melo",
+      "year": 2019,
+      "publisher": "Heritage 2(2), MDPI, pp. 1614–1629",
+      "category": "Пигменты · медные зелёные · Raman / FTIR",
+      "sourceUrl": "https://www.mdpi.com/2571-9408/2/2/99",
+      "publisherPdfUrl": "https://www.mdpi.com/2571-9408/2/2/99/pdf",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Экспериментальное исследование исторических рецептур медных зелёных пигментов и их Raman / FTIR идентификации.",
+      "file": "open-pdfs/buse-otero-melo-2019-copper-greens.pdf",
+      "size": 2794952,
+      "sha256": "8006f644f2f231cdb6e7790df28d7e4b45e2793ee8453cdfc6c382d26e851a43",
+      "pageCount": 16
+    },
+    {
+      "id": "open-pdf-boznanska-palette-2023",
+      "filename": "klisinska-kopacz-2023-boznanska-palette.pdf",
+      "title": "Non-Invasive Study of Pigment Palette Used by Olga Boznańska Investigated with Analytical Imaging, XRF, and FTIR Spectroscopy",
+      "author": "Anna Klisińska-Kopacz; Piotr Frączek; Michał Obarzanowski; Janusz Czop",
+      "year": 2023,
+      "publisher": "Heritage 6(2), MDPI, pp. 1429–1443",
+      "category": "Пигменты · XRF · FTIR · живопись XIX–XX веков",
+      "sourceUrl": "https://www.mdpi.com/2571-9408/6/2/78",
+      "publisherPdfUrl": "https://www.mdpi.com/2571-9408/6/2/78/pdf",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Неинвазивное исследование материалов и палитры художницы с применением аналитической визуализации, XRF и FTIR.",
+      "file": "open-pdfs/klisinska-kopacz-2023-boznanska-palette.pdf",
+      "size": 6018576,
+      "sha256": "cbe1aafc433bcef2b12cbd1ad137ed8b8b0a7ed82d235eda7b139c746bcabda7",
+      "pageCount": 15
+    },
+    {
+      "id": "open-pdf-apulian-pigments-2023",
+      "filename": "fioretti-2023-apulian-pigments.pdf",
+      "title": "A Non-Invasive and Sustainable Characterization of Pigments in Wall Paintings: A Library of Apulian Colors",
+      "author": "Giovanna Fioretti; Marina Clausi; Giacomo Eramo; Elisabetta Longo; Alessandro Monno; Daniela Pinto; Gioacchino Tempesta",
+      "year": 2023,
+      "publisher": "Heritage 6(2), MDPI, pp. 1567–1593",
+      "category": "Пигменты · настенная живопись · FORS · колориметрия",
+      "sourceUrl": "https://www.mdpi.com/2571-9408/6/2/84",
+      "publisherPdfUrl": "https://www.mdpi.com/2571-9408/6/2/84/pdf",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Библиотека инструментальных признаков 18 пигментов и 37 смесей для настенной живописи Апулии.",
+      "file": "open-pdfs/fioretti-2023-apulian-pigments.pdf",
+      "size": 7879093,
+      "sha256": "ca4f6980303446c8b6784dcc2fa56f99c03d0846b42c91089eadc38529470529",
+      "pageCount": 27
+    }
+  ]
+}
