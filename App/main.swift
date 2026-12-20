@@ -1,5 +1,8 @@
 import Cocoa
 import WebKit
+import PDFKit
+import Vision
+import CryptoKit
 import Foundation
 
 private let appName = "Restoration Studio"
@@ -153,6 +156,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         let config = WKWebViewConfiguration()
         let setup = WKUserScript(source: "window.studioReferenceSettings = '\(settings)'", injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(setup)
+        config.userContentController.add(self, name: "restoration")
         let reader = WKWebView(frame: panel.contentView?.bounds ?? .zero, configuration: config)
         reader.navigationDelegate = self
         panel.contentView = reader
@@ -173,7 +177,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
           const q = document.getElementById('q');
           q.value = 'кракелюр';
           q.dispatchEvent(new Event('input'));
-          return !!document.querySelector('#results .lex') && !window.webkit?.messageHandlers?.restoration;
+          return !!document.querySelector('#results .lex') && !!window.webkit?.messageHandlers?.restoration;
         })()
         """ : """
         (() => {
@@ -300,8 +304,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             case .success(let output): value = ["ok": true, "value": output]
             case .failure(let error): value = ["ok": false, "error": error.localizedDescription]
             }
-            self.web.callAsyncJavaScript("window.nativeReply(id, result)", arguments: ["id": id, "result": value],
-                                         in: nil, in: .page, completionHandler: nil)
+            let target = self.referenceOnly ? (self.referenceWindow?.contentView as? WKWebView) : self.web
+            target?.callAsyncJavaScript("window.nativeReply(id, result)", arguments: ["id": id, "result": value],
+                                        in: nil, in: .page, completionHandler: nil)
         }
     }
     private func str(_ p: [String: Any], _ name: String) throws -> String {
@@ -315,8 +320,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
               let body = message.body as? [String: Any],
               let id = body["id"] as? String, let action = body["action"] as? String,
               let payload = body["payload"] as? [String: Any] else { return }
+        if referenceOnly && action != "indexPDF" { return }
         do {
             switch action {
+            case "indexPDF": try indexPDF(id)
             case "reference":
                 DispatchQueue.main.async {
                     do {
@@ -434,6 +441,65 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             }
         } catch { reply(id, .failure(error)) }
     }
+    private func indexPDF(_ id: String) throws {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedFileTypes = ["pdf"]
+        panel.title = englishUI ? "Select a PDF to index" : "Выберите PDF для полнотекстового индекса"
+        guard panel.runModal() == .OK, let url = panel.url else { reply(id, .success(NSNull())); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
+                guard size > 0, size <= 250 * 1024 * 1024 else {
+                    throw StudioError.message("PDF должен быть не больше 250 МБ.")
+                }
+                guard let document = PDFDocument(url: url), document.isLocked == false else {
+                    throw StudioError.message("PDF повреждён или защищён паролем.")
+                }
+                guard document.pageCount <= 20000 else { throw StudioError.message("В документе слишком много страниц (более 20 000).") }
+                var pages: [[String: Any]] = []
+                var total = 0, ocrPages = 0
+                for index in 0..<document.pageCount {
+                    guard let page = document.page(at: index) else { continue }
+                    var text = page.string ?? ""
+                    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        let image = page.thumbnail(of: CGSize(width: 1600, height: 2200), for: .mediaBox)
+                        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                            let request = VNRecognizeTextRequest()
+                            request.recognitionLevel = .accurate
+                            request.recognitionLanguages = ["ru-RU", "en-US"]
+                            request.usesLanguageCorrection = true
+                            do {
+                                try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
+                                text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+                                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { ocrPages += 1 }
+                            } catch { /* Keep the page unindexed and continue with the remaining document. */ }
+                        }
+                    }
+                    total += text.utf8.count
+                    guard total <= 8 * 1024 * 1024 else {
+                        throw StudioError.message("Извлечённый текст превышает 8 МБ. Разделите PDF на части.")
+                    }
+                    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        pages.append(["page": index + 1, "text": text])
+                    }
+                }
+                guard !pages.isEmpty else {
+                    throw StudioError.message("Не удалось извлечь или распознать текст. Возможно, документ защищён, пуст или содержит только изображения низкого качества.")
+                }
+                let handle = try FileHandle(forReadingFrom: url)
+                var hasher = SHA256()
+                while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty { hasher.update(data: data) }
+                try handle.close()
+                let hash = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+                self.reply(id, .success(["name": url.lastPathComponent, "fileSize": size, "sha256": hash,
+                                         "pageCount": document.pageCount, "indexedPages": pages.count,
+                                         "ocrPages": ocrPages, "textBytes": total, "pages": pages]))
+            } catch { self.reply(id, .failure(error)) }
+        }
+    }
+
     private func export(_ id: String, _ p: [String: Any]) throws {
         let filename = try str(p, "filename"), text = try str(p, "text")
         let bytes: Data

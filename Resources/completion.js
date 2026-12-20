@@ -41,6 +41,9 @@ function suggest(e){
   const prefix=norm(input);
   options=dict.filter(v=>v.length>input.length&&norm(v).startsWith(prefix)&&(t.maxLength<0||prior.length+v.length-input.length<=t.maxLength)).slice(0,4)
    .map(v=>/^[А-ЯЁA-Z]/.test(input)?v[0].toUpperCase()+v.slice(1):v);
+  if(!options.length&&window.StudioSearch&&input.length>=4){
+   options=window.StudioSearch.suggest(input,dict,4).filter(v=>norm(v)!==prefix).slice(0,4);
+  }
   if(options.length){start=end-input.length;break}
  }
  if(!options.length||!options.some(v=>norm(v).startsWith(norm(prior.slice(start,end)))&&end-start>=3))return;

@@ -5,6 +5,7 @@ const $=q=>document.querySelector(q);
 document.documentElement.lang=say("ru","en");
 document.documentElement.dataset.theme=["dark","light"].includes(mode)?mode:"system";
 const topics=[
+ ["Химия материалов","Materials chemistry",/хими|оксид|кислот|растворител|спирт|пигмент|полимер|гидролиз|окислен|хроматограф|chemistry|oxide|acid|solvent|alcohol|pigment|polymer|hydrolysis|oxidation|chromatograph/],
  ["Холст и основа","Canvas and support",/холст|кром|подрам|основ[ауые]|прорыв|разрыв|дублиров|canvas|lining|stretcher|tear |strainer|panel|support|wood|древес|доск/],
  ["Иконы и темпера","Icons and tempera",/темпер[аныоу]|икон|паволок|левкас|древнерус|tempera(?!ture)|icon |gesso|egg |gilding|золоч/],
  ["Масляная живопись","Oil painting",/маслян|масл[ао]|oil | oil$|oil paint|олиф/],
@@ -16,7 +17,55 @@ const topics=[
  ["Сохранность и учёт","Condition and records",/сохранност|документ|паспорт|поврежд|картограмм|осып|шелуш|кракелюр|трещин|condition|documentation|damage|crack|deteriorat/],
  ["Хранение","Preventive care",/хранени|светов|влажност|микроклимат|плеснев|защит|storage|handling|emergency|travel|framing|display|environment|humid|wrapping|backing/]
 ];
+const mediaTypes=[
+ ["oil","Станковая масляная живопись","Oil painting"],
+ ["tempera","Станковая темперная живопись и икона","Tempera and icons"],
+ ["mural","Монументальная и настенная живопись","Mural painting"],
+ ["metal","Металл и металлические основы","Metal and metal supports"],
+ ["paper","Бумага, графика и документы","Paper, prints and documents"],
+ ["wood","Дерево и деревянная скульптура","Wood and wooden sculpture"],
+ ["stone","Камень и штукатурка","Stone and plaster"],
+ ["sculpture","Скульптура","Sculpture"],
+ ["textile","Текстиль и тканые основы","Textiles"],
+ ["ceramic","Керамика и стекло","Ceramics and glass"],
+ ["photo","Фотоматериалы","Photographic materials"],
+ ["leather","Кожа и пергамент","Leather and parchment"],
+ ["architecture","Архитектура и исторические сооружения","Architecture and historic structures"],
+ ["general","Общие вопросы и материалы","General conservation"],
+ ["bone","Кость, рог и перламутр","Bone, horn and mother-of-pearl"],
+ ["lacquer","Лаки и лаковые изделия","Lacquerware"],
+ ["furniture","Мебель и предметы интерьера","Furniture and interiors"],
+ ["book","Книги и переплёты","Books and bindings"],
+ ["graphics","Графика и печатные произведения","Works on paper and prints"],
+ ["archaeology","Археологические предметы","Archaeological objects"],
+ ["ivory","Слоновая кость и резные материалы","Ivory and carved materials"],
+ ["mixed","Смешанные материалы","Mixed-media objects"]
+];
+const mediaInfer=[
+ ["oil",/маслян|масл\\s|oil paint|oil painting|станковой масляной/],
+ ["tempera",/темпер|икон|левкас|паволок|tempera|icon/],
+ ["mural",/настенн|монументаль|роспис|mural|wall painting/],
+ ["metal",/металл|медн|бронз|желез|metal|copper|bronze/],
+ ["paper",/бумаг|график|документ|paper|print|manuscript/],
+ ["wood",/дерев|доск|wood|panel painting/],
+ ["stone",/камн|штукатур|stone|plaster/],
+ ["sculpture",/скульптур|sculpture/],
+ ["textile",/ткан|холст|текстил|canvas|textile/],
+ ["ceramic",/керамик|стекл|ceramic|glass/],
+ ["photo",/фотограф|photograph|negative|film/],
+ ["leather",/пергамент|кож|parchment|leather/],
+ ["architecture",/архитектур|здан|сооружен|architecture|building/],
+ ["bone",/кость|костян|рог|перламутр|слоновая кость|bone|horn|mother.of.pearl|ivory/],
+ ["lacquer",/лак[а-я ]{0,10}издел|лаков|восточн.*лак|lacquer/],
+ ["furniture",/мебел|предмет.*интерьер|furniture/],
+ ["book",/книг|переплет|переплёт|рукопис|book|binding|manuscript/],
+ ["graphics",/график|эстамп|гравюр|литограф|print|engraving|graphic/],
+ ["archaeology",/археолог|раскоп|archaeolog/],
+ ["ivory",/слоновая кость|резн.*кость|ivory/],
+ ["mixed",/смешанн.*материал|композит|mixed.media|composite/ ]
+];
 const groups=[
+ "растворит solvent","хими chemistr","окислен oxidation","свинц lead","белил white","цинк zinc","кальци calcium","углерод carbon","гидролиз hydrolysis","желез iron","кислот acid","гипс gypsum","киновар vermilion cinnabar","хроматограф chromatograph","спирт alcohol","пчелин beeswax","смол resin","желатин gelatin","малахит malachite","азурит azurite","белк protein","казеин casein","ацетон acetone","полимер polymer","крахмал starch","целлюлоз cellulose","ультрамарин ultramarine","охра ochre",
  "холст canvas canvases","кромк кромок tacking margin selvage","подрамник stretcher strainer","дублиров дублир lining relining","клей клеи клея клеев клеем glue adhesive","осетров sturgeon isinglass","кроли rabbitskin","пвб поливинилбутирал pvb","левкас gesso","грунт ground gesso","темпер темпера tempera","яичн egg","икон icon","масл oil","льня linseed","пигмент pigment","связующ binder medium","смол resin","акрил acrylic","лак лака лаков лаком лаки varnish","запис overpaint","укреплен consolidat","разрыв прорыв tear mending","расчист очистк cleaning","трещин кракелюр craquelure crack","рентген radiograph","инфракрасн infrared","спектр spectro","тониров retouch inpaint","позолот золоч gild","воск wax","паралоид paraloid","фунори funori","сохранност condition","исследован examination investigation","реставрац restoration conservation","основ support","деформац deformation","влажност humidity","древес wood","растворител solvent","хранени storage","загрязн dirt","красочн paint","документац documentation","желатин gelatin","шпонк batten","заклейк facing","шелушен flaking","льнян linseed","кролич rabbit","утрат loss"
 ].map(s=>s.split(" "));
 const normalize=s=>s.toLowerCase().replace(/ё/g,"е").replace(/й/g,"◆").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/◆/g,"й").replace(/[^a-zа-я0-9]+/g," ").trim();
@@ -39,12 +88,16 @@ const notes=[
  ["paraloid b-72 ·","Торговое название термопластичной акриловой смолы. При описании реставрационного материала важны индекс марки и состав рабочего раствора.","A thermoplastic acrylic resin sold under a trade name. Record the grade and working solution separately."],
  ["funori ·","Экстракт морских водорослей, применяемый в том числе для укрепления рыхлых слоёв. Область применения зависит от конкретного объекта и результатов проб.","A seaweed extract used, among other applications, for consolidating friable media. Suitability depends on the object and test results."]
 ];
-const types={note:say("Локальная заметка","Offline note"),article:say("Публикация","Publication"),volume:say("В сборнике","In a volume"),index:say("В указателе","Index entry"),material:say("Материал","Material"),poster:say("Постер","Poster")};
+const types={note:say("Локальная заметка","Offline note"),article:say("Публикация","Publication"),volume:say("В сборнике","In a volume"),index:say("В указателе","Index entry"),material:say("Материал","Material"),poster:say("Постер","Poster"),book:say("Книга / учебник","Book / textbook")};
 const records=[...deskCards.map(([title,tags,text,key])=>["ru",title,"",deskRefs[key][0],deskRefs[key][1],"note",text,tags]),...catalog].map(([lang,title,author,source,url,type,body="",tags=""])=>{
  const note=notes.find(n=>title.toLowerCase().startsWith(n[0])||title.toLowerCase().includes("и "+n[0])&&n[0].startsWith("научно"));
  const detail=body||(note?say(note[1],note[2]):"");
  const name=normalize(title),publisher=source.split(" · ")[0],content=normalize([name,detail,tags].join(" "));
- return {lang,title,author,source,url,type,detail,name,publisher,search:normalize([content,source,author].join(" ")),subjects:topics.flatMap((t,i)=>t[2].test(content)?[String(i)]:[])};
+ const explicit=String(tags).split(/[,; ]+/).filter(Boolean);
+ const medium=explicit.filter(x=>mediaTypes.some(m=>m[0]===x));
+ for(const [key,rx] of mediaInfer)if(rx.test(content)&&!medium.includes(key))medium.push(key);
+ if(!medium.length)medium.push("general");
+ return {lang,title,author,source,url,type,detail,name,publisher,search:normalize([content,source,author].join(" ")),subjects:topics.flatMap((t,i)=>t[2].test(content)?[String(i)]:[]),medium};
 });
 function node(tag,text,cls){
  const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;
@@ -56,6 +109,7 @@ function options(id,first,items){
 options("#lang",say("Оба языка","Both languages"),[["ru","Русский"],["en","English"]]);
 options("#kind",say("Все типы","All types"),Object.entries(types));
 options("#topic",say("Все темы","All topics"),topics.map(([ru,en],i)=>[i,say(ru,en)]));
+options("#medium",say("Все виды памятников","All object types"),mediaTypes.map(([key,ru,en])=>[key,say(ru,en)]));
 options("#publisher",say("Все источники","All sources"),[...new Set(records.map(r=>r.publisher))].sort().map(v=>[v,v]));
 document.title=$("h1").textContent=say("Справочник реставратора","Conservation reference");
 $("#close").textContent=say("Закрыть","Close");$("#close").hidden=platform==="mac";$("#close").onclick=()=>window.close();
@@ -64,9 +118,14 @@ $("#q").setAttribute("aria-label",$("#q").placeholder);
 $("#clear").textContent=say("Сбросить","Reset");
 $("#prev").textContent=say("← Назад","← Previous");$("#next").textContent=say("Далее →","Next →");
 const external=a=>{a.rel="noopener noreferrer";if(platform!=="mac")a.target="_blank";return a};
+// Keep material filters synchronized with the actual reference taxonomy.
+if(window.studioMaterials?.records){
+ const select=$("#materialType"),groups=[...new Set(window.studioMaterials.records.map(r=>r.group))].sort((a,b)=>a.localeCompare(b,"ru"));
+ select.replaceChildren(new Option(say("Все группы материалов","All material groups"),""),...groups.map(g=>new Option(g,g)));
+}
 const outside=external($("#outside"));outside.textContent=say("Искать запрос в Google Академии ↗","Search this query in Google Scholar ↗");
 function clearFilters(){
- for(const el of document.querySelectorAll("select,#q"))el.value="";
+ for(const el of document.querySelectorAll("select,#q"))el.value=el.id==="materialSort"?"chronology":"";
 }
 for(const pair of [["Осетровый клей","Sturgeon glue"],["Левкас","Gesso"],["Дублирование","Lining"],["Темпера","Tempera"],["Лак","Varnish"],["Кракелюр","Craquelure"]]){
  const el=node("button",say(...pair));el.onclick=()=>{clearFilters();$("#q").value=el.textContent;search()};$(".suggestions").append(el);
@@ -119,10 +178,14 @@ const guides=[
 const dictionary=lexicon.map(([title,en,alt,detail])=>({title,en,alt,detail,name:normalize(title+" "+en+" "+alt),search:normalize([title,en,alt,detail].join(" ")),subjects:[]}));
 const readingList=guides.map(([title,tags,detail,ref])=>({title,detail,name:normalize(title),search:normalize([title,tags,detail].join(" ")),url:records.find(r=>r.title.startsWith(ref)).url,subjects:[]}));
 let modeKey="publications",onlineRecord=null;
-const saved=new Map(),searchable=new Map(),keyOf=r=>r.url+"|"+r.title;
+const customs=new Map(),saved=new Map(),searchable=new Map(),keyOf=r=>r.personal||r.url+"|"+r.title;
 const dbPromise=new Promise((resolve,reject)=>{
- const req=indexedDB.open("studio-reference-texts",1);
- req.onupgradeneeded=()=>req.result.createObjectStore("articles");
+ const req=indexedDB.open("studio-reference-texts",2);
+ req.onupgradeneeded=()=>{
+  const db=req.result;
+  if(!db.objectStoreNames.contains("articles"))db.createObjectStore("articles");
+  if(!db.objectStoreNames.contains("pdfs"))db.createObjectStore("pdfs",{keyPath:"id"});
+ };
  req.onsuccess=()=>resolve(req.result);
  req.onerror=()=>reject(req.error);
 });
@@ -133,12 +196,30 @@ async function storeText(key,value){
   if(value)s.put(value,key);else s.delete(key);
   tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);
  });
- if(value)saved.set(key,value);else saved.delete(key);searchable.delete(key);
+ if(value)saved.set(key,value);else {saved.delete(key);customs.delete(key)};searchable.delete(key);
 }
-dbPromise.then(db=>{
+const shelfReady=dbPromise.then(db=>new Promise((resolve,reject)=>{
  const req=db.transaction("articles").objectStore("articles").openCursor();
- req.onsuccess=()=>{const c=req.result;if(c){saved.set(c.key,c.value);c.continue()}else search()};
-}).catch(()=>{$("#msg").textContent=say("Хранилище недоступно.","Storage unavailable.")});
+ req.onsuccess=()=>{const c=req.result;if(c){restoreCopy(c.key,c.value);c.continue()}else {refreshSources();search();resolve(true)}};
+ req.onerror=()=>reject(req.error);
+})).catch(()=>{$("#msg").textContent=say("Хранилище недоступно.","Storage unavailable.")});
+function allPapers(){return [...customs.values(),...records]}
+function refreshSources(){
+ const picker=$("#publisher"),old=picker.value;
+ picker.length=1;
+ for(const v of [...new Set(allPapers().map(r=>r.publisher))].sort())picker.add(new Option(v,v));
+ picker.value=old;
+}
+function restoreCopy(key,text){
+ if(key.startsWith("paper:")){
+  try{
+   const [lang,title,author,source,url,tags]=JSON.parse(key.slice(6));
+   if(!/^https?:\/\//i.test(url)||![lang,title,author,source,url,tags,text].every(v=>typeof v==="string"))return;
+   customs.set(key,{lang,title,author,source,url,type:"article",personal:key,publisher:source.split(" · ")[0],name:normalize(title),search:normalize([title,author,source,url,tags].join(" ")),detail:tags,subjects:[]});
+  }catch{return}
+ }
+ saved.set(key,text);
+}
 const modal=$("#reader");
 $("#dismiss").onclick=()=>modal.close();
 function openText(r,initial=null){
@@ -147,10 +228,16 @@ function openText(r,initial=null){
  if(!modal.open)modal.showModal();modal.scrollTop=0;
  const bar=node("div","","row"),msg=node("p","","sub");
  if(current&&initial===null){
+  if(/^https:\/\/(ru|en)\.wiki(pedia|books)\.org\//.test(r.url)){
+   const history=current.split("\n")[0].replace(/^.*?https:/,"https:");
+   if(/^https:\/\/(ru|en)\.wiki(pedia|books)\.org\/w\/index.php\?curid=\d+&action=history$/.test(history)){
+    const a=external(node("a",say("Авторы и история правок ↗","Authors and revisions ↗"),"btn small"));a.href=history;bar.append(a);
+   }
+  }
   const edit=node("button",say("Изменить","Edit"),"btn small"),remove=node("button",say("Удалить копию","Remove copy"),"btn small");
   edit.onclick=()=>openText(r,current);
   remove.onclick=()=>{remove.textContent=say("Подтвердить удаление","Confirm removal");remove.onclick=async()=>{try{await storeText(key,"");modal.close();search()}catch{msg.textContent=say("Не удалено","Removal failed")}}};
-  bar.append(edit,remove);body.append(bar,msg,node("pre",current));return;
+  bar.append(edit,remove);body.append(bar,msg,node("p",[r.author,r.source,r.url].join(" · "),"sub"),node("pre",current));return;
  }
  const input=node("textarea","");input.value=initial||"";input.placeholder=say("Вставьте текст для личного чтения","Paste text for personal reading");
  const save=node("button",say("Сохранить на устройстве","Save on device"),"btn primary");
@@ -183,44 +270,346 @@ function openText(r,initial=null){
  bar.append(save);body.append(input,bar,msg);input.focus();
 }
 window.receiveReading=text=>{if(onlineRecord&&typeof text==="string")openText(onlineRecord,text)};
-for(const [id,ru,en] of [["publications","Каталог","Catalogue"],["words","Словарь","Dictionary"],["guides","Методики","Guides"],["shelf","Мои тексты","My texts"]]){
+for(const [id,ru,en] of [["publications","Каталог","Catalogue"],["words","Словарь","Dictionary"],["guides","Методики","Guides"],["shelf","Мои тексты","My texts"],["pdfs","PDF-библиотека","PDF library"],["materials","Материалы и хронология","Materials & chronology"]]){
  const button=$("#"+id);button.textContent=say(ru,en);
  button.onclick=()=>{
-  modeKey=id;clearFilters();
+  modeKey=id;$("#personal").hidden=["words","guides","pdfs","materials"].includes(id);clearFilters();
   for(const tab of document.querySelectorAll("#modes button"))tab.classList.toggle("active",tab===button);
-  $(".tools").hidden=$(".suggestions").hidden=id==="words"||id==="guides";
-  $("#q").placeholder=id==="words"?say("Термин или формулировка","Search Russian terms or English equivalents"):say("Название, автор, ключевые слова","Title, author, keywords");
+  $("#catalogTools").hidden=$(".suggestions").hidden=$("#wikiTools").hidden=$("#pdfTools").hidden=$("#materialTools").hidden=["words","guides","pdfs","materials"].includes(id);
+  $("#pdfTools").hidden=id!=="pdfs";$("#materialTools").hidden=id!=="materials";
+  $("#q").placeholder=id==="words"?say("Термин или формулировка","Search Russian terms or English equivalents"):id==="pdfs"?say("Название, источник или категория PDF","Search PDF title, source or category"):id==="materials"?say("Пигмент, формула, метод анализа, грунт, волокно, порода дерева…","Pigment, formula, analysis method, ground, fibre, wood species…"):say("Название, автор, ключевые слова","Title, author, keywords");
   search();$("#q").focus();
  };
 }
+
+
+// Local PDF shelf: separate IndexedDB object store, leaving the existing article shelf intact.
+let nativeSequence=0;const nativePending=new Map();
+window.nativeReply=(id,result)=>{const pending=nativePending.get(id);if(!pending)return;nativePending.delete(id);if(result?.ok)pending.resolve(result.value);else pending.reject(Error(result?.error||"Ошибка нативной операции"))};
+function nativeRequest(action,payload={}){
+ return new Promise((resolve,reject)=>{
+  const handler=window.webkit?.messageHandlers?.restoration;
+  if(!handler){reject(Error("Нативная индексация доступна в установленной версии macOS. В браузере откройте PDF и используйте OCR/экспорт текста."));return}
+  const id="ref-"+(++nativeSequence)+"-"+Date.now();nativePending.set(id,{resolve,reject});
+  try{handler.postMessage({id,action,payload})}catch(e){nativePending.delete(id);reject(e)}
+ });
+}
+const pdfStoreReady=dbPromise.then(db=>new Promise((resolve,reject)=>{
+ if(!db.objectStoreNames.contains("pdfs")){reject(Error("PDF store unavailable"));return}
+ const tx=db.transaction("pdfs"),req=tx.objectStore("pdfs").count();
+ req.onsuccess=()=>resolve(true);req.onerror=()=>reject(req.error);
+}));
+function pdfTx(mode,action){
+ return dbPromise.then(db=>new Promise((resolve,reject)=>{
+  const tx=db.transaction("pdfs",mode),store=tx.objectStore("pdfs");
+  let req;
+  try{req=action(store)}catch(e){reject(e);return}
+  tx.oncomplete=()=>resolve(req?.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ }));
+}
+const pdfAll=()=>pdfTx("readonly",s=>s.getAll());
+const pdfPut=record=>pdfTx("readwrite",s=>s.put(record));
+const pdfDelete=id=>pdfTx("readwrite",s=>s.delete(id));
+async function pdfHash(blob){
+ try{
+  const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+  return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+ }catch{return ""}
+}
+const pdfHumanSize=n=>n<1024*1024?(n/1024).toFixed(0)+" KB":(n/1024/1024).toFixed(1)+" MB";
+async function importPdfFile(file,meta={}){
+ if(!file||!(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")))throw Error("pdf");
+ if(file.size>250*1024*1024)throw Error("size");
+ const hash=await pdfHash(file),all=await pdfAll();
+ const existing=all.find(x=>hash&&x.sha256===hash);
+ if(existing){
+  existing.blob=file;existing.status="available";existing.size=file.size;existing.filename=file.name;
+  if(meta.title)existing.title=meta.title;
+  if(meta.source)existing.source=meta.source;
+  if(meta.tags)existing.tags=meta.tags;
+  await pdfPut(existing);return existing;
+ }
+ const rec={
+  id:"pdf-"+Date.now()+"-"+Math.random().toString(36).slice(2,9),
+  title:meta.title||file.name.replace(/\.pdf$/i,""),
+  source:meta.source||"",tags:meta.tags||"",
+  filename:file.name,size:file.size,sha256:hash,blob:file,
+  addedAt:new Date().toISOString(),status:"available"
+ };
+ await pdfPut(rec);return rec;
+}
+function pdfDownload(rec){
+ if(!rec.blob)return;
+ const url=URL.createObjectURL(rec.blob),a=node("a","");a.href=url;a.download=rec.filename||"restoration-reference.pdf";
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function pdfOpen(rec){
+ if(!rec.blob)return;
+ const url=URL.createObjectURL(rec.blob),w=window.open(url,"_blank","noopener");
+ setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+
+function zipCrc32(bytes){
+ let crc=0xffffffff;
+ for(const b of bytes){
+  crc^=b;
+  for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+ }
+ return (crc^0xffffffff)>>>0;
+}
+function zipJoin(parts){
+ const n=parts.reduce((a,b)=>a+b.length,0),out=new Uint8Array(n);let offset=0;
+ for(const p of parts){out.set(p,offset);offset+=p.length}
+ return out;
+}
+function zipPack(entries){
+ const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;
+ for(const entry of entries){
+  const name=enc.encode(entry.name),data=entry.data instanceof Uint8Array?entry.data:new Uint8Array(entry.data);
+  if(data.length>0xffffffff||offset>0xffffffff)throw Error("zip-size");
+  const crc=zipCrc32(data),lh=new Uint8Array(30+name.length),lv=new DataView(lh.buffer);
+  lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);
+  lv.setUint16(8,0,true);lv.setUint16(10,0,true);lv.setUint16(12,0,true);
+  lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);
+  lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);lh.set(name,30);
+  locals.push(lh,data);
+  const ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+  cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,0,true);
+  cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+  cv.setUint16(28,name.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);
+  cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);
+  ch.set(name,46);centrals.push(ch);offset+=lh.length+data.length;
+ }
+ const central=zipJoin(centrals),local=zipJoin(locals),end=new Uint8Array(22),v=new DataView(end.buffer);
+ v.setUint32(0,0x06054b50,true);v.setUint16(4,0,true);v.setUint16(6,0,true);
+ v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);
+ v.setUint32(12,central.length,true);v.setUint32(16,local.length,true);v.setUint16(20,0,true);
+ return zipJoin([local,central,end]);
+}
+function zipUnpack(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),dec=new TextDecoder();
+ let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){eocd=i;break}
+ if(eocd<0)throw Error("zip-eocd");
+ const count=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true),files=new Map();let p=centralOffset;
+ for(let i=0;i<count;i++){
+  if(view.getUint32(p,true)!==0x02014b50)throw Error("zip-central");
+  const method=view.getUint16(p+10,true),crc=view.getUint32(p+16,true),size=view.getUint32(p+20,true);
+  const nameLen=view.getUint16(p+28,true),extraLen=view.getUint16(p+30,true),commentLen=view.getUint16(p+32,true),localOffset=view.getUint32(p+42,true);
+  const name=dec.decode(bytes.slice(p+46,p+46+nameLen));
+  if(method!==0)throw Error("zip-compression");
+  if(view.getUint32(localOffset,true)!==0x04034b50)throw Error("zip-local");
+  const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true);
+  const dataStart=localOffset+30+localName+localExtra,data=bytes.slice(dataStart,dataStart+size);
+  if(data.length!==size||zipCrc32(data)!==crc)throw Error("zip-checksum");
+  files.set(name,data);p+=46+nameLen+extraLen+commentLen;
+ }
+ return files;
+}
+async function pdfBackupDownload(items){
+ const manifest={schema:"restoration-studio-pdf-library",version:1,exportedAt:new Date().toISOString(),
+  note:"Complete local PDF library backup. Each stored PDF is included with metadata and SHA-256 checksum.",
+  items:items.map(({blob,...x})=>x)};
+ const entries=[{name:"manifest.json",data:new TextEncoder().encode(JSON.stringify(manifest,null,2))}];
+ for(const item of items)if(item.blob){
+  const bytes=new Uint8Array(await item.blob.arrayBuffer());
+  entries.push({name:"pdfs/"+item.id+".pdf",data:bytes});
+ }
+ const bytes=zipPack(entries),blob=new Blob([bytes],{type:"application/zip"});
+ const url=URL.createObjectURL(blob),a=node("a","");a.href=url;a.download="restoration-studio-pdf-library-backup.zip";
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function pdfBackupRestore(file){
+ const files=zipUnpack(new Uint8Array(await file.arrayBuffer()));
+ const manifestBytes=files.get("manifest.json");if(!manifestBytes)throw Error("manifest");
+ const data=JSON.parse(new TextDecoder().decode(manifestBytes));
+ if(data.schema!=="restoration-studio-pdf-library"||!Array.isArray(data.items))throw Error("manifest");
+ let n=0;
+ for(const item of data.items){
+  if(!item||typeof item.id!=="string"||typeof item.title!=="string")continue;
+  const payload=files.get("pdfs/"+item.id+".pdf");
+  let blob=null,status="missing";
+  if(payload){
+   blob=new Blob([payload],{type:"application/pdf"});
+   const hash=await pdfHash(blob);
+   if(item.sha256&&hash!==item.sha256)throw Error("checksum");
+   status="available";
+  }
+  await pdfPut({...item,blob,status});
+  n++;
+ }
+ return n;
+}
+async function pdfManifestRestore(file){
+ const data=JSON.parse(await file.text());
+ if(data.schema!=="restoration-studio-pdf-library"||!Array.isArray(data.items))throw Error("manifest");
+ let n=0;const existing=await pdfAll();
+ for(const item of data.items){
+  if(!item||typeof item.id!=="string"||typeof item.title!=="string"||typeof item.filename!=="string")continue;
+  const found=existing.find(x=>x.id===item.id||item.sha256&&x.sha256===item.sha256);
+  if(found)continue;
+  await pdfPut({...item,blob:null,status:"missing"});n++;
+ }
+ return n;
+}
+async function pdfRestoreFile(file){
+ if(file.name.toLowerCase().endsWith(".zip"))return pdfBackupRestore(file);
+ return pdfManifestRestore(file);
+}
+async function indexPdfRecord(rec){
+ const status=$("#pdfStatus");status.textContent=say("Откройте исходный PDF для извлечения текста…","Select the source PDF to extract text…");
+ try{
+  let result;
+  if(platform!=="mac"&&window.studioPdfText&&rec.blob){result=await window.studioPdfText(rec.blob)}
+  else {result=await nativeRequest("indexPDF");if(!result)return;
+   if(rec.sha256&&result.sha256&&result.sha256!==rec.sha256)throw Error("Выбран другой PDF. Выберите тот же файл, который сохранён в библиотеке.");
+   if(!rec.sha256&&(result.name!==rec.filename||result.fileSize!==rec.size))throw Error("Имя или размер выбранного файла не совпадает с записью библиотеки.");
+   if(!rec.sha256)rec.sha256=result.sha256;
+  }
+  rec.textPages=result.pages;rec.indexedAt=new Date().toISOString();rec.indexedPageCount=result.indexedPages??result.pages.length;rec.pageCount=result.pageCount;rec.textBytes=result.textBytes;
+  await pdfPut(rec);status.textContent=say("Индекс построен: ","Index built: ")+rec.indexedPageCount+" "+say("страниц с текстом","text pages")+" / "+result.pageCount+(result.ocrPages?" · OCR: "+result.ocrPages:"");renderPdfLibrary();
+ }catch(e){status.textContent=e.message||say("Не удалось проиндексировать PDF.","Could not index PDF.")}
+}
+let pdfTextTarget=null;
+$("#pdfTextFile").onchange=async()=>{
+ const file=$("#pdfTextFile").files?.[0];if(!file||!pdfTextTarget)return;
+ try{
+  if(file.size>20*1024*1024)throw Error("TXT больше 20 МБ.");
+  const text=await file.text();if(!text.trim())throw Error("В TXT нет текста.");
+  const parts=text.split("\f");pdfTextTarget.textPages=parts.map((value,i)=>({page:i+1,text:value})).filter(x=>x.text.trim());
+  pdfTextTarget.indexedAt=new Date().toISOString();pdfTextTarget.indexedPageCount=pdfTextTarget.textPages.length;pdfTextTarget.pageCount=pdfTextTarget.textPages.length;
+  await pdfPut(pdfTextTarget);$("#pdfStatus").textContent=say("Текстовый слой добавлен: ","Text layer imported: ")+pdfTextTarget.textPages.length;pdfTextTarget=null;$("#pdfTextFile").value="";renderPdfLibrary();
+ }catch(e){$("#pdfStatus").textContent=e.message||say("Не удалось прочитать TXT.","Could not read TXT.")}
+};
+async function renderPdfLibrary(){
+ const out=$("#results");out.replaceChildren();$("#clip").hidden=true;$("#outside").hidden=true;
+ const status=$("#pdfStatus"),q=normalize($("#q").value.trim());
+ let items=[];
+ try{items=await pdfAll()}catch{status.textContent=say("Не удалось открыть локальное хранилище PDF.","Could not open local PDF storage.");return}
+ const filtered=items.map(x=>{
+  if(!q)return {...x,_hit:null};
+  const meta=normalize([x.title,x.source,x.tags,x.filename].join(" "));
+  if(meta.includes(q))return {...x,_hit:{where:"metadata"}};
+  const tokens=q.split(" ").filter(Boolean),pages=x.textPages||[],normalPages=pages.map(p=>({p,text:normalize(p.text||"")}));
+  const exact=normalPages.find(v=>v.text.includes(q));
+  const allText=normalPages.map(v=>v.text).join(" ");
+  const found=exact||(tokens.every(t=>allText.includes(t))?normalPages.find(v=>tokens.some(t=>v.text.includes(t))):null);
+  if(found){const original=found.p.text||"",needle=tokens.find(t=>normalize(original).includes(t))||tokens[0]||q,idx=normalize(original).indexOf(needle);return {...x,_hit:{where:"text",page:found.p.page,text:original.slice(Math.max(0,idx-100),idx+260)}}}
+  return null;
+ }).filter(Boolean);
+ $("#count").textContent=say("PDF в библиотеке: ","PDFs in library: ")+items.length+" · "+say("показано: ","shown: ")+filtered.length;
+ if(!filtered.length)out.append(node("p",items.length?say("Ничего не найдено.","No matching PDFs."):say("Пока нет сохранённых PDF. Скачайте файл с сайта издателя и добавьте его здесь.","No PDFs stored yet. Download a publisher file and add it here.")));
+ for(const rec of filtered){
+  const card=node("article",""),head=node("div","","row");
+  head.append(node("span",rec.status==="available"?say("На устройстве","On device"):say("Нужен файл","File missing"),"tag"),node("span",pdfHumanSize(rec.size||0),"sub"));
+  card.append(head,node("h2",rec.title),node("p",rec.filename||"","sub"));
+  if(rec.source)card.append(node("p",rec.source));
+  if(rec.tags)card.append(node("p",rec.tags,"sub"));
+  if(rec.sha256)card.append(node("p","SHA-256: "+rec.sha256,"sub"));
+  if(rec._hit?.where==="text")card.append(node("p",say("Найдено в тексте · страница ","Found in text · page ")+rec._hit.page+" — "+rec._hit.text,"sub"));
+  else if(rec._hit?.where==="metadata")card.append(node("p",say("Совпадение в названии или метаданных","Match in title or metadata"),"sub"));
+  if(rec.indexedAt)card.append(node("p",say("Полнотекстовый индекс готов: ","Full-text index ready: ")+rec.indexedPageCount+" / "+rec.pageCount+" "+say("страниц","pages"),"sub"));
+  const row=node("div","","row");
+  if(rec.blob){
+   const open=node("button",say("Открыть","Open"),"btn small");open.onclick=()=>pdfOpen(rec);
+   const dl=node("button",say("Экспортировать PDF","Export PDF"),"btn primary small");dl.onclick=()=>pdfDownload(rec);
+   if(platform==="mac"||window.studioPdfText){
+    const index=node("button",rec.indexedAt?say("Обновить индекс","Rebuild index"):say("Индексировать текст","Index full text"),"btn small");index.onclick=()=>indexPdfRecord(rec);row.append(index);
+   }
+   const textImport=node("button",say("Загрузить TXT-слой","Import TXT layer"),"btn small");textImport.onclick=()=>{pdfTextTarget=rec;$("#pdfTextFile").click()};
+   row.append(open,dl,textImport);
+  }else{
+   const absent=node("span",say("PDF отсутствует — загрузите исходный файл с тем же содержимым, чтобы восстановить запись по SHA-256.","PDF missing — import the original file to restore this entry by SHA-256."),"sub");row.append(absent);
+  }
+  const del=node("button",say("Удалить запись","Delete record"),"btn small");del.onclick=async()=>{if(confirm(say("Удалить PDF из локальной библиотеки?","Remove PDF from local library?"))){await pdfDelete(rec.id);renderPdfLibrary()}};
+  row.append(del);card.append(row);out.append(card);
+ }
+}
+$("#pdfStatus").textContent=say("Поиск работает по названию, источнику, тегам и полному тексту. На macOS индексатор использует PDFKit и Vision OCR для сканов.","Search covers metadata, tags and indexed text. macOS uses PDFKit and Vision OCR for scans.");
+$("#pdfImport").onclick=()=>$("#pdfFile").click();
+$("#pdfFile").onchange=async()=>{
+ const file=$("#pdfFile").files?.[0];if(!file)return;
+ const status=$("#pdfStatus");status.textContent=say("Сохраняю PDF…","Saving PDF…");
+ try{
+  const rec=await importPdfFile(file,{title:$("#pdfTitle").value.trim(),source:$("#pdfSource").value.trim(),tags:$("#pdfTags").value.trim()});
+  status.textContent=say("Сохранено: ","Saved: ")+rec.title;
+  $("#pdfTitle").value=$("#pdfSource").value=$("#pdfTags").value="";$("#pdfFile").value="";
+  renderPdfLibrary();
+ }catch(e){status.textContent=e.message==="size"?say("Файл больше 250 МБ. Разбейте или сожмите PDF.","File exceeds 250 MB. Split or compress it."):say("Не удалось сохранить PDF.","Could not save PDF.");}
+};
+$("#pdfManifest").onclick=async()=>{try{await pdfBackupDownload(await pdfAll());$("#pdfStatus").textContent=say("Резервная копия PDF-библиотеки создана.","PDF library backup created.")}catch{$("#pdfStatus").textContent=say("Экспорт не удался.","Export failed.")}};
+$("#pdfRestore").onclick=()=>$("#pdfManifestFile").click();
+$("#pdfManifestFile").onchange=async()=>{
+ const f=$("#pdfManifestFile").files?.[0];if(!f)return;
+ try{const n=await pdfRestoreFile(f);$("#pdfStatus").textContent=say("Восстановлено PDF-записей: ","PDF records restored: ")+n;renderPdfLibrary()}
+ catch{$("#pdfStatus").textContent=say("Манифест не распознан.","Manifest not recognized.")}
+ $("#pdfManifestFile").value="";
+};
 
 let page=0,results=[];
 const perPage=16;
 function savedIndex(r){const k=keyOf(r);if(!searchable.has(k))searchable.set(k,normalize(saved.get(k)));return searchable.get(k)}
 function search(){
  page=0;
- const query=$("#q").value.trim(),full=normalize(query),terms=full?full.split(" ").map(variants):[];
- const [lang,kind,topic,pub]=["#lang","#kind","#topic","#publisher"].map(k=>$(k).value);
+ const rawQuery=$("#q").value.trim();
+ if(rawQuery&&window.StudioSearch){
+  const vocabulary=[...allPapers().map(r=>r.title),...(window.studioMaterials?.records||[]).map(r=>r.name),...dictionary.map(r=>r.title)];
+  const suggestions=window.StudioSearch.suggest(rawQuery,vocabulary,5).filter(x=>normalize(x)!==normalize(rawQuery));
+  const holder=$(".suggestions");holder.replaceChildren();
+  for(const value of suggestions){const b=node("button",value);b.onclick=()=>{$("#q").value=value;search()};holder.append(b)}
+ }else if(!rawQuery){const holder=$(".suggestions");holder.replaceChildren();for(const pair of [["Осетровый клей","Sturgeon glue"],["Левкас","Gesso"],["Дублирование","Lining"],["Темпера","Tempera"],["Лак","Varnish"],["Кракелюр","Craquelure"]]){const b=node("button",say(...pair));b.onclick=()=>{clearFilters();$("#q").value=b.textContent;search()};holder.append(b)}}
+ if(modeKey==="pdfs"){renderPdfLibrary();return}
+ if(modeKey==="materials"){renderMaterials();return}
+ const query=rawQuery,full=normalize(query),terms=full?full.split(" ").map(variants):[];
+ const [lang,kind,medium,topic,pub]=["#lang","#kind","#medium","#topic","#publisher"].map(k=>$(k).value);
  outside.hidden=!full||modeKey!=="publications";
  if(full)outside.href="https://scholar.google.com/scholar?q="+encodeURIComponent(query+" "+say("реставрация живописи","painting conservation"));
  else outside.removeAttribute("href");
  results=[];
- const list=modeKey==="guides"?readingList:modeKey==="words"?dictionary:modeKey==="shelf"?records.filter(r=>saved.has(keyOf(r))):records;
+ const list=modeKey==="guides"?readingList:modeKey==="words"?dictionary:modeKey==="shelf"?allPapers().filter(r=>saved.has(keyOf(r))):allPapers();
  for(const r of list){
-  if(lang&&r.lang!==lang||kind&&r.type!==kind||pub&&r.publisher!==pub||topic&&!r.subjects.includes(topic))continue;
-  const match=(s,w)=>w.length<4?(" "+s+" ").includes(" "+w+" "):s.includes(w);
-  if(!terms.every(set=>set.some(w=>match(r.search,w)||modeKey==="shelf"&&match(savedIndex(r),w))))continue;
-  let rank=(r.detail?3:0)+(full&&r.name.includes(full)?30:0)+(r.type==="article"?1:0);
-  for(const set of terms)if(set.some(w=>match(r.name,w)))rank+=5;
+  if(lang&&r.lang!==lang||kind&&r.type!==kind||medium&&!r.medium.includes(medium)||pub&&r.publisher!==pub||topic&&!r.subjects.includes(topic)&&!(saved.has(keyOf(r))&&topics[topic][2].test(savedIndex(r))))continue;
+  const body=saved.has(keyOf(r))?savedIndex(r):"";
+  let rank=window.StudioSearch?window.StudioSearch.rank(query,r,body):0;
+  if(!window.StudioSearch){
+   const match=(s,w)=>w.length<4?(" "+s+" ").includes(" "+w+" "):s.includes(w);
+   if(!terms.every(set=>set.some(w=>match(r.search,w)||body&&match(body,w))))continue;
+   rank=(saved.has(keyOf(r))?8:0)+(r.detail?3:0)+(full&&r.name.includes(full)?30:0)+(r.type==="article"?1:0);
+   for(const set of terms)if(set.some(w=>match(r.name,w)))rank+=5;
+  }else if(rank<=0)continue;
+  rank+=(saved.has(keyOf(r))?8:0)+(r.detail?2:0)+(r.type==="article"?1:0);
   results.push({r,rank});
  }
  results.sort((a,b)=>b.rank-a.rank);
  renderPage();
 }
+function renderMaterials(){
+ const out=$("#results");out.replaceChildren();$("#clip").hidden=true;$("#outside").hidden=true;$("#msg").textContent="";
+ $("#page").textContent="";$("#prev").disabled=true;$("#next").disabled=true;
+ const rawQuery=$("#q").value.trim(),query=normalize(rawQuery),group=$("#materialType").value,sort=$("#materialSort").value;
+ let list=(window.studioMaterials?.records||[]).filter(r=>!group||r.group===group);
+ if(query){list=list.map(r=>({r,rank:window.StudioSearch?window.StudioSearch.score(rawQuery,{title:r.name,meta:[r.group,r.color,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")}):Number(normalize([r.name,r.group,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")).includes(query))})).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank).map(x=>x.r)}
+ if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name,"ru"));
+ else if(!query)list.sort((a,b)=>(sort==="reverse"?b.dateOrder-a.dateOrder:a.dateOrder-b.dateOrder)||a.name.localeCompare(b.name,"ru"));
+ $("#count").textContent=say("Материалов в справочнике: ","Materials in reference: ")+(window.studioMaterials?.records.length||0)+" · "+say("показано: ","shown: ")+list.length;
+ if(!list.length)out.append(node("p",say("По этому запросу материалов не найдено.","No materials match this query.")));
+ for(const r of list){
+  const card=node("article","","lex"),head=node("div","","row");
+  head.append(node("span",r.group,"tag"),node("span",r.color,"sub"));
+  card.append(head,node("h2",r.name),node("p","Химический состав: "+r.formula),node("p","История и применение: "+r.origin),node("p","Хронология: "+r.period),node("p","Датирующее значение: "+r.dating),node("p","Методы определения: "+r.methods),node("p","Ограничения: "+r.limits));
+  if(r.notes)card.append(node("p","Примечание: "+r.notes,"sub"));
+  const source=window.studioMaterials.sources[r.source];
+  if(source){const a=external(node("a",source.title+" ↗","btn small primary"));a.href=source.url;const meta=node("p",source.kind,"sub");card.append(meta,a)}
+  out.append(card);
+ }
+}
+$("#materialType").onchange=search;$("#materialSort").onchange=search;
+
 function renderPage(){
  $("#clip").hidden=true;$("#msg").textContent="";
  const out=$("#results");out.replaceChildren();
- $("#count").textContent=say("Найдено ","Matches ")+results.length+" / "+(modeKey==="guides"?readingList.length:modeKey==="words"?dictionary.length:modeKey==="shelf"?saved.size:records.length);
+ const pages=window.StudioMaterialImport?.pageCount(results.length,perPage)||0;
+ $("#count").textContent=say("Найдено ","Matches ")+results.length+" / "+(modeKey==="guides"?readingList.length:modeKey==="words"?dictionary.length:modeKey==="shelf"?saved.size:allPapers().length);
  if(!results.length)out.append(node("p",modeKey==="shelf"&&!saved.size?say("В каталоге нажмите «Добавить текст».","Choose Add text in the catalogue."):say("Снимите часть фильтров или введите основу слова.","Try fewer filters or part of a word.")));
  for(const {r} of results.slice(page*perPage,(page+1)*perPage)){
   if(modeKey==="guides"){
@@ -238,13 +627,26 @@ function renderPage(){
    out.append(entry);continue;
   }
   const card=node("article",""),head=node("div","","row");
-  head.append(node("span",r.lang.toUpperCase()+" · "+types[r.type],"tag"),node("span",r.source,"sub"));
+  head.append(node("span",r.lang.toUpperCase()+" · "+(types[r.type]||r.type),"tag"),node("span",r.source,"sub"));
+  for(const key of r.medium.slice(0,3)){const m=mediaTypes.find(x=>x[0]===key);if(m)head.append(node("span",say(m[1],m[2]),"tag"));}
   card.append(head,node("h2",r.title));
   if(r.author)card.append(node("p",r.author,"sub"));
+  if(saved.has(keyOf(r)))head.append(node("span",say("На устройстве","Offline"),"tag"));
   if(r.detail)card.append(node("p",r.detail));
+  if(saved.has(keyOf(r))&&$("#q").value.trim()){
+   const text=saved.get(keyOf(r)),lower=text.toLowerCase().replace(/ё/g,"е");
+   const token=normalize($("#q").value).split(" ").sort((a,b)=>b.length-a.length).find(t=>lower.includes(t));
+   if(token){
+    const i=lower.indexOf(token),excerpt=node("p","","sub");
+    excerpt.append((i>70?"…":"")+text.slice(Math.max(0,i-70),i),node("mark",text.slice(i,i+token.length)),text.slice(i+token.length,i+token.length+95)+(text.length>i+token.length+95?"…":""));
+    card.append(excerpt);
+   }
+  }
   const links=node("div","","row");
-  const label=r.type==="volume"?say("Открыть сборник","Open volume"):r.type==="index"?say("К указателю","Open index"):say("К источнику","Open source");
+  const directPdf=/\.pdf(?:$|[?#])|file\.ashx\?/i.test(r.url);
+  const label=directPdf?say("Открыть / скачать PDF","Open / download PDF"):r.type==="volume"?say("Открыть выпуск","Open issue"):r.type==="index"?say("К указателю","Open index"):say("К источнику","Open source");
   const a=external(node("a",label+" ↗","btn small primary"));a.href=r.url;
+  if(directPdf)a.setAttribute("download","");
   const copy=node("button",say("Копировать ссылку","Copy reference"),"btn small");
   copy.onclick=async()=>{
    const value=[r.author,r.title,r.source,r.url].filter(Boolean).join("\n");
@@ -255,7 +657,7 @@ function renderPage(){
    const read=node("button",saved.has(keyOf(r))?say("Читать","Read"):say("Добавить текст","Add text"),"btn small");
    read.onclick=()=>openText(r);
    links.append(read);
-   if(platform==="mac"&&["article","material","poster"].includes(r.type)){
+   if(!r.personal&&platform==="mac"&&["article","material","poster"].includes(r.type)){
     const online=node("a",say("Читать онлайн","Read online"),"btn small primary");
     online.href=r.url+"#studio-read";
     online.addEventListener("click",()=>{onlineRecord=r});
@@ -265,9 +667,407 @@ function renderPage(){
   links.append(a,copy);card.append(links);out.append(card);
  }
  $("#prev").disabled=!page;$("#next").disabled=(page+1)*perPage>=results.length;
- $("#page").textContent=results.length?(page+1)+" / "+Math.ceil(results.length/perPage):"";
+ page=pages?Math.max(0,Math.min(page,pages-1)):0;
+ $("#page").textContent=pages?(page+1)+" / "+pages:"";
 }
 for(const id of ["prev","next"])$("#"+id).onclick=()=>{page+=id==="prev"?-1:1;renderPage();$("#count").scrollIntoView()};
 $("#clear").onclick=()=>{clearFilters();search();$("#q").focus()};
 $("#q").oninput=search;for(const el of document.querySelectorAll("select"))el.onchange=search;
 search();
+
+// Personal library. Only the two public endpoints in the reference CSP receive fixed requests.
+const libraryStatus=$("#importStatus");
+function shelfButton(ru,en,fn){
+ const b=node("button",say(ru,en),"btn secondary small");b.onclick=fn;$("#personal").append(b);return b;
+}
+async function addPaper(meta,text){
+ if(!text.trim()||text.length>3000000||!meta.slice(1,4).every(Boolean)||!/^https?:\/\//i.test(meta[4]))throw Error("metadata");
+ if(/https:\/\/(ru|en)\.wiki(pedia|books)\.org\//.test(meta[4])&&Array.from(customs.values()).some(r=>r.title===meta[1]&&r.url.split("?")[0]===meta[4].split("?")[0]))return false;
+ const key="paper:"+JSON.stringify(meta);
+ if(saved.has(key)||allPapers().some(r=>r.url===meta[4]&&r.title===meta[1]&&saved.has(keyOf(r))))return false;
+ await storeText(key,text);restoreCopy(key,text);return true;
+}
+shelfButton("+ Статья","+ Article",()=>{
+ const body=$("#reading");body.replaceChildren();$("#readTitle").textContent=say("Своя статья","Personal article");
+ const fields=[["Название","Title"],["Авторы или организация","Authors or institution"],["Издание и год","Source and year"],["Ссылка на источник или DOI в виде https://doi.org/…","Source URL or DOI URL"],["Методики, материалы","Methods, materials"],["Текст","Full text"]].map(([ru,en],i)=>{
+  const label=node("label",say(ru,en)),el=node(i===5?"textarea":"input","");
+  el.style.cssText="display:block;width:100%;margin:4px 0 12px";el.maxLength=i===5?3000000:2500;label.append(el);body.append(label);return el;
+ });
+ const ok=node("button",say("Сохранить","Save"),"btn primary"),warn=node("p","","sub");
+ ok.onclick=async()=>{
+  const [title,author,source,url,tags,text]=fields.map(x=>x.value.trim());
+  ok.disabled=true;
+  try{
+   if(!await addPaper([/[а-яё]/i.test(text)?"ru":"en",title,author,source,url,tags],text)){warn.textContent=say("Уже сохранено","Already saved");return}
+   refreshSources();modal.close();$("#shelf").click();
+  }catch{warn.textContent=say("Проверьте название, авторство, издание, ссылку https://, текст и доступ к хранилищу.","Check title, authors, source, URL, text and storage.")}
+  finally{ok.disabled=false}
+ };
+ body.append(ok,warn);modal.showModal();modal.scrollTop=0;fields[0].focus();
+});
+const pmcList="10413966 10815848 8399542 12732464 9226190 12808634 7641158 5381772 7117676 4959045 10653331 10096612 10214379 11353507 5599643 8514046 5506911 7591493 8446710".split(" ").map(n=>"PMC"+n);
+const ruList=["Реставрация живописи","Кракелюр","Левкас","Паволока","Темпера","Олифа","Иконопись","Лессировка","Подмалёвок","Грунт (живопись)","Дублирование (живопись)","Реставрация","Масляная живопись","Лак (живопись)","Яичная темпера","Киноварь","Азурит","Свинцовые белила","Ультрамарин","Смальта","Краплак","Охра","Гуммиарабик","Рыбий клей","Даммара","Мастика (смола)"];
+const apiRoot="https://www.ebi.ac.uk/europepmc/webservices/rest/";
+function articleXML(xml,id){
+ const doc=new DOMParser().parseFromString(xml,"application/xml");
+ if(doc.querySelector("parsererror")) throw Error("XML");
+ if(doc.getElementsByTagNameNS("*","error").length&&!doc.getElementsByTagNameNS("*","article").length)return null;
+ const m=doc.querySelector("article-meta"),body=doc.querySelector("article > body");
+ const pmcid=m?.querySelector('article-id[pub-id-type="pmc"],article-id[pub-id-type="pmcid"]')?.textContent.trim();
+ if(pmcid&&pmcid.replace(/^PMC/i,"")!==id.slice(3))throw Error("Wrong article");
+ if(!m||!body||doc.querySelector("parsererror"))throw Error("XML");
+ const txt=(el,sel)=>el.querySelector(sel)?.textContent.trim()||"";
+ const licence=m.querySelector(":scope > permissions > license");
+ const match=licence&&new XMLSerializer().serializeToString(licence).match(/https?:\/\/creativecommons\.org\/(?:licenses\/by(?:-nc|-sa|-nc-sa)?|publicdomain\/zero)\/[1-4]\.0\//i);
+ if(!match)return null;
+ const authors=[...m.querySelectorAll('contrib[contrib-type="author"]')].map(a=>[txt(a,"given-names"),txt(a,"surname")].filter(Boolean).join(" ")||txt(a,"collab")||txt(a,"string-name")).filter(Boolean).join(", ");
+ const title=txt(m,"article-title"),year=txt(m,"pub-date year"),doi=txt(m,'article-id[pub-id-type="doi"]');
+ const source=[txt(doc,"journal-title")||"PubMed Central",year,doi,match[0]].filter(Boolean).join(" · ");
+ const blocks=el=>Array.from(el?.querySelectorAll("title,p,tr,ref")||[]).filter(n=>!n.parentElement.closest("p,ref,tr")).map(n=>n.localName==="tr"?Array.from(n.children,c=>c.textContent.trim()).join(" | "):n.textContent.trim()).filter(Boolean).join("\n\n");
+ const content=blocks(body);if(content.length<400||!authors||!title)return null;
+ return [[/[а-яё]/i.test(title)?"ru":"en",title,authors,source,"https://pmc.ncbi.nlm.nih.gov/articles/"+id+"/",Array.from(m.querySelectorAll("kwd"),n=>n.textContent).join(", ")],
+ [txt(m,"copyright-statement"),licence.textContent.trim(),match[0],"Text extraction · formatting changed, illustrations excluded",blocks(m.querySelector("abstract")),content,blocks(doc.querySelector("article > back"))].filter(Boolean).join("\n\n")];
+}
+let activeDownload=null;
+async function getPublic(url){
+ const controller=new AbortController();activeDownload.controller=controller;
+ const timer=setTimeout(()=>controller.abort(),25000);
+ try{
+  const res=await fetch(url,{headers:/^https:\/\/((ru|en)\.wiki(pedia|books)|commons\.wikimedia)\.org\//.test(url)?{"Api-User-Agent":"RestorationStudio/2.4 (https://github.com/vit2282001-sys/restoration-studio)"}:{},signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"});
+  if(!res.ok)throw Error(String(res.status));return await res.text();
+ }finally{clearTimeout(timer)}
+}
+async function fetchPaper(id){
+ const urls=[apiRoot+id+"/fullTextXML","https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai:pubmedcentral.nih.gov:"+id.slice(3)+"&metadataPrefix=pmc"];
+ const errors=[];
+ let missing=false;
+ for(const i of [activeDownload.prefer,1-activeDownload.prefer]){
+  if(activeDownload.stop)return null;
+  try{
+   const paper=articleXML(await getPublic(urls[i]),id);
+   if(paper){activeDownload.prefer=i;return paper}
+   missing=true;
+  }catch(e){
+   if(activeDownload.stop)return null;
+   if(e.message==="429")throw e;
+   if(e.message==="404")missing=true;
+   errors.push((i?"PMC ":"Europe PMC ")+e.message);
+  }
+ }
+ if(missing)return null;
+ throw Error(errors.join(" / "));
+}
+const fieldsWiki=[
+ ["Реставрация и техника","Conservation and techniques",
+ ruList.join("|")+"|Консервация (искусство)|Энкаустика|Реставрация икон|Масляные краски|Доска (иконопись)|Холст|Клеевая живопись|Позолота|Имприматура",
+ "Conservation and restoration of paintings|Conservation and restoration of panel paintings|Conservation and restoration of cultural property|Conservation science (cultural property)|Lining of paintings|Inpainting|Craquelure|Gesso|Tempera|Oil painting|Icon painting|Panel painting|Glaze (painting technique)|Varnish|Canvas|Gilding|Bole (color)",
+ "Реставрация|Техники живописи|Иконопись|Материалы живописи","Conservation and restoration of cultural heritage|Painting techniques|Painting materials"],
+ ["Химия пигментов","Pigment chemistry",
+ "Пигмент|Белила|Свинцовые белила|Оксид цинка|Диоксид титана|Киноварь|Аурипигмент|Реальгар|Берлинская лазурь|Охра|Сиена|Умбра|Азурит|Малахит|Смальта|Ультрамарин|Ярь-медянка|Свинцовый сурик|Карбонат кальция|Гипс|Краплак|Кармин|Индиго|Ализарин|Лазурит|Кобальт синий",
+ "Pigment|Lead white|Zinc oxide|Titanium dioxide|Orpiment|Realgar|Vermilion|Prussian blue|Azurite|Malachite|Verdigris|Ultramarine|Red lead|Ochre|Cobalt blue|Cadmium pigments|Lake pigment|Alizarin|Carmine|Smalt|Calcium carbonate|Gypsum",
+ "Пигменты|Неорганические пигменты|Красители|Минеральные краски","Pigments|Inorganic pigments|Organic pigments|Dyes|Shades of blue"],
+ ["Связующие, клеи и лаки","Binders, adhesives and varnishes",
+ "Льняное масло|Высыхающие масла|Олифа|Полимеризация|Липиды|Жирные кислоты|Белки|Казеин|Коллаген|Желатин|Гуммиарабик|Крахмал|Целлюлоза|Смола|Канифоль|Шеллак|Мастика|Пчелиный воск|Поливинилацетат|Поливиниловый спирт|Поливинилбутираль|Акриловые смолы|Полиметилметакрилат|Сиккативы",
+ "Drying oil|Linseed oil|Poppyseed oil|Walnut oil|Oil paint|Fatty acid|Triglyceride|Protein|Casein|Collagen|Gelatin|Animal glue|Isinglass|Starch|Cellulose|Gum arabic|Dammar gum|Mastic (plant resin)|Shellac|Copal|Rosin|Beeswax|Paraloid B-72|Polyvinyl acetate|Polyvinyl alcohol|Polyvinyl butyral|Acrylic resin|Polymerization",
+ "Клеи|Смолы|Полимеры|Лакокрасочные материалы|Воски|Растительные масла","Adhesives|Resins|Waxes|Polymers|Drying oils|Coatings"],
+ ["Растворители и очистка","Solvents and cleaning",
+ "Растворитель|Растворимость|Полярность молекул|Этанол|Изопропиловый спирт|Ацетон|Этилацетат|Уайт-спирит|Скипидар|Пинен|Толуол|Ксилолы|Гель|Агароза|Агар-агар|Эмульсия|Поверхностно-активные вещества|Мицелла|Хелаты|Этилендиаминтетрауксусная кислота|Буферный раствор|Водородный показатель|Адсорбция|Диффузия",
+ "Solvent|Solubility|Hansen solubility parameter|Chemical polarity|Ethanol|Isopropyl alcohol|Acetone|Ethyl acetate|White spirit|Turpentine|Pinene|Toluene|Xylene|Gel|Agarose|Emulsion|Surfactant|Micelle|Chelation|EDTA|Buffer solution|PH|Adsorption|Diffusion",
+ "Растворители|Поверхностно-активные вещества|Коллоидная химия","Solvents|Surfactants|Colloidal chemistry|Gels"],
+ ["Старение и исследования","Degradation and analysis",
+ "Окисление|Автоокисление|Гидролиз|Омыление|Фотохимия|Фотодеструкция|Коррозия|Плесневые грибы|Гигроскопичность|Спектроскопия|Инфракрасная спектроскопия|Рентгенофлуоресцентный анализ|Хроматография|Тонкослойная хроматография|Люминесценция|Рентгенография|Микроскопия|Спектроскопия комбинационного рассеяния",
+ "Oxidation|Autoxidation|Hydrolysis|Saponification|Metal soap|Photochemistry|Photodegradation|Biodeterioration|Hygroscopy|Infrared spectroscopy|Raman spectroscopy|X-ray fluorescence|X-ray diffraction|Gas chromatography–mass spectrometry|Thin-layer chromatography|Ultraviolet fluorescence|Infrared reflectography|Microscopy",
+ "Спектроскопия|Хроматография|Аналитическая химия|Фотохимия","Spectroscopy|Chromatography|Analytical chemistry|Photochemistry"],
+ ["Общая химия","General chemistry",
+ "Химия|Органическая химия|Неорганическая химия|Физическая химия|Аналитическая химия|Биохимия|Химическая связь|Химическое равновесие|Окислительно-восстановительные реакции|Кислоты|Основания (химия)|Соли|Кинетика химических реакций|Катализ|Комплексные соединения|Химия высокомолекулярных соединений",
+ "Chemistry|Organic chemistry|Inorganic chemistry|Physical chemistry|Analytical chemistry|Biochemistry|Chemical bond|Chemical equilibrium|Redox|Acid|Base (chemistry)|Salt (chemistry)|Chemical kinetics|Catalysis|Coordination complex|Polymer chemistry",
+ "Химия|Органическая химия|Неорганическая химия|Физическая химия|Биохимия|Химические соединения|Химические элементы","Chemistry|Organic chemistry|Inorganic chemistry|Physical chemistry|Biochemistry|Chemical compounds|Chemical elements"]
+];
+const wikiKey="studio-wiki-queue-v2";
+function wikiState(){try{const q=JSON.parse(localStorage.getItem(wikiKey)),step=JSON.parse(localStorage.getItem(wikiKey+"-step"));if(q&&step&&q.stamp===step[0]&&step[1]<=q.tasks.length)[,q.index,q.added,q.skipped,q.stats,q.logs,q.retry]=step;return q}catch{return null}}
+const wikiSave=q=>{
+ if(q.savedLength!==q.tasks.length){q.savedLength=q.tasks.length;localStorage.setItem(wikiKey,JSON.stringify(q))}
+ localStorage.setItem(wikiKey+"-step",JSON.stringify([q.stamp,q.index,q.added,q.skipped,q.stats,q.logs,q.retry]));
+};
+function wikiplain(html){
+ const t=document.createElement("template");t.innerHTML=String(html||"");
+ t.content.querySelectorAll("script,style,iframe,noscript,.mw-editsection,.navbox,.noprint,.metadata,.hatnote,.toc").forEach(n=>n.remove());
+ t.content.querySelectorAll("img[alt]").forEach(n=>n.replaceWith(document.createTextNode(n.alt)));
+ t.content.querySelectorAll("p,li,h1,h2,h3,h4,br,tr,section").forEach(n=>n.after("\n"));
+ t.content.querySelectorAll("td,th").forEach(n=>n.after(" | "));
+ return t.content.textContent.replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n\n").trim();
+}
+function wikiQueue(topic,langs,depth,project,extra){
+ const tasks=[];
+ if(project==="commons"){
+  const sets=["Conservation and restoration of paintings|Conservation and restoration of cultural heritage|Painting techniques","Pigments|Mineral pigments|Paints","Resins|Waxes|Adhesives|Drying oils","Solvents|Gels|Surfactants","Spectroscopy|Chromatography|Photochemistry","Chemistry|Organic chemistry|Inorganic chemistry|Chemical elements"];
+  sets.forEach((v,k)=>{if(topic==="all"||topic===String(k))for(const title of v.split("|"))tasks.push({host:"commons.wikimedia.org",title,depth:Math.max(1,depth),k})});
+  if(extra)tasks.unshift({host:"commons.wikimedia.org",title:extra,depth:Math.max(1,depth),k:-1});
+  return {tasks,added:0,skipped:0,index:0};
+ }
+ for(const lang of langs){
+  const host=lang+"."+project+".org",i=lang==="ru"?0:1;
+  for(const [k,row] of fieldsWiki.entries()){
+   if(topic!=="all"&&topic!==String(k))continue;
+   if(project==="wikipedia")for(const title of row[2+i].split("|"))tasks.push({host,title,k});
+   if(depth>0)for(const title of row[4+i].split("|"))tasks.push({host,title,k,depth});
+  }
+  if(project==="wikibooks")for(const title of (i?"Chemistry|Organic Chemistry|General Chemistry|Analytical Chemistry|Inorganic Chemistry|Painting":"Химия|Органическая химия|Общая химия|Живопись").split("|"))tasks.push({host,title,k:5,book:true});
+  if(extra)tasks.unshift({host,title:extra,k:-1,depth:Math.max(1,depth)});
+ }
+ return {tasks,added:0,skipped:0,index:0};
+}
+async function wikiRequest(task){
+ const {host,title,depth,book,cont}=task;
+ const commons=host==="commons.wikimedia.org";
+ if(!commons&&!/^(ru|en)\.(wikipedia|wikibooks)\.org$/.test(host))throw Error("Invalid source");
+ const args=depth?{action:"query",list:"categorymembers",cmtitle:"Category:"+title,cmtype:(commons?"file":"page")+(depth>1?"|subcat":""),cmlimit:100}:commons?{action:"query",titles:title,prop:"imageinfo",iiprop:"extmetadata|url",iiextmetadatafilter:"Artist|Credit|ImageDescription|LicenseShortName|LicenseUrl"}:book?{action:"query",list:"allpages",apprefix:title,aplimit:100}:{action:"parse",page:title,prop:"text|revid",redirects:1,disableeditsection:1};
+ const params=new URLSearchParams({...args,...cont,format:"json",formatversion:2,origin:"*",maxlag:5});
+ const data=JSON.parse(await getPublic("https://"+host+"/w/api.php?"+params));
+ if(data.error){
+  if(["missingtitle","invalidtitle","nosuchpageid"].includes(data.error.code))return {reason:"missing"};
+  throw Error(data.error.code);
+ }
+ if(depth||book){
+  const children=[];
+  for(const p of data.query.categorymembers||data.query.allpages||[]){
+   if(commons&&p.ns===6)children.push({host,title:p.title,k:task.k});
+   if(p.ns===0&&(!book||p.title===title||p.title.startsWith(title+"/")))children.push({host,title:p.title,k:task.k});
+   if(p.ns===14&&depth>1)children.push({host,title:p.title.replace(/^[^:]+:/,""),depth:depth-1,k:task.k});
+  }
+  if(data.continue)children.push({...task,cont:data.continue});
+  return {children};
+ }
+ if(commons){
+  const info=data.query?.pages?.[0]?.imageinfo?.[0],m=info?.extmetadata;
+  const val=k=>wikiplain(m?.[k]?.value);
+  if(!info?.descriptionurl||!val("Artist")||!val("LicenseShortName"))return {reason:"rights"};
+  const desc=val("ImageDescription"),row=fieldsWiki[task.k];
+  return {paper:[[/[а-яё]/i.test(desc)?"ru":"en",title,val("Artist"),"Wikimedia Commons · "+val("LicenseShortName"),info.descriptionurl,(row?row.slice(0,2).join(" · ")+" · ":"")+say("Описание файла","File metadata")],[desc,val("Credit"),val("LicenseShortName"),val("LicenseUrl"),info.descriptionurl].filter(Boolean).join("\n\n")]};
+ }
+ let p=data.parse;
+ let content=wikiplain(typeof p?.text==="string"?p.text:p?.text?.["*"]);
+ if(!content||!p?.revid||!p?.pageid||!p?.title){
+  if(activeDownload?.stop)return {reason:"empty"};
+  const query=new URLSearchParams({action:"query",prop:"extracts|info",explaintext:1,redirects:1,titles:title,origin:"*",format:"json",formatversion:2});
+  const alt=JSON.parse(await getPublic("https://"+host+"/w/api.php?"+query));
+  if(alt.error)throw Error(alt.error.code);
+  const a=alt.query?.pages?.[0];
+  if(a?.missing||a?.invalid)return {reason:"missing"};
+  if(!a?.pageid||!a?.lastrevid||!a?.title)return {reason:"incomplete"};
+  if(!a.extract?.trim()&&!(p?.revid===a.lastrevid&&content))return {reason:"empty"};
+  content=a.extract?.trim()||content;p={pageid:a.pageid,title:a.title,revid:a.lastrevid};
+ }
+ const base="https://"+host+"/w/index.php?",url=base+"oldid="+p.revid;
+ const lang=host.split(".")[0],source=host.includes("wikibooks")?"Wikibooks":"Wikipedia";
+ const row=fieldsWiki[task.k];
+ // Wikipedia pages remain reference texts. Only narrowly classified pages can
+ // enter the material import flow; lists, elements and overview pages are not
+ // material records and must not inflate the material catalogue.
+ if(!window.StudioMaterialImport?.classify(p.title))return {reason:"irrelevant"};
+ const meta=[lang,p.title,(lang==="ru"?"Участники ":"Contributors · ")+host,source+" · CC BY-SA 4.0 · "+p.revid,url,row?row.slice(0,2).join(" · "):"Wikimedia"];
+ return {paper:[meta,[base+"curid="+p.pageid+"&action=history","https://creativecommons.org/licenses/by-sa/4.0/",say("Текст без изображений. Вёрстка изменена.","Text only. Layout modified."),content].join("\n\n")]};
+}
+const wikiLabels={
+ added:say("Добавлено","Added"),existing:say("Уже есть","Already saved"),missing:say("Нет страницы","Page missing"),
+ irrelevant:say("Не материал справочника","Not a material record"),
+ empty:say("Нет текста","Empty text"),incomplete:say("Нет данных о версии","Revision unavailable"),
+ rights:say("Нет автора или лицензии","Missing author or licence"),listing:say("Просмотрено списков","Lists checked"),
+ legacy:say("Без детализации в 2.4","Unclassified in 2.4")
+};
+const reportKey="studio-wiki-last-report";
+const wikiLog=node("details",""),wikiSummary=node("summary",say("Журнал загрузки","Download log")),wikiLines=node("pre","");
+wikiLog.style.cssText="margin:8px 0;cursor:pointer";wikiLines.style.cssText="cursor:text;max-height:250px;overflow:auto;white-space:pre-wrap;font:13px/1.6 system-ui";
+const again=node("button",say("Повторить недостающие","Retry missing"),"btn small");
+wikiLog.append(wikiSummary,again,wikiLines);wikiLog.hidden=true;libraryStatus.after(wikiLog);
+function showReport(q,save=false){
+ wikiLog.hidden=false;
+ const totals=Object.entries(wikiLabels).filter(([k])=>q.stats?.[k]).map(([k,label])=>label+" "+q.stats[k]).join(" · ");
+ wikiSummary.textContent=say("Журнал · ","Log · ")+totals;
+ wikiLines.textContent=(q.logs||[]).slice().reverse().map(([reason,host,title,info])=>[wikiLabels[reason],title,host,info].filter(Boolean).join(" · ")).join("\n");
+ again.hidden=!!activeDownload||!q.retry?.length||!!wikiState();
+ again.onclick=()=>runWiki({tasks:q.retry.slice(),index:0,added:0,skipped:0});
+ if(save)try{localStorage.setItem(reportKey,JSON.stringify({stats:q.stats,logs:q.logs,retry:q.retry}))}catch{}
+}
+try{const old=wikiState()||JSON.parse(localStorage.getItem(reportKey));if(old?.stats)showReport(old)}catch{}
+const wikiID=(host,title)=>host+"|"+title.replace(/_/g," ").trim().normalize("NFC");
+async function runWiki(q){
+ if(activeDownload)return;
+ reviewOld.hidden=true;q.stamp=q.stamp||Date.now();const active=activeDownload={};stopButton.hidden=false;
+ const identity=t=>[t.host,t.title,t.depth||0,t.book||false,JSON.stringify(t.cont||{})].join("|");
+ const seen=new Set(q.tasks.map(identity));
+ const status=()=>say("Wikimedia · обработано ","Wikimedia · processed ")+q.index+" / "+q.tasks.length+say(" · добавлено "," · added ")+q.added+say(" · уже есть "," · already saved ")+(q.stats.existing||0)+say(" · недоступно "," · unavailable ")+q.retry.length+(q.stats.legacy?say(" · без детализации 2.4 "," · unclassified 2.4 ")+q.stats.legacy:"");
+ q.stats=q.stats||{legacy:q.skipped||0,added:q.added||0};q.logs=q.logs||[];q.retry=q.retry||[];
+ const known=new Set();
+ function remember(r){if(r?.url&&r.title)try{known.add(wikiID(new URL(r.url).host,r.title))}catch{}}
+ function record(task,reason,info=""){
+  q.stats[reason]=(q.stats[reason]||0)+1;
+  q.logs.push([reason,task.host,task.title,info]);if(q.logs.length>300)q.logs.shift();
+  if(!["existing","listing","added","irrelevant"].includes(reason))q.retry.push(task);
+ }
+ let note="",attempts=0;
+ try{
+  if(!await shelfReady)throw Error(say("Хранилище недоступно","Storage unavailable"));
+  for(const r of customs.values())remember(r);
+  wikiSave(q);showReport(q);
+  while(q.index<q.tasks.length&&!active.stop){
+   const task=q.tasks[q.index];
+   libraryStatus.textContent=status()+" · "+task.title;
+   let result;
+   const local=!task.depth&&!task.book&&known.has(wikiID(task.host,task.title));
+   try{result=local?{reason:"existing"}:await wikiRequest(task);attempts=0}
+   catch(e){
+    if(active.stop)break;
+    if(++attempts>2||e.message==="429"){note=say("Пауза · ","Paused · ")+e.message;break}
+    libraryStatus.textContent=status()+say(" · повтор "," · retry ")+attempts+" · "+e.message;
+    await new Promise(ok=>setTimeout(ok,attempts*2000));continue;
+   }
+   if(active.stop)break;
+   if(result.children){
+    for(const child of result.children){
+     const key=identity(child);if(!seen.has(key)){seen.add(key);q.tasks.push(child)}
+    }
+    record(task,"listing",String(result.children.length));
+   }else if(result.paper&&await addPaper(...result.paper)){
+    q.added++;record(task,"added");remember({title:result.paper[0][1],url:result.paper[0][4]});
+   }else{q.skipped++;record(task,result.reason||"existing",result.paper?.[0]?.[1]||"")}
+   q.index++;wikiSave(q);if(!local||q.index%25===0)showReport(q);
+   if(result.paper&&modeKey==="shelf")search();
+   if(q.index%40===0){refreshSources();if(!$("#q").value)search()}
+   if(q.index<q.tasks.length&&(!local||q.index%25===0))await new Promise(ok=>setTimeout(ok,local?5:1000));
+  }
+  if(q.index===q.tasks.length){localStorage.removeItem(wikiKey);note=say("Готово","Finished")}
+ }catch(e){note=say("Не удалось сохранить · ","Could not save · ")+e.message}
+ finally{
+  libraryStatus.textContent=status()+" · "+(note||say("Остановлено","Stopped"));
+  activeDownload=null;stopButton.hidden=true;refreshSources();
+const wikiDomains=["https://ru.wikipedia.org","https://en.wikipedia.org","https://ru.wikibooks.org","https://en.wikibooks.org"];
+const wikiBox=$("#wikiResults"),wikiButton=$("#wikiSearch"),wikiStatus=$("#wikiStatus");
+wikiButton.textContent=say("Искать в Wikipedia и Wikibooks","Search Wikipedia and Wikibooks");
+wikiStatus.textContent=say("Поиск по русским и английским разделам; загрузка текста — только по запросу.","Search Russian and English editions; save full text only on request.");
+async function wikiQuery(){
+ const q=$("#q").value.trim();if(!q){wikiStatus.textContent=say("Сначала введите ключевые слова.","Enter keywords first.");return}
+ wikiButton.disabled=true;wikiBox.replaceChildren();wikiStatus.textContent=say("Ищем…","Searching…");
+ try{
+  const batches=await Promise.all(wikiDomains.map(async domain=>{
+   const url=domain+"/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(q)+"&srlimit=5&format=json&origin=*";
+   const data=await fetch(url).then(x=>{if(!x.ok)throw Error("HTTP "+x.status);return x.json()});
+   return (data.query?.search||[]).map(x=>({...x,domain,lang:domain.includes("ru.")?"ru":"en"}));
+  }));
+  const found=batches.flat().slice(0,20);
+  wikiStatus.textContent=say("Найдено страниц: ","Pages found: ")+found.length;
+  if(!found.length){wikiBox.append(node("p",say("Ничего не найдено.","No results.")));return}
+  for(const item of found){
+   const card=node("article",""),title=node("h3",item.title),snippet=node("p",item.snippet.replace(/<[^>]*>/g," ")),meta=node("p",item.domain.replace("https://","")+" · "+(item.lang==="ru"?"Русский":"English"),"sub");
+   const row=node("div","");row.className="row";
+   const open=external(node("a",say("Открыть источник ↗","Open source ↗"),"btn small"));open.href=item.domain+"/wiki/"+encodeURIComponent(item.title.replace(/ /g,"_"));
+   const save=node("button",say("Сохранить текст локально","Save text locally"),"btn primary small");
+   save.onclick=async()=>{
+    save.disabled=true;
+    try{
+     const api=item.domain+"/w/api.php?action=query&prop=extracts|info|revisions&rvprop=ids|timestamp|user&rvlimit=1&explaintext=1&exchars=0&inprop=url&titles="+encodeURIComponent(item.title)+"&format=json&origin=*";
+     const data=await fetch(api).then(x=>{if(!x.ok)throw Error("HTTP "+x.status);return x.json()});
+     const page=Object.values(data.query.pages||{})[0];if(!page||page.missing||!page.extract)throw Error("No text");
+     const source=item.domain.includes("wikibooks")?"Wikibooks":"Wikipedia";
+     const revision=page.revisions?.[0],license="CC BY-SA 4.0 (проверить исключения и атрибуцию на странице)";
+     const text=page.extract+"\\n\\nИсточник: "+page.fullurl+"\\nРевизия: "+(revision?.revid||"не указана")+" · "+(revision?.timestamp||"")+"\\nАвтор последней ревизии: "+(revision?.user||"не указан")+"\\nЛицензия: "+license+" · https://creativecommons.org/licenses/by-sa/4.0/\\nАтрибуция и история правок: "+page.fullurl;
+     const meta=[item.lang,page.title,"Участники "+source+"; последняя ревизия "+(revision?.user||"не указана"),source+" · ревизия "+(revision?.revid||"")+" · "+(revision?.timestamp||""),page.fullurl,license];
+     if(await addPaper(meta,text)){save.textContent=say("Сохранено","Saved");refreshSources();}else save.textContent=say("Уже сохранено","Already saved");
+    }catch(e){save.textContent=say("Не удалось сохранить","Save failed");wikiStatus.textContent=say("Ошибка загрузки текста. Откройте первоисточник.","Could not fetch text. Open the source.");}
+    finally{save.disabled=false}
+   };
+   row.append(open,save);card.append(title,meta,snippet,row);wikiBox.append(card);
+  }
+ }catch(e){wikiStatus.textContent=say("Внешний поиск недоступен. Проверьте сеть и повторите.","External search unavailable. Check connection and retry.");}
+ finally{wikiButton.disabled=false}
+}
+wikiButton.onclick=wikiQuery;
+
+search();wikiResume();showReport(q,true);
+ }
+}
+function wikiResume(){const q=wikiState();resumeWiki.hidden=!q;if(q)resumeWiki.textContent=say("Продолжить · ","Resume · ")+q.index+"/"+q.tasks.length}
+shelfButton("Wikimedia · загрузить","Wikimedia · download",()=>{
+ if(activeDownload)return;
+ const body=$("#reading");body.replaceChildren();$("#readTitle").textContent="Wikimedia";
+ function picker(label,items){
+  const wrapper=node("label",label),pick=node("select","");
+  wrapper.style.display="block";pick.style.cssText="width:100%;margin:5px 0 14px";
+  for(const [v,t] of items)pick.add(new Option(t,v));wrapper.append(pick);body.append(wrapper);return pick;
+ }
+ const source=picker(say("Источник","Source"),[["wikipedia","Wikipedia"],["wikibooks","Wikibooks"],["commons",say("Wikimedia Commons · описания","Wikimedia Commons · descriptions")]]);
+ const topic=picker(say("Раздел","Subject"),[["all",say("Все темы","All subjects")],...fieldsWiki.map((r,i)=>[i,say(r[0],r[1])])]);
+ const langs=picker(say("Язык","Language"),[["ru,en","Русский + English"],["ru","Русский"],["en","English"]]);
+ const depth=picker(say("Охват","Scope"),[[1,say("Подборка и статьи категорий","Selection and categories")],[2,say("Включить также подкатегории","Include child categories")],[0,say("Только подборка","Selection only")]]);
+ source.onchange=()=>{langs.disabled=source.value==="commons";depth.options[2].disabled=langs.disabled;if(langs.disabled&&depth.value==="0")depth.value="1"};
+ const extra=node("input","");extra.placeholder=say("Дополнительная категория","Additional category");extra.style.width="100%";
+ const go=node("button",wikiState()?say("Заменить очередь и начать","Replace queue and start"):say("Начать загрузку","Start download"),"btn primary");
+ go.onclick=()=>{const q=wikiQueue(topic.value,langs.value.split(","),Number(depth.value),source.value,extra.value.trim().replace(/^(категория|category):/i,""));modal.close();runWiki(q)};
+ body.append(extra,node("p",say("Сохранённые статьи останутся на устройстве. Текст без иллюстраций.","Saved articles stay on this device. Text only."),"sub"),go);modal.showModal();modal.scrollTop=0;
+});
+const resumeWiki=shelfButton("Продолжить","Resume",()=>{const q=wikiState();if(q)runWiki(q)});wikiResume();
+const reviewOld=shelfButton("Перепроверить начало очереди 2.4","Recheck previous 2.4 tasks",()=>{
+ const q=wikiState();if(activeDownload||!q)return;
+ reviewOld.hidden=true;runWiki({tasks:q.tasks,index:0,added:0,skipped:0});
+});
+reviewOld.hidden=!wikiState()?.skipped||!!wikiState()?.stats;
+
+
+async function downloadSet(){
+ if(activeDownload)return;
+ activeDownload={prefer:0};stopButton.hidden=false;let streak=0,reason="";
+ let added=0,skip=0,failed=0,done=0;
+ const show=()=>libraryStatus.textContent=say("Обработано ","Processed ")+done+" · "+say("добавлено ","added ")+added+" · "+say("пропущено ","skipped ")+skip+" · "+say("ошибки ","errors ")+failed+(activeDownload.prefer===1?say(" · резервный источник PMC"," · backup PMC"):"")+(reason?" · "+reason:"");
+ const seen=new Set();
+ async function batch(ids){
+  for(const id of ids){
+   if(activeDownload.stop)return;
+   if(seen.has(id))continue;seen.add(id);
+   try{
+    if(Array.from(customs.values()).some(r=>r.url.endsWith("/"+id+"/"))){skip++;continue}
+    const paper=await fetchPaper(id);
+    if(activeDownload.stop)return;streak=0;
+    if(paper&&await addPaper(...paper))added++;else skip++;
+   }catch(e){if(activeDownload.stop)return;reason=e.message;failed++;if(e.message==="429"||++streak>=3){activeDownload.stop=true;return}}
+   finally{done++;show()}
+   await new Promise(ok=>setTimeout(ok,450));
+  }
+ }
+ try{
+  show();await batch(pmcList);
+  if(!activeDownload.stop&&activeDownload.prefer===0){
+   const query='OPEN_ACCESS:Y AND IN_EPMC:Y AND (TITLE_ABS:"oil paintings" OR TITLE_ABS:"tempera painting" OR TITLE_ABS:"painting conservation" OR TITLE_ABS:"easel paintings" OR TITLE_ABS:"paintings conservation" OR TITLE_ABS:"canvas paintings" OR TITLE_ABS:"tempera paintings")';
+   let cursor="*";
+   while(cursor&&!activeDownload.stop){
+    const res=JSON.parse(await getPublic(apiRoot+"search?format=json&pageSize=50&query="+encodeURIComponent(query)+"&cursorMark="+encodeURIComponent(cursor)));
+    const hits=res.resultList.result;
+    if(!hits.length)break;
+    await batch(hits.map(r=>r.pmcid).filter(x=>/^PMC\d+$/.test(x)));
+    if(cursor===res.nextCursorMark)break;cursor=res.nextCursorMark;
+   }
+  }
+ }catch(e){if(!activeDownload.stop){failed++;reason=e.message}}
+ finally{show();if(activeDownload.stop)libraryStatus.textContent+=say(" · остановлено"," · stopped");activeDownload=null;stopButton.hidden=true;refreshSources();search()}
+}
+shelfButton("Загрузить статьи PMC","Download PMC articles",()=>downloadSet(false));
+
+const stopButton=shelfButton("Остановить","Stop",()=>{activeDownload.stop=true;activeDownload.controller?.abort()});stopButton.hidden=true;
+
+// Optional first-run cache created on the Mac. Its contents are data, never executable code.
+async function installCache(files){
+ const db=await dbPromise;
+ await new Promise((ok,fail)=>{
+  const tx=db.transaction("articles");tx.objectStore("articles").count();tx.oncomplete=ok;tx.onabort=fail;
+ });
+ let n=0;
+ for(const [id,b64] of files){
+  try{
+   if(localStorage.getItem("installed-"+id))continue;
+   const xml=new TextDecoder().decode(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));
+   const paper=articleXML(xml,id);
+   if(paper&&await addPaper(...paper))n++;
+   if(paper)localStorage.setItem("installed-"+id,"1");
+  }catch{}
+ }
+ if(n){libraryStatus.textContent=say("Добавлено из PMC · ","Added from PMC · ")+n;refreshSources();search()}
+}

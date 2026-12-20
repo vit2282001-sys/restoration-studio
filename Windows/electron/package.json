@@ -1,0 +1,57 @@
+{
+  "name": "restoration-studio",
+  "version": "2.4.4",
+  "description": "Локальное приложение для документации и научного справочника реставратора живописи",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "node copy-pdfjs.cjs",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:win:dir": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.1"
+  },
+  "build": {
+    "appId": "org.restorationstudio.desktop",
+    "productName": "Restoration Studio",
+    "directories": {
+      "output": "../../dist/windows"
+    },
+    "files": [
+      "main.cjs",
+      "package.json",
+      {
+        "from": "../../Resources",
+        "to": "Resources",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.ico",
+      "artifactName": "Restoration-Studio-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Restoration Studio"
+    },
+    "portable": {
+      "artifactName": "Restoration-Studio-${version}-Portable.${ext}"
+    }
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}

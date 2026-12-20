@@ -1,3 +1,6 @@
 *.cmd text eol=crlf
 *.command text eol=lf
 *.png binary
+
+# Preserve the legacy CRLF blob without a false worktree diff.
+Windows/Start.cmd -text

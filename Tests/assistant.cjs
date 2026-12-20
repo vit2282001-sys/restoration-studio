@@ -65,12 +65,12 @@ const run=code=>vm.runInContext(code,ctx);
 // Validate bundled catalogue without loading remote content.
 {
  const entries=vm.runInNewContext(fs.readFileSync(path.join(root,"catalog.js"),"utf8")+";catalog");
- assert.equal(entries.length,701);
+ assert.equal(entries.length,805);
  const ids=new Set();
  for(const [lang,title,author,source,url,type] of entries){
   assert.ok(["ru","en"].includes(lang)&&title.trim()&&source.trim());
   assert.equal(new URL(url).protocol,"https:");
-  assert.ok(["article","volume","material","index","poster"].includes(type));
+  assert.ok(["article","volume","material","index","poster","book"].includes(type));
   assert.ok(!ids.has(title+author));ids.add(title+author);
  }
  assert.equal(entries.filter(x=>x[5]==="material").length,113);

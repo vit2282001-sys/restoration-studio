@@ -13,9 +13,9 @@ jobs:
       - name: Check empty registry and user actions
         run: node Tests/clean.cjs && node Tests/portable.cjs && node Tests/assistant.cjs
       - name: Test imports
-        run: bash Проверить.command
+        run: bash check-macos.command
       - name: Build and verify macOS bundle
-        run: bash Создать-DMG.command
+        run: bash build-dmg.command
       - uses: actions/upload-artifact@v4
         with:
           name: Restoration-Studio-macOS

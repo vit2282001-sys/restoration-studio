@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src https://commons.wikimedia.org https://pmc.ncbi.nlm.nih.gov https://www.ebi.ac.uk https://ru.wikipedia.org https://en.wikipedia.org https://ru.wikibooks.org https://en.wikibooks.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Справочник реставратора</title>
@@ -35,9 +35,24 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>
 <h1></h1>
-<div class="tabs" id="modes"><button class="tab active" id="publications"></button><button class="tab" id="words"></button><button class="tab" id="guides"></button><button class="tab" id="shelf"></button></div>
+<div class="tabs" id="modes"><button class="tab active" id="publications"></button><button class="tab" id="words"></button><button class="tab" id="guides"></button><button class="tab" id="shelf"></button><button class="tab" id="pdfs"></button><button class="tab" id="materials"></button></div>
+<div id="pdfTools" class="row" hidden style="flex-wrap:wrap;margin:12px 0">
+ <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
+ <input id="pdfTitle" type="text" placeholder="Название документа">
+ <input id="pdfSource" type="text" placeholder="Издание / источник / URL">
+ <input id="pdfTags" type="text" placeholder="Категории: масло, темпера, металл…">
+ <button class="btn primary small" id="pdfImport">Добавить PDF на устройство</button>
+ <button class="btn secondary small" id="pdfManifest">Экспортировать всю PDF-библиотеку (ZIP)</button>
+ <input id="pdfManifestFile" type="file" accept="application/zip,.zip,application/json,.json" hidden><input id="pdfTextFile" type="file" accept="text/plain,.txt" hidden>
+ <button class="btn secondary small" id="pdfRestore">Восстановить из ZIP / манифеста</button><span class="sub">Полнотекстовая индексация: macOS (PDFKit + OCR Vision), Windows (PDF.js для текстовых PDF); сканы требуют OCR.</span>
+ <span id="pdfStatus" class="sub" role="status"></span>
+</div>
 <div class="row"><input id="q" type="search" maxlength="160" autofocus><button class="btn secondary" id="clear"></button></div>
-<div class="tools"><select id="lang"></select><select id="kind"></select><select id="topic"></select><select id="publisher"></select></div>
+<div class="tools" id="catalogTools"><select id="lang"></select><select id="kind"></select><select id="medium"></select><select id="topic"></select><select id="publisher"></select></div>
+<div class="row" id="materialTools" hidden style="margin:8px 0"><select id="materialType" style="min-width:210px"><option value="">Все группы материалов</option><option>Белые</option><option>Белые и наполнители</option><option>Синие</option><option>Синие органические</option><option>Зелёные</option><option>Жёлтые</option><option>Красные</option><option>Красные органические</option><option>Чёрные</option><option>Коричневые</option><option>Фиолетовые</option><option>Грунты и левкасы</option><option>Тканые основы</option><option>Деревянные основы</option></select><select id="materialSort"><option value="chronology">Хронология: ранние → поздние</option><option value="reverse">Хронология: поздние → ранние</option><option value="name">По названию</option></select><span class="sub">Датировка ориентировочная; см. ограничения каждой карточки.</span></div>
+<div class="row" id="wikiTools" style="margin:8px 0"><button class="btn secondary small" id="wikiSearch">Искать в Wikipedia и Wikibooks</button><span class="sub" id="wikiStatus">Поиск по русским и английским разделам; загрузка текста — только по запросу.</span></div>
+<div id="wikiResults" aria-live="polite"></div>
+<div class="row" id="personal" style="flex-wrap:wrap;margin:12px 0"></div><div id="importStatus" role="status" class="sub"></div>
 <div class="row suggestions"></div>
 
 <div class="bar"><strong id="count" role="status"></strong><a id="outside" hidden></a></div>
@@ -45,5 +60,5 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <div id="results"></div>
 <div id="foot"><button class="btn" id="prev"></button><span id="page"></span><button class="btn" id="next"></button></div>
 </div>
-<script src="assistant.js"></script><script src="catalog.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog>
-<script src="lexicon.js"></script><script src="reference.js"></script></body></html>
+<script src="assistant.js"></script><script src="catalog.js"></script><script src="materials-reference.js"></script><script src="materials-import.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog>
+<script src="lexicon.js"></script><script src="search-core.js"></script><script type="module" src="pdf-search.js"></script><script src="reference.js"></script></body></html>

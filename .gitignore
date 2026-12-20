@@ -23,3 +23,10 @@ node_modules/
 *.jpeg
 *.png
 !Resources/icon.png
+
+# Application data bundled as source assets
+!Resources/*.json
+!Windows/electron/package.json
+
+# Generated Windows installers
+dist/

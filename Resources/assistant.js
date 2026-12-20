@@ -72,7 +72,7 @@ function assistant(){
  const s=session(),d=getDoc(assistantDoc),page=textPage(),busy=assistantBusy||edBusy;
  const dis=busy?"disabled":"",b=(label,action,style="btn small")=>button(label,action,style,dis);
  const log=s.turns.map(t=>'<div class="chat-msg '+t.role+'"><b>'+esc(t.role==="user"?say("Вы","You"):t.model)+'</b>'+esc(t.text)+'</div>').join("");
- return header(say("Встроенная проверка · без сети","Built-in offline review"),say("Локальный помощник","Local assistant"),say("У каждого паспорта свой журнал. Он доступен до закрытия приложения.","Each report has a separate review log until you close the app."))+
+ return header(say("Словарь и правила · без сети","Offline rules and dictionary"),say("Проверка текста","Text review"),say("У каждого паспорта свой журнал. Он доступен до закрытия приложения.","Each report has a separate review log until you close the app."))+
  '<div class="chat-grid"><section class="panel"><div class="section-title"><h3>'+say("Журнал до закрытия приложения","Review log")+'</h3>'+b(say("Очистить журнал","Clear log"),"clearChat","btn flat small")+'</div>'+
  '<div class="chat-log" id="chatLog">'+(log||'<div class="empty">'+say("Нет записей","Search a term or select a report.")+'</div>')+'</div>'+
  '<div class="chat-composer"><textarea spellcheck="false" id="question" maxlength="1600" '+dis+' placeholder="'+say("Поиск · например, «кракелюр» или «кромки»","Search Russian terms")+'">'+esc(s.draft)+'</textarea>'+

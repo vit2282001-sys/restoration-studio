@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "description": "Classification by object/material type; records may belong to multiple categories.",
+  "categories": [
+    {
+      "id": "oil",
+      "label_ru": "Станковая масляная живопись",
+      "label_en": "Easel oil painting"
+    },
+    {
+      "id": "tempera",
+      "label_ru": "Станковая темперная живопись и икона",
+      "label_en": "Easel tempera painting and icons"
+    },
+    {
+      "id": "mural",
+      "label_ru": "Монументальная и настенная живопись",
+      "label_en": "Mural and wall painting"
+    },
+    {
+      "id": "metal",
+      "label_ru": "Металл и металлические основы",
+      "label_en": "Metal and metal supports"
+    },
+    {
+      "id": "paper",
+      "label_ru": "Бумага, графика и документы",
+      "label_en": "Paper, prints and documents"
+    },
+    {
+      "id": "wood",
+      "label_ru": "Дерево и деревянная скульптура",
+      "label_en": "Wood and wooden sculpture"
+    },
+    {
+      "id": "stone",
+      "label_ru": "Камень и штукатурка",
+      "label_en": "Stone and plaster"
+    },
+    {
+      "id": "sculpture",
+      "label_ru": "Скульптура",
+      "label_en": "Sculpture"
+    },
+    {
+      "id": "textile",
+      "label_ru": "Текстиль и тканые основы",
+      "label_en": "Textiles and woven supports"
+    },
+    {
+      "id": "ceramic",
+      "label_ru": "Керамика и стекло",
+      "label_en": "Ceramics and glass"
+    },
+    {
+      "id": "photo",
+      "label_ru": "Фотоматериалы",
+      "label_en": "Photographic materials"
+    },
+    {
+      "id": "leather",
+      "label_ru": "Кожа и пергамент",
+      "label_en": "Leather and parchment"
+    },
+    {
+      "id": "architecture",
+      "label_ru": "Архитектура и исторические сооружения",
+      "label_en": "Architecture and historic structures"
+    },
+    {
+      "id": "general",
+      "label_ru": "Общие вопросы и материалы",
+      "label_en": "General conservation and materials"
+    },
+    {
+      "id": "bone",
+      "label_ru": "Кость, рог, перламутр и резная кость",
+      "label_en": "Bone, horn, mother-of-pearl and carved bone"
+    },
+    {
+      "id": "lacquer",
+      "label_ru": "Лаки и лаковые изделия",
+      "label_en": "Lacquer and lacquerware"
+    },
+    {
+      "id": "furniture",
+      "label_ru": "Мебель и предметы интерьера",
+      "label_en": "Furniture and interior objects"
+    },
+    {
+      "id": "book",
+      "label_ru": "Книги и переплёты",
+      "label_en": "Books and bindings"
+    },
+    {
+      "id": "graphics",
+      "label_ru": "Графика и печатные произведения",
+      "label_en": "Works on paper and prints"
+    },
+    {
+      "id": "archaeology",
+      "label_ru": "Археологические предметы",
+      "label_en": "Archaeological objects"
+    },
+    {
+      "id": "ivory",
+      "label_ru": "Слоновая кость и другие резные материалы",
+      "label_en": "Ivory and other carved materials"
+    },
+    {
+      "id": "mixed",
+      "label_ru": "Смешанные материалы и комплексные объекты",
+      "label_en": "Mixed-media and composite objects"
+    }
+  ],
+  "record_fields": [
+    "title",
+    "authors",
+    "publisher",
+    "year",
+    "language",
+    "abstract",
+    "abstract_provenance",
+    "url",
+    "doi",
+    "full_text_status",
+    "license",
+    "categories",
+    "methods",
+    "materials",
+    "last_verified"
+  ],
+  "full_text_policy": "Do not bundle copyrighted books/articles solely because they are freely downloadable. Bundle full texts only when public domain status or a licence expressly permitting local redistribution is verified. Otherwise retain bibliographic metadata, a source link, and a publisher-provided abstract or a clearly labelled editorial summary."
+}

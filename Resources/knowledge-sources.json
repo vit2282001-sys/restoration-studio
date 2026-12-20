@@ -1,0 +1,272 @@
+[
+  {
+    "id": "getty-aata",
+    "name": "AATA — Abstracts of International Conservation Literature",
+    "url": "https://www.getty.edu/research-conservation/tools-databases/aata/",
+    "coverage": "International conservation literature across materials, techniques and disciplines",
+    "access": "metadata_and_abstracts",
+    "policy": "Use records and abstracts according to Getty terms; do not assume full-text access. Link to DOI/publisher where available.",
+    "priority": "high"
+  },
+  {
+    "id": "cool",
+    "name": "Conservation OnLine (CoOL)",
+    "url": "https://cool.culturalheritage.org/",
+    "coverage": "Conservation publications, JAIC archive, specialty-group postprints, catalogs and professional resources",
+    "access": "mixed_open_full_text",
+    "policy": "Check rights on each item; repository presence alone is not blanket permission to redistribute.",
+    "priority": "high"
+  },
+  {
+    "id": "iccrom",
+    "name": "ICCROM Library and publications",
+    "url": "https://www.iccrom.org/",
+    "coverage": "Movable and immovable heritage, conservation methods, preventive conservation, training and policy",
+    "access": "mixed_open_full_text",
+    "policy": "Some older publications are offered under CC BY-NC-ND 3.0; retain original files and attribution, do not translate or adapt those works without permission.",
+    "priority": "high"
+  },
+  {
+    "id": "icom-cc",
+    "name": "ICOM-CC Publications Online",
+    "url": "https://www.icom-cc.org/",
+    "coverage": "Conference preprints and specialist working-group research",
+    "access": "mixed_open_full_text",
+    "policy": "Verify licence and access terms per publication.",
+    "priority": "high"
+  },
+  {
+    "id": "getty-gci",
+    "name": "Getty Conservation Institute — Virtual Library",
+    "url": "https://www.getty.edu/conservation/publications_resources/",
+    "coverage": "Conservation science, materials, paintings, architecture, archaeological sites, preventive conservation",
+    "access": "open_access_selected",
+    "policy": "Use downloadable works only under the licence/terms stated for each title; preserve citation and edition.",
+    "priority": "high"
+  },
+  {
+    "id": "cameo",
+    "name": "CAMEO — Conservation and Art Materials Encyclopedia Online",
+    "url": "https://cameo.mfa.org/",
+    "coverage": "Materials, historic and contemporary substances, properties and terminology",
+    "access": "reference_pages",
+    "policy": "Use as a linked reference; check page-level reuse terms before copying full entries.",
+    "priority": "high"
+  },
+  {
+    "id": "cci",
+    "name": "Canadian Conservation Institute Notes and resources",
+    "url": "https://www.canada.ca/en/conservation-institute.html",
+    "coverage": "Examination, condition reporting, preventive conservation, treatment and collection care",
+    "access": "public_guidance",
+    "policy": "Check Government of Canada copyright and page-level reuse terms; cite edition and update date.",
+    "priority": "high"
+  },
+  {
+    "id": "bcin",
+    "name": "BCIN — Conservation Information Network",
+    "url": "https://www.bcin.ca/",
+    "coverage": "Bibliographic records across conservation literature",
+    "access": "bibliographic_metadata",
+    "policy": "Use bibliographic discovery and link-outs; do not treat indexed records as full text.",
+    "priority": "high"
+  },
+  {
+    "id": "getty-portal",
+    "name": "Getty Research Portal",
+    "url": "https://portal.getty.edu/",
+    "coverage": "Digitized art-history and conservation books from research libraries",
+    "access": "mixed_digital_collections",
+    "policy": "Rights vary by object and contributing institution; store metadata and links unless reuse is explicitly allowed.",
+    "priority": "medium"
+  },
+  {
+    "id": "wikimedia",
+    "name": "Wikipedia / Wikibooks via MediaWiki API",
+    "url": "https://www.mediawiki.org/wiki/API:Search",
+    "coverage": "Broad discovery, introductory context, terminology and open encyclopedic texts",
+    "access": "open_licensed_with_attribution",
+    "policy": "Record page revision, contributors and licence; preserve attribution and link to history. Not a substitute for peer-reviewed literature.",
+    "priority": "medium"
+  },
+  {
+    "id": "europe-pmc",
+    "name": "Europe PMC / PubMed Central",
+    "url": "https://europepmc.org/",
+    "coverage": "Conservation science, analytical chemistry, materials research and adjacent scientific literature",
+    "access": "open_access_subset",
+    "policy": "Only import full text when explicit reusable licence is detected; retain licence URL, DOI, PMCID and authors.",
+    "priority": "high"
+  },
+  {
+    "id": "gosniir-guides",
+    "name": "ГосНИИР — учебные пособия, методические рекомендации и руководства",
+    "url": "https://www.gosniir.ru/library/guides.aspx",
+    "coverage": "Методики по металлу, монументальной скульптуре, музейному хранению, микроклимату, биоповреждениям, комплексным исследованиям живописи",
+    "access": "publisher_pages_with_downloads",
+    "policy": "Full text is downloadable from publisher pages, but no blanket redistribution licence was verified. Store metadata and links; do not bundle full books without permission.",
+    "priority": "high"
+  },
+  {
+    "id": "gosniir-books",
+    "name": "ГосНИИР — книги специалистов",
+    "url": "https://www.gosniir.ru/library/gosniir-books.aspx",
+    "coverage": "Монографии и методические издания по живописи, скульптуре, материалам, книгам, археологическим и музейным предметам",
+    "access": "publisher_pages_with_downloads",
+    "policy": "Check each item. Free download is not automatically a licence to redistribute inside a public application.",
+    "priority": "high"
+  },
+  {
+    "id": "vkhntsr",
+    "name": "ВХНРЦ имени академика И.Э. Грабаря",
+    "url": "https://grabar.ru/",
+    "coverage": "Реставрация музейной керамики, живописи, прикладного искусства, научные и методические публикации",
+    "access": "mixed",
+    "policy": "Use publisher or institutional records; obtain permission before embedding protected full texts.",
+    "priority": "high"
+  },
+  {
+    "id": "repin-academy",
+    "name": "Санкт-Петербургская академия художеств имени И.Е. Репина — публикации",
+    "url": "https://www.artsacademy.ru/additionally/publikacii/textbooks/",
+    "coverage": "Учебники и пособия по станковой темперной живописи, теории и методологии реставрации",
+    "access": "publisher_metadata_and_selected_texts",
+    "policy": "Use available annotations and source links; full text only when a reuse licence is clear.",
+    "priority": "high"
+  },
+  {
+    "id": "rsl",
+    "name": "Российская государственная библиотека искусств",
+    "url": "https://liart.ru/",
+    "coverage": "Каталоги учебных изданий, монографий и профильной литературы по реставрации",
+    "access": "catalogue_metadata",
+    "policy": "Bibliographic discovery; access and reuse depend on each item.",
+    "priority": "medium"
+  },
+  {
+    "id": "neb",
+    "name": "Национальная электронная библиотека",
+    "url": "https://rusneb.ru/",
+    "coverage": "Библиографические записи и цифровые копии исторических учебников и монографий",
+    "access": "mixed_restricted_and_open",
+    "policy": "Check item-level access and copyright status; do not treat catalogue presence as permission to redistribute.",
+    "priority": "high"
+  },
+  {
+    "id": "rnb",
+    "name": "Российская национальная библиотека — электронный каталог",
+    "url": "https://nlr.ru/",
+    "coverage": "Библиографические записи отечественной реставрационной литературы",
+    "access": "catalogue_metadata",
+    "policy": "Use as a discovery source; full text and reuse permissions are item-specific.",
+    "priority": "medium"
+  },
+  {
+    "id": "mnrhu",
+    "name": "Межобластное научно-реставрационное художественное управление (МНРХУ)",
+    "url": "https://mnrhu.ru/",
+    "coverage": "Монументальная живопись, иконопись, реставрация архитектурных памятников; проекты и новости с описанием выполненных работ",
+    "access": "project_case_studies_and_news",
+    "policy": "Project descriptions are linked as case studies; no public full-text methodological manuals located in this pass.",
+    "priority": "high"
+  },
+  {
+    "id": "grabar-publications",
+    "name": "ВХНРЦ имени академика И.Э. Грабаря — издания, методические рекомендации и Вестник реставрации музейных ценностей",
+    "url": "https://grabar.ru/publications/index.php",
+    "coverage": "Методические рекомендации, монографии, сборники статей, реставрация и исследование отдельных памятников, графика, пастель, скульптура, металл, лак, текстиль, археологические предметы",
+    "access": "publisher_catalogue_and_item_pages",
+    "policy": "Keep source pages and abstracts. Link to downloadable material only where the publisher provides a verified direct file; do not redistribute copyrighted books without permission.",
+    "priority": "high"
+  },
+  {
+    "id": "gosniir-journal",
+    "name": "ГОСНИИР — Художественное наследие. Исследования. Реставрация. Хранение",
+    "url": "https://journal-gosniir.ru/ru/archive/",
+    "coverage": "Open-access peer-reviewed quarterly journal, archive 2022–2026; research, conservation, restoration, museum storage, case studies by museum and restoration specialists",
+    "access": "open_access_issue_pdf_and_full_articles",
+    "policy": "Publisher provides full issue PDFs and article text. App uses one-click links to publisher-hosted PDFs; local user import stores the user's own copy. Rehosting not assumed.",
+    "priority": "high"
+  },
+  {
+    "id": "hermitage-restoration",
+    "name": "Государственный Эрмитаж — Отдел научной реставрации и консервации, издания",
+    "url": "https://www.hermitagemuseum.org/research/publications",
+    "coverage": "Сборники «Возрождённые шедевры», «Продлённая жизнь», реставрация станковой живописи, отчёты о реставрационной деятельности, междисциплинарные музейные кейсы",
+    "access": "publisher_downloads_and_publication_pages",
+    "policy": "Use official publisher downloads and metadata. Check item-specific terms before redistribution.",
+    "priority": "high"
+  },
+  {
+    "id": "repin-publishing",
+    "name": "Санкт-Петербургская академия художеств имени Ильи Репина — Научные труды и учебные пособия",
+    "url": "https://repin-book.ru/ychebnye-posobiya.html",
+    "coverage": "Учебники и пособия кафедры реставрации живописи; open-access research articles on canvas supports, wood consolidation, painting restoration and museum cases",
+    "access": "open_access_article_pages_and_selected_pdf",
+    "policy": "Article pages expose abstracts and licensing; some are CC BY 4.0. Respect item-level licence.",
+    "priority": "high"
+  },
+  {
+    "id": "stieglitz",
+    "name": "Санкт-Петербургская государственная художественно-промышленная академия имени А.Л. Штиглица — кафедра живописи и реставрации",
+    "url": "https://www.ghpa.ru/kafedra-restavratsii-i-zhivopisi",
+    "coverage": "Учебные материалы и направления по монументальной, станковой масляной и темперной живописи, ДПИ, графике и книге; библиотека и электронные документы",
+    "access": "institutional_pages_and_selected_open_documents",
+    "policy": "Include official bibliographic references and openly served educational documents; check licence and author attribution.",
+    "priority": "high"
+  },
+  {
+    "id": "hermitage-research",
+    "name": "Государственный Эрмитаж — ежегодные отчёты и реставрационная деятельность",
+    "url": "https://www.hermitagemuseum.org/research/publications",
+    "coverage": "Реставрационные отчёты и case studies across easel and tempera painting, mural painting, graphics, sculpture, ceramics, textiles, metal, furniture and photographic materials",
+    "access": "official_pdf_downloads",
+    "policy": "Publisher-hosted PDFs linked for personal download; no assumption of redistribution permission.",
+    "priority": "high"
+  },
+  {
+    "id": "glazunov-academy",
+    "name": "Российская академия живописи, ваяния и зодчества Ильи Глазунова — факультет реставрации живописи",
+    "url": "https://www.glazunov-academy.ru/fac_restoration.html",
+    "coverage": "Реставрация станковой масляной и темперной живописи; технико-технологические исследования",
+    "access": "official_department_information",
+    "policy": "Use official faculty descriptions and any openly published teaching materials; check each file's licence.",
+    "priority": "high"
+  },
+  {
+    "id": "pstgu",
+    "name": "ПСТГУ — кафедра реставрации факультета церковных художеств",
+    "url": "https://pstgu.ru/cathedras/?ELEMENT_ID=1184",
+    "coverage": "Станковая темперная живопись, иконы, станковая масляная живопись; методические материалы и библиографии",
+    "access": "official_course_documents_and_publications",
+    "policy": "Link official syllabi and teaching documents; textbooks remain linked unless redistribution rights are verified.",
+    "priority": "high"
+  },
+  {
+    "id": "stroganov",
+    "name": "РГХПУ имени С.Г. Строганова — кафедра реставрации монументально-декоративной живописи",
+    "url": "https://rghpu.ru/185/",
+    "coverage": "Монументально-декоративная живопись, настенные росписи, научно-методическая подготовка реставраторов",
+    "access": "official_department_information",
+    "policy": "Use official department materials and publications; verify file-level rights.",
+    "priority": "high"
+  },
+  {
+    "id": "spbgik",
+    "name": "Санкт-Петербургский государственный институт культуры — кафедра реставрации и экспертизы объектов культуры",
+    "url": "https://spbgik.ru/departments/kafedra-restavratsii-i-ekspertizy-obektov-kultury/",
+    "coverage": "Реставрация и экспертиза объектов культуры, атрибуция, охрана наследия, музейная практика",
+    "access": "official_department_information",
+    "policy": "Use as institutional source; add open course documents when verified.",
+    "priority": "medium"
+  },
+  {
+    "id": "rshu",
+    "name": "Российский государственный гидрометеорологический университет — кафедра декоративно-прикладного искусства и реставрации живописи",
+    "url": "https://www.rshu.ru/",
+    "coverage": "Реставрация живописи, основы иконописи, официальные методические рекомендации и учебные документы",
+    "access": "official_open_course_pdfs",
+    "policy": "Link institution-hosted documents; no redistribution assumed.",
+    "priority": "medium"
+  }
+]

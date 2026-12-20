@@ -74,7 +74,7 @@ function header(eyebrow,title,subtitle,actions=""){
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
  L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация<br>живописи</h1><small>Паспорта и документация</small></div></div>')+
- L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Локальный помощник","Local assistant"))+navRow("reference","▥",say("Справочник","Reference"))+'</nav></div>'+
+ L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("blank","▤",say("Шаблон Word","Word template"))+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("reference","▥",say("Справочник","Reference"))+'</nav></div>'+
  L('<div class="side-docs"><span class="nav-label">Паспорта</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
@@ -118,7 +118,7 @@ function renderSource(d){
   let label=current?L("Часть ")+(current.index+1)+L(" из ")+current.count:L("Начало текста");
   let text=current?current.text:d.sourceText;
   content=L('<div class="notice"><strong>Полный текст сохранён отдельно на Mac.</strong> Здесь отображается ')+esc(label.toLowerCase())+L('. Остальные части доступны без повторного импорта. Для изменения оригинала используйте Word.</div>')+
-   '<div class="flex space-between" style="margin:12px 0"><span class="field-label">'+esc(label)+'</span><div class="actions">'+(current&&current.index>0?button(L("← Предыдущая"),"readChunk","btn small", 'data-index="'+(current.index-1)+'"'):"")+(current&&current.index+1<current.count?button(L("Следующая →"),"readChunk","btn small",'data-index="'+(current.index+1)+'"'):!current?button(L("Читать по частям"),"readChunk","btn primary small",'data-index="0"'):"")+(current?'<input id="chunkNumber" type="number" min="1" max="'+current.count+'" value="'+(current.index+1)+L('" aria-label="Номер части" style="width:84px">')+button(L("Перейти"),"jumpChunk","btn small")+button(L("В редактор"),"ed-chunk","btn small")+button(say("В помощник","Ask locally"),"askChunk","btn small"):"")+button(L("Экспорт полного TXT"),"exportExtract","btn small")+'</div></div>'+
+   '<div class="flex space-between" style="margin:12px 0"><span class="field-label">'+esc(label)+'</span><div class="actions">'+(current&&current.index>0?button(L("← Предыдущая"),"readChunk","btn small", 'data-index="'+(current.index-1)+'"'):"")+(current&&current.index+1<current.count?button(L("Следующая →"),"readChunk","btn small",'data-index="'+(current.index+1)+'"'):!current?button(L("Читать по частям"),"readChunk","btn primary small",'data-index="0"'):"")+(current?'<input id="chunkNumber" type="number" min="1" max="'+current.count+'" value="'+(current.index+1)+L('" aria-label="Номер части" style="width:84px">')+button(L("Перейти"),"jumpChunk","btn small")+button(L("В редактор"),"ed-chunk","btn small")+button(say("К проверке","Review"),"askChunk","btn small"):"")+button(L("Экспорт полного TXT"),"exportExtract","btn small")+'</div></div>'+
    L('<textarea id="sourceEdit" readonly class="source-text" style="width:100%;height:420px;max-height:520px" aria-label="Часть текста">')+esc(text||"")+'</textarea>';
  }else{
    content=(d.sourceBytes>400000?L('<p class="notice">В резервной копии есть только начало документа. Импортируйте исходный файл для работы с полным текстом.</p>'):'')+L('<textarea id="sourceEdit" class="source-text" style="width:100%;height:420px;max-height:520px" aria-label="Текст паспорта">')+esc(d.sourceText||"")+'</textarea><div class="actions" style="margin-top:9px">'+button(L("Сохранить текст"),"saveSource","btn primary small")+'</div>';
@@ -136,7 +136,7 @@ function renderDoc(d){
  body+='</div>';}
  if(tab==="source")body=renderSource(d);
  if(tab==="audit"){body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+ (d.audit.length?d.audit.map(a=>'<div class="audit"><b>'+esc(new Date(a.time).toLocaleString((language==="en"?"en-GB":"ru-RU")))+'</b><br>'+esc(a.action)+'</div>').join(""):L('<div class="empty">Пользовательские изменения ещё не внесены.</div>'))+'</div>';}
- return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button(say("Шаблон Word","Word template"),"tab","btn secondary",'data-id="form"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Спросить локально","Ask locally"),"askDoc","btn primary"))+
+ return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button(say("Шаблон Word","Word template"),"tab","btn secondary",'data-id="form"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
  '<div class="panel"><div class="flex space-between"><div class="inline-summary">'+chip(physical[d.physical])+chip(stages[d.stage])+'</div><span class="tiny muted">'+openIssues(d).length+L(' открытых замечаний</span></div><p style="margin:5px 0 0">')+esc(d.statusEvidence==="Новый паспорт: этапы пока не подтверждены."?L(d.statusEvidence):d.statusEvidence)+'</p>'+(d.stage==="signed"?L('<p class="note" style="margin:8px 0 0">Статус подтверждён вручную. Замечания и чек-лист ведутся отдельно.</p>'):"")+'</div>'+
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Этапы реставрации и оформления</h3>')+button(L("Править"),"editMilestones","btn small")+'</div>'+d.milestones.map(m=>'<div class="milestone"><strong>'+esc(L(m.label))+'</strong>'+chip(milestones[m.status])+'<p>'+esc(m.evidence==="Не подтверждено."?L(m.evidence):m.evidence)+'</p></div>').join("")+'</div>'+
  L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
@@ -271,6 +271,14 @@ async function doAction(a,el){
  if(a.startsWith("ed-"))return edAction(a.slice(3),el);
  switch(a){
  case "nav":
+  if(id==="blank"){
+   const card=getDoc();
+   if(card){tab="form";render();$(".tabs")?.scrollIntoView?.({block:"start"});}
+   if(!formFile)return loadForm(card);
+   return modal(say("Шаблон Word","Word template"),formFile.name,
+    '<select name="next"><option value="map">'+say("Сопоставить поля","Map fields")+'</option><option value="new">'+say("Создать паспорт","Create report")+'</option><option value="load">'+say("Заменить DOCX","Replace DOCX")+'</option></select>',
+    f=>setTimeout(()=>{if(f.next==="load")loadForm(card).catch(e=>toast(e.message));else if(f.next==="new")newDoc();else mapForm(card)},0));
+  }
   if(id==="reference"){
    if(native)return rawCall("reference");
    const popup=window.open("reference.html#"+language+"/"+theme+"/web","studioReference","popup,width=1080,height=800,resizable=yes,scrollbars=yes");
@@ -386,7 +394,7 @@ function edRender(){
 }
 function edRefresh(){if(view==="editor")render();}
 async function edAction(a,el){
- if(assistantBusy)throw Error(say("Сначала остановите помощника.","Stop the assistant first."));
+ if(assistantBusy)throw Error(say("Сначала остановите проверку.","Stop the review first."));
  const n=Number(el.dataset.n),d=getDoc(editorId),row=edResults[n];
  if(a==="repair"){view=editorId;tab="source";render();return;}
  if(a==="stop"){edStop=true;return;}
@@ -707,10 +715,10 @@ function mapForm(d,tpl=formFile){
 
  const html=tpl.slots.map(({caption},i)=>'<label class="form-line">'+esc(caption)+'<select data-mapping="'+i+'" name="m'+i+'"><option value="">Оставить как есть</option>'+templateFields().map(([k,ru,en])=>'<option value="'+k+'" '+(tpl.choices[i]===k?"selected":"")+'>'+esc(say(ru,en))+'</option>').join("")+'</select><small id="sample'+i+'"></small></label>').join("");
  modal("Поля бланка · "+tpl.name,"Сверьте соответствия. Незаполненные значения оставят исходный текст на месте. Проверьте, что в бланке нет данных другой картины.",html,fd=>{
-  formFile=tpl;tpl.choices=tpl.slots.map((_,i)=>fd["m"+i]||"");render();
+  formFile=tpl;tpl.choices=tpl.slots.map((_,i)=>fd["m"+i]||"");render();if(!d)toast(say("Бланк загружен. Создайте или откройте паспорт.","Template ready. Create or open a report."));
  });
  for(const el of document.querySelectorAll("[data-mapping]")){
-  el.onchange=()=>$("#sample"+el.dataset.mapping).textContent=el.value?valueFor(d,el.value).slice(0,120)||"Нет данных":"";
+  el.onchange=()=>$("#sample"+el.dataset.mapping).textContent=el.value&&d?valueFor(d,el.value).slice(0,120)||"Нет данных":"";
   el.onchange();
  }
 }

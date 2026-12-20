@@ -1,0 +1,15 @@
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const source=fs.readFileSync(path.resolve(__dirname,"../Resources/reference.js"),"utf8");
+const start=source.indexOf("function zipCrc32("),end=source.indexOf("async function pdfBackupDownload(",start);
+assert.ok(start>=0&&end>start);
+const code=source.slice(start,end);
+const ctx=vm.createContext({TextEncoder,TextDecoder,Uint8Array,DataView,Map,Error});
+vm.runInContext(code,ctx);
+const enc=new TextEncoder(),a=enc.encode("restoration data"),b=enc.encode("Живопись / масло");
+const zip=vm.runInContext('zipPack([{name:"manifest.json",data:new TextEncoder().encode("{\\"ok\\":true}")},{name:"pdfs/test.pdf",data:new TextEncoder().encode("restoration data")},{name:"pdfs/икона.pdf",data:new TextEncoder().encode("Живопись / масло")}])',ctx);
+ctx.zipBytes=zip;
+const files=vm.runInContext("zipUnpack(zipBytes)",ctx);
+assert.equal(new TextDecoder().decode(files.get("manifest.json")),'{"ok":true}');
+assert.equal(new TextDecoder().decode(files.get("pdfs/test.pdf")),"restoration data");
+assert.equal(new TextDecoder().decode(files.get("pdfs/икона.pdf")),"Живопись / масло");
+console.log("PDF ZIP backup round-trip test passed");
