@@ -13,7 +13,7 @@
   // Europe PMC's OPEN_ACCESS flag also returns papers that are merely free to read.
   // Narrow the live catalogue to Creative Commons records before checking the
   // full-text XML and applying the stricter redistribution allow-list below.
-  return "OPEN_ACCESS:Y AND IN_EPMC:Y AND LICENSE:cc AND ("+selected.map(x=>"("+x.terms+")").join(" OR ")+")";
+  return "OPEN_ACCESS:Y AND IN_EPMC:Y AND LICENSE:cc AND (TITLE_ABS:\"cultural heritage\" OR TITLE_ABS:\"painting conservation\" OR TITLE_ABS:\"art conservation\" OR TITLE_ABS:archaeometry) AND ("+selected.map(x=>"("+x.terms+")").join(" OR ")+")";
  }
  function licenseFrom(source){
   const match=String(source||"").match(/https?:\/\/creativecommons\.org\/(?:licenses\/by(?:-nc|-sa|-nc-sa)?|publicdomain\/zero)\/[1-4]\.0\/?/i);
@@ -40,7 +40,7 @@
   try{
    while(queue.index<queue.items.length&&!queue.paused){
     const index=queue.index,item=queue.items[index],controller=new AbortController();queue.controller=controller;
-    try{const result=await worker(item,controller.signal);queue.done.push({item,result});queue.index=index+1}
+    try{const result=await worker(item,controller.signal,queue);queue.done.push({item,result});queue.index=index+1}
     catch(error){
      if(queue.paused&&error?.name==="AbortError")break;
      queue.errors.push({item,error:String(error?.message||error)});queue.index=index+1;

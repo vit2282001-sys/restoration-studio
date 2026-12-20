@@ -31,3 +31,5 @@ node_modules/
 
 # Generated Windows installers
 dist/
+
+!Resources/open-pdfs/previews/*.jpg

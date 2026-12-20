@@ -1,6 +1,6 @@
 {
   "name": "restoration-studio",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "Локальное приложение для документации и научного справочника реставратора живописи",
   "main": "main.cjs",
   "private": true,
@@ -22,6 +22,8 @@
     },
     "files": [
       "main.cjs",
+      "preload.cjs",
+      "domestic-pdf.cjs",
       "package.json",
       {
         "from": "../../Resources",

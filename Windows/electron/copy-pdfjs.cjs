@@ -3,7 +3,7 @@ const path = require('node:path');
 const source = path.join(__dirname, 'node_modules', 'pdfjs-dist');
 const target = path.resolve(__dirname, '..', '..', 'Resources', 'vendor');
 fs.mkdirSync(target, { recursive: true });
-for (const file of ['build/pdf.mjs', 'build/pdf.worker.mjs']) {
+for (const file of ['build/pdf.mjs', 'build/pdf.worker.mjs', 'LICENSE']) {
   const from = path.join(source, file);
   if (!fs.existsSync(from)) throw new Error(`PDF.js build file not found: ${from}`);
   fs.copyFileSync(from, path.join(target, path.basename(file)));

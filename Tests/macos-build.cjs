@@ -4,7 +4,7 @@ const install=fs.readFileSync(path.join(root,'install-macos.command'),'utf8');
 assert.doesNotMatch(fs.readFileSync(path.join(root,'App/main.swift'),'utf8'),/final class ArticleReader/,'no second-window article WebView remains');
 assert.match(install,/ditto Resources \"\$app\/Contents\/Resources\"/,'macOS app bundles the full current Resources tree');
 const plist=fs.readFileSync(path.join(root,'App/Info.plist'),'utf8');
-assert.match(plist,/<key>CFBundleShortVersionString<\/key>\s*<string>2\.5\.1<\/string>/);
+assert.match(plist,/<key>CFBundleShortVersionString<\/key>\s*<string>2\.6\.0<\/string>/);
 const ref=fs.readFileSync(path.join(root,'Resources/reference.html'),'utf8');
 const localScripts=[...ref.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]).filter(x=>!/^https?:/.test(x));
 for(const file of localScripts)assert.ok(fs.existsSync(path.join(root,'Resources',file)),`macOS app resource exists: ${file}`);

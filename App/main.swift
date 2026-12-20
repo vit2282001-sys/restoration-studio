@@ -12,7 +12,14 @@ enum StudioError: LocalizedError {
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
 }
 
-final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
+private final class FixedSource: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
     private let testingReference = CommandLine.arguments.contains("--test-reference")
@@ -62,7 +69,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         if (document.querySelector('#reader')?.open !== true) return 'method-details-unavailable';
         document.querySelector('#reader').close();
         document.querySelector('#pdfs').click();
-        if (!document.querySelector('#openLibraryDownload')) return 'open-library-unavailable';
+        if (!document.querySelector('#openLibraryDownload') || !document.querySelector('#domesticDownload')) return 'open-library-unavailable';
+        await renderPdfLibrary();
+        if (document.querySelectorAll('.pdf-card').length !== 22) return 'pdf-library-count';
+        if (!document.querySelector('.pdf-cover img')) return 'preview-unavailable';
+        const review = StudioEvidence.review('Raman, киноварь', STUDIO_OPEN_PDF_CATALOG);
+        if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
+        await StudioResearchStore.put('qa', 'ok');
+        if (await StudioResearchStore.get('qa') !== 'ok') return 'index-unavailable';
         return 'ok';
         """
         web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
@@ -112,10 +126,12 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(8) }
         }
         let config = WKWebViewConfiguration()
+        if testingReference { config.websiteDataStore = .nonPersistent() }
         config.userContentController.add(self, name: "restoration")
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = false
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 840),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -158,12 +174,37 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         edit.submenu = menu
         NSApp.mainMenu = bar
     }
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.request.url?.isFileURL == true else { completionHandler(nil); return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = !parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.beginSheetModal(for: window) { answer in completionHandler(answer == .OK ? panel.urls : nil) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard frame.request.url?.isFileURL == true else { completionHandler(false); return }
+        let alert = NSAlert()
+        alert.messageText = appName
+        alert.informativeText = message
+        alert.addButton(withTitle: "Продолжить")
+        alert.addButton(withTitle: "Отмена")
+        alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
+    }
     // Never allow remote documents to run inside the privileged bridge WebView.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if let url = navigationAction.request.url, url.scheme == "https", navigationAction.targetFrame == nil {
             decisionHandler(.cancel)
             NSWorkspace.shared.open(url)
+            return
+        }
+        if let url = navigationAction.request.url, url.scheme == "blob",
+           navigationAction.targetFrame?.isMainFrame == false,
+           navigationAction.sourceFrame.request.url?.isFileURL == true {
+            decisionHandler(.allow)
             return
         }
         if let url = navigationAction.request.url, url.isFileURL {
@@ -205,6 +246,80 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
+            case "domesticPDF":
+                let key = try str(payload, "id")
+                let url: URL, maxBytes: Int
+                if key.range(of: #"^PMC\d{1,10}\.(?:index|\d{1,4}\.(?:json|xml|pdf))$"#,options:.regularExpression) != nil {
+                    let parts = key.split(separator:".").map(String.init)
+                    let suffix = parts[1] == "index"
+                        ? "?list-type=2&delimiter=%2F&prefix=" + parts[0] + ".&max-keys=100"
+                        : parts[0] + "." + parts[1] + "/" + key
+                    guard let file = URL(string:"https://pmc-oa-opendata.s3.amazonaws.com/" + suffix) else {
+                        throw StudioError.message("Ошибочный ID PMC.")
+                    }
+                    url = file
+                    maxBytes = (key.hasSuffix(".pdf") ? 32 : 8) * 1024 * 1024
+                } else {
+                    let file = resources.appendingPathComponent("domestic.json")
+                    guard let entries = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String:Any]],
+                          let entry = entries.first(where: { $0["id"] as? String == key }),
+                          let address = entry["publisherPdfUrl"] as? String, let fileURL = URL(string: address),
+                          fileURL.scheme == "https", fileURL.host == "www.eurasia-art.ru", fileURL.path.hasPrefix("/art/ru/article/download/"),
+                          let size = entry["size"] as? Int, size <= 12000000 else {
+                        throw StudioError.message("Документ отсутствует в проверенном каталоге.")
+                    }
+                    url = fileURL
+                    maxBytes = size
+                }
+                let config = URLSessionConfiguration.ephemeral
+                config.timeoutIntervalForResource = key.hasSuffix(".pdf") ? 120 : 45
+                let session = URLSession(configuration: config, delegate: FixedSource(), delegateQueue: nil)
+                session.downloadTask(with: url) { location, response, error in
+                    defer { session.finishTasksAndInvalidate() }
+                    do {
+                        if let error = error { throw error }
+                        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                        guard status == 200, response?.url == url, let location = location,
+                              let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0, size <= maxBytes else {
+                            throw StudioError.message("Не получен проверенный PDF (HTTP \(status)).")
+                        }
+                        self.reply(id, .success(try Data(contentsOf: location).base64EncodedString()))
+                    } catch { self.reply(id,.failure(error)) }
+                }.resume()
+            case "archiveText":
+                let ext = try str(payload,"ext")
+                guard ["doc","rtf","pdf"].contains(ext), let data = Data(base64Encoded: try str(payload,"data")),
+                      data.count <= 32 * 1024 * 1024 else { throw StudioError.message("Ошибка формата или размера документа.") }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let text: String
+                        if ext == "pdf" {
+                            guard let pdf = PDFDocument(data:data), !pdf.isLocked, pdf.pageCount <= 5000 else {
+                                throw StudioError.message("PDF недоступен для индексации.")
+                            }
+                            var parts = [String](), length = 0
+                            for n in 0..<pdf.pageCount {
+                                let part = pdf.page(at:n)?.string ?? ""
+                                length += part.utf8.count
+                                guard length <= 8000000 else { throw StudioError.message("Слишком большой текст PDF.") }
+                                parts.append(part)
+                            }
+                            text = parts.joined(separator:"\n")
+                        } else {
+                            let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                            try fm.createDirectory(at:dir,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+                            defer { try? fm.removeItem(at:dir) }
+                            let copy = dir.appendingPathComponent("archive."+ext)
+                            try data.write(to:copy)
+                            let result = try SourceImporter.extract(copy,folder:dir)
+                            guard (result["bytes"] as? Int ?? 0) <= 8000000 else { throw StudioError.message("Слишком большой документ.") }
+                            if let archive = result["archiveID"] as? String {
+                                text = try String(contentsOf:SourceImporter.archiveURL(archive,folder:dir),encoding:.utf8)
+                            } else { text = result["text"] as? String ?? "" }
+                        }
+                        self.reply(id,.success(text))
+                    } catch { self.reply(id,.failure(error)) }
+                }
             case "indexPDF": try indexPDF(id)
             case "chooseForm":
                 let panel = NSOpenPanel()
@@ -256,6 +371,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     self?.reply(id,.success(text.isEmpty ? "Нет текста ответа." : text.joined(separator:"\n")))
                 }.resume()
             case "templateLoad":
+                if testingReference { reply(id, .success(NSNull())); return }
                 let stateURL = try appData
                 let folder = stateURL.deletingLastPathComponent()
                 let dataURL = folder.appendingPathComponent("word-template.docx")
@@ -393,7 +509,13 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty { hasher.update(data: data) }
                 try handle.close()
                 let hash = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-                self.reply(id, .success(["name": url.lastPathComponent, "fileSize": size, "sha256": hash,
+                var preview = ""
+                if let image = document.page(at:0)?.thumbnail(of:CGSize(width:240,height:320),for:.mediaBox),
+                   let data = image.tiffRepresentation, let rep = NSBitmapImageRep(data:data),
+                   let jpeg = rep.representation(using:.jpeg,properties:[.compressionFactor:0.76]) {
+                    preview = "data:image/jpeg;base64," + jpeg.base64EncodedString()
+                }
+                self.reply(id, .success(["preview":preview, "name": url.lastPathComponent, "fileSize": size, "sha256": hash,
                                          "pageCount": document.pageCount, "indexedPages": pages.count,
                                          "ocrPages": ocrPages, "textBytes": total, "pages": pages]))
             } catch { self.reply(id, .failure(error)) }

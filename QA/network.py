@@ -7,7 +7,7 @@ with sync_playwright() as pw:
  errors=[];requests=[]
  p.on('pageerror',lambda e: errors.append(str(e)))
  p.set_default_timeout(5000)
- p.goto((Path(__file__).resolve().parents[1] / 'Restoration-Reference-2.5.1-Windows.html').as_uri())
+ p.goto((Path(__file__).resolve().parents[1] / 'Restoration-Reference-2.6.0-Windows.html').as_uri())
  print('topics',p.evaluate('wikiQueue("all",["ru","en"],0,"wikipedia","").tasks.length'))
  p.get_by_text('Wikimedia · загрузить').click()
  assert 'Общая химия' in p.inner_text('#reader')
@@ -34,7 +34,10 @@ with sync_playwright() as pw:
  p.reload()
  p.route('https://en.wikibooks.org/**',wiki)
  p.get_by_text('Продолжить · 0/1').click()
- p.wait_for_function('!activeDownload')
+ for _ in range(100):
+  if p.evaluate('!activeDownload'):break
+  p.wait_for_timeout(50)
+ assert p.evaluate('!activeDownload')
  assert p.evaluate('wikiState()') is None
  print('resume OK')
  xml='<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record><metadata><article xmlns="https://jats.nlm.nih.gov/ns/archiving/1.3/"><front><article-meta><article-title>Linseed</article-title><contrib contrib-type="author"><name><surname>Test</surname></name></contrib><permissions><license href="https://creativecommons.org/licenses/by/4.0/"/></permissions></article-meta></front><body><sec><p>'+'varnish and tempera '*60+'</p></sec></body></article></metadata></record></GetRecord></OAI-PMH>'
@@ -78,10 +81,13 @@ with sync_playwright() as pw:
  assert hits==['New','Fallback','Fallback','Missing']
  assert 'уже есть 27' in p.inner_text('#importStatus') and 'добавлено 2' in p.inner_text('#importStatus')
  p.reload()
- p.click('summary')
+ p.locator('details:has(pre) summary').first.click()
  assert 'Нет страницы · Missing' in p.inner_text('details pre')
  p.get_by_text('Повторить недостающие').click()
- p.wait_for_function('!activeDownload')
+ for _ in range(100):
+  if p.evaluate('!activeDownload'):break
+  p.wait_for_timeout(50)
+ assert p.evaluate('!activeDownload')
  assert hits[4:]==['Missing'],hits
  print('retry OK',errors)
  assert not errors

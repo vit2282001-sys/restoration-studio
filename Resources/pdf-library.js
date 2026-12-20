@@ -1,7 +1,7 @@
 "use strict";
 (()=>{
  const text=v=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,2000);
- const normalize=v=>text(v).toLocaleLowerCase().replace(/ё/g,"е").replace(/\s+/g," ");
+ const normalize=v=>String(v??"").trim().toLocaleLowerCase().replace(/ё/g,"е").replace(/\s+/g," ");
  function normalizeMetadata(meta={},file={}){
   const n=Number.parseInt(meta.year,10),year=Number.isFinite(n)&&n>=1&&n<=2100?n:null;
   return {title:text(meta.title)||text(file.name||"PDF").replace(/\.pdf$/i,""),author:text(meta.author),year,publisher:text(meta.publisher),category:text(meta.category)||"Не указана",source:text(meta.source),tags:text(meta.tags)};
@@ -43,7 +43,7 @@
   const q=normalize(query);if(!q)return items.map(x=>({...x,_hit:null}));
   const terms=q.split(" ").filter(Boolean),out=[];
   for(const raw of items){
-   const rec=normalizeRecord(raw),meta=normalize([rec.title,rec.author,rec.publisher,rec.year,rec.category,rec.source,rec.tags,rec.filename].join(" "));
+   const rec=normalizeRecord(raw),meta=normalize([rec.title,rec.author,rec.publisher,rec.year,rec.category,rec.source,rec.tags,rec.filename,rec.doi,rec.keywords,rec.license].join(" "));
    if(terms.every(t=>meta.includes(t))){out.push({...rec,_hit:{where:"metadata"}});continue}
    const hit=findTextHits(rec.textPages,q)[0]||findTextHits(rec.fullText?[{page:0,text:rec.fullText}]:[],q)[0];if(hit)out.push({...rec,_hit:{where:rec.fullText&&!hit.page?"fulltext":"text",...hit}});
   }

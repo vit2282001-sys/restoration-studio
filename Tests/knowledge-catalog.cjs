@@ -18,8 +18,8 @@ for(const [lang,title,author,source,url,type,abstract,tags] of catalog.slice(-49
  assert.ok(abstract||tags);
 }
 const ref=fs.readFileSync(path.join(root,"reference.js"),"utf8");
-assert.match(ref,/indexedDB\.open\("studio-reference-texts",2\)/);
-assert.match(ref,/createObjectStore\("pdfs"/);
+assert.match(fs.readFileSync(path.join(root,"research-store.js"),"utf8"),/indexedDB\.open\("studio-reference-texts",2\)/);
+assert.match(fs.readFileSync(path.join(root,"research-store.js"),"utf8"),/createObjectStore\("pdfs"/);
 assert.match(ref,/async function importPdfFile/);
 assert.match(ref,/function pdfBackupDownload/);
 assert.match(ref,/function pdfManifestRestore/);
