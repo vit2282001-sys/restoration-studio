@@ -22,7 +22,7 @@ jobs:
         run: bash build-dmg.command
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-2.5.0-macOS
+          name: Restoration-Studio-2.5.1-macOS
           path: build/*.dmg
           if-no-files-found: error
           retention-days: 7
@@ -43,9 +43,9 @@ jobs:
         run: python QA/pack.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-2.5.0-Windows
+          name: Restoration-Studio-2.5.1-Windows
           path: |
             Windows/
             Resources/
             README.md
-            Restoration-Reference-2.5.0-Windows.html
+            Restoration-Reference-2.5.1-Windows.html

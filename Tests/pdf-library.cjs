@@ -1,4 +1,4 @@
-const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"../Resources"),ctx=vm.createContext({window:{}});
 vm.runInContext(fs.readFileSync(path.join(root,"pdf-library.js"),"utf8"),ctx);
 const lib=ctx.window.StudioPdfLibrary;
@@ -18,15 +18,20 @@ assert.equal(lib.findTextHits(rec.textPages,"copper Raman")[0].page,3);
 assert.equal(lib.search([rec],"Raman").length,1,"search finds indexed PDF text");
 assert.equal(lib.search([rec],"2024").length,1,"search finds bibliographic metadata");
 assert.equal(lib.search([rec],"not present").length,0);
+rec.fullText="The heritage conservation study used Raman spectroscopy for pigment identification.";
+assert.equal(lib.search([rec],"heritage Raman")[0]._hit.where,"fulltext","licensed article full text is searchable without fabricated page numbers");
+assert.equal(lib.findTextHits([{page:0,text:rec.fullText}],"conservation")[0].page,null);
 assert.equal(lib.pageCount(0,16),0,"empty library has no pages");assert.equal(lib.pageCount(1,16),1);assert.equal(lib.pageCount(33,16),3);
 const ref=fs.readFileSync(path.join(root,"reference.js"),"utf8"),html=fs.readFileSync(path.join(root,"reference.html"),"utf8");
+assert.match(ref,/let pdfRenderToken=0/);assert.match(ref,/const token=\+\+pdfRenderToken/);assert.match(ref,/if\(token!==pdfRenderToken\)return/,"parallel PDF-list renders cannot append the same cards twice");
+assert.match(html,/@media\(max-width:850px\).*#results\{grid-template-columns:minmax\(0,1fr\)\}/,"embedded library cards fit a narrow Studio pane");
 assert.match(ref,/indexedDB\.open\("studio-reference-texts",2\)/);assert.match(ref,/createObjectStore\("articles"\)/);assert.match(ref,/createObjectStore\("pdfs"/);
 assert.match(ref,/const pdfPut=record=>pdfTx\("readwrite",s=>s\.put\(record\)\)/,"imported PDF records, metadata, bookmarks and text indexes persist in IndexedDB");
 assert.match(ref,/const pdfAll=\(\)=>pdfTx\("readonly",s=>s\.getAll\(\)\)/,"saved PDF records are reloaded when the library opens again");
 assert.match(ref,/await pdfPut\(rec\);return rec/,"PDF import waits until its record is stored before reporting success");
-assert.match(ref,/async function pdfRemember/);assert.match(ref,/state\.bookmarks/);assert.match(ref,/function searchOpenPdf/);assert.match(ref,/confirm\(say\("Удалить/);
+assert.match(ref,/async function pdfRemember/);assert.match(ref,/downloadOpenCandidate/);assert.match(ref,/lastChecked/);assert.match(ref,/Europe PMC/);assert.match(ref,/state\.bookmarks/);assert.match(ref,/function searchOpenPdf/);assert.match(ref,/confirm\(say\("Удалить/);
 assert.match(html,/id="pdfAuthor"/);assert.match(html,/id="pdfViewer"/);assert.match(html,/id="pdfBookmark"/);assert.match(html,/id="pdfFind"/);
 const catalogCtx=vm.createContext({window:{}});vm.runInContext(fs.readFileSync(path.join(root,"open-pdf-catalog.js"),"utf8"),catalogCtx);
-const docs=catalogCtx.window.STUDIO_OPEN_PDF_CATALOG;assert.equal(docs.length,3);
-for(const d of docs){assert.ok(d.title&&d.author&&d.year&&d.publisher&&d.license==="CC BY 4.0"&&d.sourceUrl&&d.publisherPdfUrl&&d.file);assert.ok(d.textPages.length>0);assert.ok(fs.readFileSync(path.join(root,d.file)).subarray(0,5).toString()==="%PDF-");}
-console.log("PDF UI: import validation, deduplication, legacy migration, full-text, bookmarks/history, empty pagination and three real licensed PDFs passed");
+const docs=catalogCtx.window.STUDIO_OPEN_PDF_CATALOG,manifest=JSON.parse(fs.readFileSync(path.join(root,"open-pdf-catalog.json"),"utf8"));assert.equal(docs.length,6);assert.equal(manifest.items.length,docs.length);
+for(const d of docs){assert.ok(d.title&&d.author&&d.year&&d.publisher&&d.license==="CC BY 4.0"&&d.sourceUrl&&d.publisherPdfUrl&&d.file);assert.ok(d.textPages.length>0);assert.equal(d.textPages.length,d.pageCount);const bytes=fs.readFileSync(path.join(root,d.file));assert.equal(bytes.subarray(0,5).toString(),"%PDF-");assert.equal(bytes.length,d.size);assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"),d.sha256);const item=manifest.items.find(x=>x.id===d.id);assert.ok(item,`JSON manifest contains ${d.id}`);assert.equal(item.sha256,d.sha256);}
+console.log("PDF UI: import, deduplication, migration, full-text, bookmarks/history, empty pagination and six verified CC BY PDFs passed");

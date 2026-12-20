@@ -12,91 +12,6 @@ enum StudioError: LocalizedError {
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
 }
 
-// Publisher pages have a separate, ephemeral web view with no app message handlers.
-final class ArticleReader: NSObject, WKNavigationDelegate {
-    private let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 760),
-                                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                                 backing: .buffered, defer: false)
-    private let page: WKWebView
-    private let en: Bool
-    private let source: URL
-    private weak var reference: WKWebView?
-    private let save = NSButton()
-    init(url: URL, owner: WKWebView, english: Bool) {
-        en = english
-        source = url
-        reference = owner
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        page = WKWebView(frame: .zero, configuration: config)
-        super.init()
-        page.navigationDelegate = self
-        panel.title = url.host ?? "Restoration Studio"
-        panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: 520, height: 440)
-        let container = NSView()
-        panel.contentView = container
-        let open = NSButton(title: en ? "Browser" : "В браузере", target: self, action: #selector(browser))
-        save.title = en ? "Save page text…" : "Сохранить текст страницы…"
-        save.target = self
-        save.action = #selector(extract)
-        save.bezelStyle = .rounded
-        save.isEnabled = false
-        let bar = NSStackView(views: [save, open])
-        bar.orientation = .horizontal
-        for item in [bar as NSView, page as NSView] {
-            item.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(item)
-        }
-        NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
-            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
-            page.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 10),
-            page.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            page.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            page.trailingAnchor.constraint(equalTo: container.trailingAnchor)
-        ])
-        panel.center()
-        panel.makeKeyAndOrderFront(nil)
-        page.load(URLRequest(url: url))
-    }
-    func close() { page.stopLoading(); panel.close() }
-    @objc private func browser() { NSWorkspace.shared.open(source) }
-    @objc private func extract() {
-        let js = """
-        (() => {
-          const selected = window.getSelection()?.toString().trim();
-          return selected || (document.querySelector("article") || document.querySelector("main") || document.body).innerText;
-        })()
-        """
-        page.evaluateJavaScript(js, in: nil, in: .defaultClient) { [weak self] result in
-            guard let self = self else { return }
-            guard case .success(let value) = result, let text = value as? String, !text.isEmpty,
-                  text.count <= 3000000, let target = self.reference, let window = target.window else {
-                self.panel.title = self.en ? "Copy text manually" : "Скопируйте текст вручную"
-                return
-            }
-            window.makeKeyAndOrderFront(nil)
-            target.callAsyncJavaScript("window.receiveReading(text)", arguments: ["text": text], in: nil, in: .page, completionHandler: nil)
-        }
-    }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url, url.scheme == "https" else { decisionHandler(.cancel); return }
-        if action.navigationType == .linkActivated {
-            decisionHandler(.cancel)
-            NSWorkspace.shared.open(url)
-        } else { decisionHandler(.allow) }
-    }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        save.isEnabled = true
-        panel.title = webView.url?.host ?? "Restoration Studio"
-    }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        panel.title = error.localizedDescription
-    }
-}
-
 final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
@@ -114,9 +29,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             exit(6)
         }
         if !referenceTestStarted {
-            web.evaluateJavaScript("(() => { const m=document.querySelector('#sidebar [data-id=\\\"reference\\\"]'); if (!m) return false; m.click(); return true; })()") { result, _ in
-                if result as? Bool == true { self.referenceTestStarted = true }
-                else { self.lastReferenceTestState = "waiting-for-menu" }
+            web.evaluateJavaScript("(() => { const m=[...document.querySelectorAll('#sidebar button')].find(x => x.dataset.id === 'materials'); if (!m) return 'waiting-for-menu:'+document.readyState+':buttons='+document.querySelectorAll('#sidebar button').length+':nav='+typeof nav+':side='+document.querySelector('#sidebar').innerHTML.slice(0,220)+':main='+document.querySelector('#main').innerText.slice(0,120); m.click(); return 'started'; })()") { result, _ in
+                if result as? String == "started" { self.referenceTestStarted = true }
+                else { self.lastReferenceTestState = String(describing: result ?? "no-js-result") }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.verifyReference(remaining - 1) }
             }
             return
@@ -138,7 +53,17 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         if (!card) return 'material-search-empty';
         if (!card.querySelector('.material-swatch')) return 'pigment-swatch-unavailable';
         card.click();
-        return document.querySelector('#reader')?.open === true ? 'ok' : 'details-unavailable';
+        if (document.querySelector('#reader')?.open !== true) return 'details-unavailable';
+        document.querySelector('#reader').close();
+        document.querySelector('#research').click();
+        const method = document.querySelector('#results .research-method-card');
+        if (!method) return 'research-methods-unavailable';
+        method.click();
+        if (document.querySelector('#reader')?.open !== true) return 'method-details-unavailable';
+        document.querySelector('#reader').close();
+        document.querySelector('#pdfs').click();
+        if (!document.querySelector('#openLibraryDownload')) return 'open-library-unavailable';
+        return 'ok';
         """
         web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
             let state: String
@@ -147,7 +72,13 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             case .failure(let error): state = error.localizedDescription
             }
             if state == "ok" {
-                print("Embedded reference OK")
+                let visibleWindows = NSApp.windows.filter(\.isVisible)
+                guard visibleWindows.count == 1 else {
+                    let titles = visibleWindows.map { $0.title.isEmpty ? "(untitled)" : $0.title }.joined(separator: ", ")
+                    print("Embedded reference visible windows: \(visibleWindows.count) [\(titles)]")
+                    exit(7)
+                }
+                print("Embedded reference OK (single app window)")
                 exit(0)
             }
             if state != self.lastReferenceTestState {
@@ -324,6 +255,35 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     if obj["status"] as? String != "completed" { text.append("Ответ неполный.") }
                     self?.reply(id,.success(text.isEmpty ? "Нет текста ответа." : text.joined(separator:"\n")))
                 }.resume()
+            case "templateLoad":
+                let stateURL = try appData
+                let folder = stateURL.deletingLastPathComponent()
+                let dataURL = folder.appendingPathComponent("word-template.docx")
+                let metaURL = folder.appendingPathComponent("word-template.json")
+                guard FileManager.default.fileExists(atPath: dataURL.path), FileManager.default.fileExists(atPath: metaURL.path) else { reply(id, .success(NSNull())); return }
+                let data = try Data(contentsOf: dataURL)
+                let meta = try JSONSerialization.jsonObject(with: Data(contentsOf: metaURL)) as? [String: Any]
+                guard let name = meta?["name"] as? String, let choices = meta?["choices"] as? [String] else { throw StudioError.message("Повреждены настройки шаблона Word.") }
+                reply(id, .success(["name": name, "choices": choices, "data": data.base64EncodedString()]))
+            case "templateSave":
+                let stateURL = try appData
+                let folder = stateURL.deletingLastPathComponent()
+                guard let name = payload["name"] as? String, !name.isEmpty,
+                      let encoded = payload["data"] as? String, let data = Data(base64Encoded: encoded),
+                      data.count > 0, data.count <= 24 * 1024 * 1024,
+                      data.starts(with: [0x50, 0x4b, 0x03, 0x04]),
+                      let choices = payload["choices"] as? [String] else { throw StudioError.message("Некорректный шаблон Word.") }
+                let meta = try JSONSerialization.data(withJSONObject: ["name": URL(fileURLWithPath: name).lastPathComponent, "choices": choices], options: [.sortedKeys])
+                try data.write(to: folder.appendingPathComponent("word-template.docx"), options: [.atomic])
+                try meta.write(to: folder.appendingPathComponent("word-template.json"), options: [.atomic])
+                reply(id, .success(true))
+            case "templateClear":
+                let folder = try appData.deletingLastPathComponent()
+                for name in ["word-template.docx", "word-template.json"] {
+                    let url = folder.appendingPathComponent(name)
+                    if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                }
+                reply(id, .success(true))
             case "preferences":
                 let defaults = UserDefaults.standard
                 if let language = payload["language"] as? String, ["ru","en"].contains(language),

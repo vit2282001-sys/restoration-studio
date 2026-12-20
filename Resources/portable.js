@@ -62,16 +62,28 @@ async function chooseDocument(){
  if(text.length>1000000)throw Error(language==="en"?"Text exceeds one million characters.":"Текст превышает миллион символов.");
  return {text,name:f.name};
 }
-function portableRegistry(action,state){
+function portableDatabase(){
  return new Promise((resolve,reject)=>{
-  const open=indexedDB.open("restoration-studio-1",1);
-  open.onupgradeneeded=()=>open.result.createObjectStore("records");
-  open.onerror=()=>reject(open.error);
-  open.onsuccess=()=>{
-   const db=open.result,write=action==="save",tx=db.transaction("records",write?"readwrite":"readonly");
-   const store=tx.objectStore("records"),op=write?store.put(state,"registry"):store.get("registry");
-   tx.oncomplete=()=>{db.close();resolve(write?true:op.result||null)};
-   tx.onabort=()=>{db.close();reject(tx.error)};
-  };
+  const open=indexedDB.open("restoration-studio-1",2);
+  open.onupgradeneeded=()=>{const db=open.result;if(!db.objectStoreNames.contains("records"))db.createObjectStore("records");if(!db.objectStoreNames.contains("settings"))db.createObjectStore("settings");};
+  open.onerror=()=>reject(open.error);open.onsuccess=()=>resolve(open.result);
+ });
+}
+async function portableRegistry(action,state){
+ const db=await portableDatabase();
+ return new Promise((resolve,reject)=>{
+  const write=action==="save",tx=db.transaction("records",write?"readwrite":"readonly"),store=tx.objectStore("records");
+  const op=write?store.put(state,"registry"):store.get("registry");
+  tx.oncomplete=()=>{db.close();resolve(write?true:op.result||null)};
+  tx.onabort=()=>{db.close();reject(tx.error)};
+ });
+}
+async function portableTemplate(action,item){
+ const db=await portableDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("settings",action==="templateLoad"?"readonly":"readwrite"),store=tx.objectStore("settings");
+  const op=action==="templateLoad"?store.get("word-template"):action==="templateSave"?store.put(item,"word-template"):store.delete("word-template");
+  tx.oncomplete=()=>{db.close();resolve(action==="templateLoad"?op.result||null:true)};
+  tx.onabort=()=>{db.close();reject(tx.error)};
  });
 }

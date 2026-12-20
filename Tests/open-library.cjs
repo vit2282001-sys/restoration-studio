@@ -1,0 +1,25 @@
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"../Resources"),ctx=vm.createContext({window:{},AbortController});
+vm.runInContext(fs.readFileSync(path.join(root,"open-library.js"),"utf8"),ctx);
+const lib=ctx.window.StudioOpenLibrary;
+assert.ok(lib.categories.some(x=>x.id==="pigments")&&lib.categories.some(x=>x.id==="methods"));
+assert.match(lib.queryFor(["pigments","methods"]),/OPEN_ACCESS:Y AND IN_EPMC:Y AND LICENSE:cc/);
+assert.throws(()=>lib.queryFor([]));
+assert.equal(lib.licenseFrom("CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"),"https://creativecommons.org/licenses/by/4.0/");
+assert.equal(lib.licenseFrom("Free to read, rights unclear"),null);
+assert.equal(lib.licenseFrom("https://creativecommons.org/licenses/by-nc-nd/4.0/"),null,"no unreviewed ND licence is accepted");
+assert.equal(lib.pdfUrl({fullTextUrlList:{fullTextUrl:[{documentStyle:"pdf",url:"https://publisher.example/a.pdf"}]}},"PMC1"),"https://publisher.example/a.pdf");
+assert.equal(lib.validPdf(Buffer.from("%PDF-1.7")) ,true);assert.equal(lib.validPdf(Buffer.from("not pdf")),false);
+const items=[{id:"PMC1",doi:"10.1/test"}];assert.equal(lib.duplicate(items,{id:"PMC1"}),items[0]);assert.equal(lib.duplicate(items,{id:"PMC2",doi:"10.1/test"}),items[0]);
+(async()=>{
+ const q=lib.createQueue(["first","second","third"]);let attempts=[];
+ await lib.run(q,async item=>{attempts.push(item);if(item==="first")throw Object.assign(Error("timeout"),{name:"AbortError"});return item});
+ assert.deepEqual(attempts,["first","second","third"],"one failed/aborted request does not terminate the queue");
+ assert.equal(q.index,3);assert.equal(q.errors.length,1);assert.equal(q.done.length,2);
+ const paused=lib.createQueue(["one","two"]);let resumeCount=0;
+ const task=lib.run(paused,async(item,signal)=>{if(item==="one"){await new Promise((resolve,reject)=>signal.addEventListener("abort",()=>reject(Object.assign(Error("paused"),{name:"AbortError"}))));}return item});
+ await Promise.resolve();lib.pause(paused);await task;assert.equal(paused.index,0);assert.equal(paused.paused,true);
+ await lib.run(paused,async item=>{resumeCount++;return item});
+ assert.equal(resumeCount,2);assert.equal(paused.index,2);assert.equal(paused.done.length,2);
+ console.log("Open-library: explicit CC allow-list, PDF validation, metadata dedupe, request timeout continuation and pause/resume passed");
+})().catch(e=>{console.error(e);process.exitCode=1});

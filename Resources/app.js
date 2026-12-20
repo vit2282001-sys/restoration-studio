@@ -21,6 +21,7 @@ function rawCall(action,payload={}){
 async function browserCall(action,p){
  if(action==="importSource")return chooseDocument();
  if(typeof indexedDB!=="undefined"&&["load","save"].includes(action))return portableRegistry(action,p.state);
+ if(typeof indexedDB!=="undefined"&&["templateLoad","templateSave","templateClear"].includes(action))return portableTemplate(action,p);
  if(action==="load"){const x=localStorage.getItem("restoration-studio-community-v1");return x?JSON.parse(x):null;}
 
  if(action==="save"){localStorage.setItem("restoration-studio-community-v1",JSON.stringify(p.state));return true;}
@@ -72,10 +73,11 @@ function header(eyebrow,title,subtitle,actions=""){
  return '<header class="header"><div><h2>'+esc(title)+'</h2>'+(show&&subtitle?'<p>'+esc(subtitle)+'</p>':"")+'</div><div class="actions">'+actions+'</div></header>';
 }
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
-function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);$("#sidebar").innerHTML=
- L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация<br>живописи</h1><small>Паспорта и документация</small></div></div>')+
- L('<div><span class="nav-label">Рабочее пространство</span><nav class="nav">')+navRow("overview","▤",L("Реестр паспортов"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("blank","▤",say("Шаблон Word","Word template"))+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("reference","▥",say("Материалы и библиотека","Materials & library"))+'</nav></div>'+
- L('<div class="side-docs"><span class="nav-label">Паспорта</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
+function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);
+ const section=(title,rows)=>L('<div class="nav-group"><span class="nav-label">'+title+'</span><nav class="nav">')+rows+'</nav></div>';
+ const work=navRow("overview","▤",say("Главная панель","Dashboard"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"));
+ return L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Restoration<br>Studio</h1><small>Research workspace</small></div></div>')+section(say("Рабочее пространство","Workspace"),work)+section(say("Материалы","Materials"),navRow("materials","◈",say("Каталог материалов","Materials catalogue")))+section(say("Научные исследования","Scientific research"),navRow("methods","⌕",say("Методы исследования","Research methods")))+section(say("Библиотека","Library"),navRow("library","▥",say("Научные публикации и PDF","Publications and PDFs")))+
+ L('<div class="side-docs"><span class="nav-label">Паспорта объектов</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
 function progressHTML(d){return '<div class="progress"><span style="width:'+progress(d)+'%"></span></div><span class="tiny muted">'+d.checks.filter(c=>c.done).length+' / '+d.checks.length+L(' проверок</span>');}
@@ -142,12 +144,13 @@ function renderDoc(d){
  L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
  '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
-function renderReference(){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы и библиотека","Materials and library"))+'" src="reference.html#'+language+"/"+theme+"/"+platform+'" loading="eager"></iframe>';}
+function renderReference(section="home"){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы, исследования и библиотека","Materials, research and library"))+'" src="reference.html#'+language+'/'+theme+'/'+platform+'/'+section+'" loading="eager"></iframe>'; }
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+
+ '<section class="panel" id="wordTemplateSettings"><div class="section-title"><h3>'+say("Шаблон Word","Word template")+'</h3></div><p class="muted">'+(formFile?say("Настроенный бланк автоматически применяется при экспорте паспорта.","The saved form is used automatically when exporting a report."):say("Настройте DOCX один раз. Файл и сопоставление полей сохраняются на этом устройстве.","Choose a DOCX once. The file and field mapping are saved on this device."))+'</p><div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn secondary")+button(say("Заменить шаблон","Replace template"),"configureTemplate","btn")+button(say("Удалить шаблон","Remove template"),"forgetForm","btn danger"):button(say("Настроить шаблон Word","Set up Word template"),"configureTemplate","btn primary"))+'</div></section>'+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
-function render(){renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(view==="reference")html=renderReference();else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;$("#main").classList?.toggle?.("reference-main",view==="reference");
+function render(){$("#sidebar").innerHTML=renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;$("#main").classList?.toggle?.("reference-main",["materials","methods","library"].includes(view));
  if(!native&&document.querySelectorAll){
 
   if(view==="settings"){
@@ -160,7 +163,7 @@ function nav(id){view=id;tab="issues";issueFilter="all";statusFilter="unresolved
 function modal(title,desc,fields,submit){
  const dialog=$("#modal");$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3>'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('<div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
  $("#cancelModal").onclick=()=>dialog.close();
- $("#modalForm").onsubmit=e=>{e.preventDefault();let fd=Object.fromEntries(new FormData(e.target).entries());try{if(submit(fd)!==false)dialog.close();}catch(err){toast(err.message);}};
+ $("#modalForm").onsubmit=async e=>{e.preventDefault();let fd=Object.fromEntries(new FormData(e.target).entries());try{if(await submit(fd)!==false)dialog.close();}catch(err){toast(err.message);}};
 }
 const field=(label,name,value="",type="text",required=false)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><input id="fld_'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?"required":"")+'></div>';
 const area=(label,name,value="",required=false)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><textarea id="fld_'+name+'" name="'+name+'" '+(required?"required":"")+'>'+esc(value)+'</textarea></div>';
@@ -261,9 +264,9 @@ async function doAction(a,el){
  if(a==="deskFull")return scanDesk(getDoc(assistantDoc));
  if(a==="deskDraft")return scanDesk(getDoc(),true);
  if(a==="autoForm")return autoForm(getDoc());
- if(a==="loadForm")return loadForm(getDoc());
- if(a==="mapForm")return mapForm(getDoc());
- if(a==="forgetForm"){formFile=null;render();return}
+ if(a==="loadForm"||a==="configureTemplate")return loadForm(null);
+ if(a==="mapForm")return mapForm(null);
+ if(a==="forgetForm"){if(!confirm(say("Удалить сохранённый шаблон Word с этого устройства?","Remove the saved Word template from this device?")))return;await call("templateClear");formFile=null;render();return}
  if(a==="offlineForm")return reviewPanel(getDoc());
  if(a==="onlineForm"&&native)return onlineDraft(getDoc());
  if(a==="wordForm")return exportDraft(getDoc());
@@ -272,14 +275,6 @@ async function doAction(a,el){
  if(a.startsWith("ed-"))return edAction(a.slice(3),el);
  switch(a){
  case "nav":
-  if(id==="blank"){
-   const card=getDoc();
-   if(card){tab="form";render();$(".tabs")?.scrollIntoView?.({block:"start"});}
-   if(!formFile)return loadForm(card);
-   return modal(say("Шаблон Word","Word template"),formFile.name,
-    '<select name="next"><option value="map">'+say("Сопоставить поля","Map fields")+'</option><option value="new">'+say("Создать паспорт","Create report")+'</option><option value="load">'+say("Заменить DOCX","Replace DOCX")+'</option></select>',
-    f=>setTimeout(()=>{if(f.next==="load")loadForm(card).catch(e=>toast(e.message));else if(f.next==="new")newDoc();else mapForm(card)},0));
-  }
   nav(id);break;
  case "allIssues":case "settings":case "assistant":nav(a);break;
  case "tab":tab=id;render();if(id==="form")$(".tabs")?.scrollIntoView?.({block:"start"});break;
@@ -527,8 +522,8 @@ function suggestions(d){
 function draftPanel(d){
  const suggested=suggestions(d);
  return '<section class="panel"><div class="section-title"><h3>'+say("Рабочий паспорт","Working report")+'</h3>'+chip([say("Черновик","Draft"),"amber"])+'</div><p class="note">'+
- say("Бланк доступен до закрытия приложения.","Template available for this session.")+'</p>'+
- '<div class="flex">'+button(say("Загрузить свой DOCX","Load DOCX"),"loadForm","btn primary")+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn")+button(say("Убрать бланк","Clear template"),"forgetForm","btn"):"")+'</div>'+
+ (formFile?say("Используется сохранённый бланк:","Saved template in use:"):say("Шаблон Word настраивается один раз в разделе «Настройки».","Set up the Word template once in Settings."))+'</p>'+
+ '<div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Настройки шаблона","Template settings"),"settings","btn secondary"):button(say("Открыть настройки","Open settings"),"settings","btn secondary"))+'</div>'+
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
  '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
@@ -701,7 +696,7 @@ async function loadForm(d){
  try{
  const parts=await unpackForm(file.bytes),{slots}=scanForm(parts);
  if(!slots.length)throw Error("Добавьте в Word метки {{Название}}, {{Автор}}, {{Год}} или пустые ячейки таблицы.");
- const selected={name:file.name,parts,slots,choices:slots.map(x=>x.guess)};
+ const selected={name:file.name,parts,slots,choices:slots.map(x=>x.guess),bytes:file.bytes};
  job.finish();mapForm(d,selected);
  }catch(e){job.finish("fail");throw e}
 }
@@ -709,8 +704,11 @@ function mapForm(d,tpl=formFile){
  if(!tpl)throw Error("Сначала выберите бланк DOCX.");
 
  const html=tpl.slots.map(({caption},i)=>'<label class="form-line">'+esc(caption)+'<select data-mapping="'+i+'" name="m'+i+'"><option value="">Оставить как есть</option>'+templateFields().map(([k,ru,en])=>'<option value="'+k+'" '+(tpl.choices[i]===k?"selected":"")+'>'+esc(say(ru,en))+'</option>').join("")+'</select><small id="sample'+i+'"></small></label>').join("");
- modal("Поля бланка · "+tpl.name,"Сверьте соответствия. Незаполненные значения оставят исходный текст на месте. Проверьте, что в бланке нет данных другой картины.",html,fd=>{
-  formFile=tpl;tpl.choices=tpl.slots.map((_,i)=>fd["m"+i]||"");render();if(!d)toast(say("Бланк загружен. Создайте или откройте паспорт.","Template ready. Create or open a report."));
+ modal("Поля бланка · "+tpl.name,"Сверьте соответствия. Незаполненные значения оставят исходный текст на месте. Проверьте, что в бланке нет данных другой картины.",html,async fd=>{
+  tpl.choices=tpl.slots.map((_,i)=>fd["m"+i]||"");const raw=tpl.bytes||new Uint8Array();let binary="";
+  for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
+  await call("templateSave",{name:tpl.name,data:btoa(binary),choices:tpl.choices});
+  formFile=tpl;render();if(!d)toast(say("Шаблон и сопоставление сохранены на этом устройстве.","Template and field mapping saved on this device."));
  });
  for(const el of document.querySelectorAll("[data-mapping]")){
   el.onchange=()=>$("#sample"+el.dataset.mapping).textContent=el.value&&d?valueFor(d,el.value).slice(0,120)||"Нет данных":"";
@@ -772,4 +770,5 @@ async function exportDraft(d){
  if(await call("export",{filename,text:btoa(raw),docx:true}))toast(L("Экспорт сохранён."));
 }
 
-(async()=>{try{await loadPreferences();let saved=await call("load");if(saved)state=validate(saved);ready=true;render();}catch(e){beginTask("load").finish("fail");$("#main").innerHTML=L('<div class="panel"><h2>Не удалось загрузить локальные данные</h2><p>')+esc(e.message)+L('</p><p>Файл не изменён. Сохраните его копию и при необходимости восстановите резервную копию.</p>')+button(L("Импорт JSON"),"importBackup","btn primary")+'</div>';$("#sidebar").innerHTML=L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация живописи</h1></div></div>');}})();
+async function restoreTemplate(){try{const item=await call("templateLoad");if(!item?.data||!item?.name)return;const bytes=Uint8Array.from(atob(item.data),c=>c.charCodeAt(0)),parts=await unpackForm(bytes),{slots}=scanForm(parts);if(!slots.length)throw Error("Сохранённый шаблон больше не распознаётся.");formFile={name:item.name,bytes,parts,slots,choices:Array.isArray(item.choices)?slots.map((_,i)=>String(item.choices[i]||"")):slots.map(x=>x.guess)};}catch(e){toast(say("Не удалось загрузить шаблон Word: ","Could not load Word template: ")+e.message)}}
+(async()=>{try{await loadPreferences();let saved=await call("load");if(saved)state=validate(saved);await restoreTemplate();ready=true;render();}catch(e){beginTask("load").finish("fail");$("#main").innerHTML=L('<div class="panel"><h2>Не удалось загрузить локальные данные</h2><p>')+esc(e.message)+L('</p><p>Файл не изменён. Сохраните его копию и при необходимости восстановите резервную копию.</p>')+button(L("Импорт JSON"),"importBackup","btn primary")+'</div>';$("#sidebar").innerHTML=L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация живописи</h1></div></div>');}})();

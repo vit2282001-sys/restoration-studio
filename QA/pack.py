@@ -15,4 +15,4 @@ def js(m):
  hashes.append("'sha256-"+base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()+"'")
  return '<script>'+code+'</script>'
 s=re.sub('<script src="(.*?)"></script>',js,s).replace("script-src 'self'","script-src "+" ".join(hashes))
-(root/"Restoration-Reference-2.5.0-Windows.html").write_text(s)
+(root/"Restoration-Reference-2.5.1-Windows.html").write_text(s)

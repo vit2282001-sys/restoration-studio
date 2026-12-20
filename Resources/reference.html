@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src https://commons.wikimedia.org https://pmc.ncbi.nlm.nih.gov https://www.ebi.ac.uk https://ru.wikipedia.org https://en.wikipedia.org https://ru.wikibooks.org https://en.wikibooks.org; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src https://commons.wikimedia.org https://pmc.ncbi.nlm.nih.gov https://www.ebi.ac.uk https://europepmc.org https://ru.wikipedia.org https://en.wikipedia.org https://ru.wikibooks.org https://en.wikibooks.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Справочник реставратора</title>
@@ -21,7 +21,7 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 #foot,.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .bar{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
 #outside{color:inherit}#tip{margin:15px 0 6px}#msg{color:var(--muted)}#clip{width:100%}
-@media(max-width:730px){#results{grid-template-columns:1fr}#library{padding:18px}article{padding:16px}}
+@media(max-width:850px){#results{grid-template-columns:minmax(0,1fr)}#library{width:100%;max-width:100%;min-width:0;padding:18px}article{padding:16px}#pdfTools{width:100%;min-width:0}#pdfTools>input:not([type=file]){flex:1 1 190px;width:0;min-width:0}#pdfTools>button{white-space:normal}#q{flex:1 1 0;width:0;min-width:0}}
 #reader{width:min(800px,92vw);max-width:92vw;max-height:88vh;overflow:auto;background:var(--surface);color:var(--ink);padding:22px;border:1px solid var(--line);border-radius:16px}
 #reader .top{display:grid;grid-template-columns:1fr auto;align-items:start}
 #reading pre{white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.65 Georgia,serif}
@@ -37,7 +37,7 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>
 <h1></h1>
-<div class="tabs" id="modes"><button class="tab active" id="publications"></button><button class="tab" id="words"></button><button class="tab" id="guides"></button><button class="tab" id="shelf"></button><button class="tab" id="pdfs"></button><button class="tab" id="materials"></button></div>
+<div class="tabs" id="modes"><button class="tab" id="publications"></button><button class="tab" id="research"></button><button class="tab" id="shelf"></button><button class="tab" id="pdfs"></button><button class="tab" id="materials"></button></div>
 <div id="pdfTools" class="row" hidden style="flex-wrap:wrap;margin:12px 0">
  <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
  <input id="pdfTitle" type="text" placeholder="Название документа">
@@ -47,7 +47,7 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
  <input id="pdfCategory" type="text" placeholder="Категория">
  <input id="pdfSource" type="url" placeholder="Прямая ссылка / DOI">
  <input id="pdfTags" type="text" placeholder="Ключевые слова">
- <button class="btn primary small" id="pdfImport">Добавить PDF на устройство</button>
+ <button class="btn primary small" id="pdfImport">Добавить PDF на устройство</button><button class="btn primary" id="openLibraryDownload">Загрузить открытую научную библиотеку</button>
  <button class="btn secondary small" id="pdfManifest">Экспортировать всю PDF-библиотеку (ZIP)</button>
  <input id="pdfManifestFile" type="file" accept="application/zip,.zip,application/json,.json" hidden><input id="pdfTextFile" type="file" accept="text/plain,.txt" hidden>
  <button class="btn secondary small" id="pdfRestore">Восстановить из ZIP / манифеста</button><span class="sub">Полнотекстовая индексация: macOS (PDFKit + OCR Vision), Windows (PDF.js для текстовых PDF); сканы требуют OCR.</span>
@@ -55,6 +55,7 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 </div>
 <div class="row"><input id="q" type="search" maxlength="160" autofocus><button class="btn secondary" id="clear"></button></div>
 <div class="tools" id="catalogTools"><select id="lang"></select><select id="kind"></select><select id="medium"></select><select id="topic"></select><select id="publisher"></select></div>
+<div class="row" id="researchTools" hidden style="margin:8px 0"><select id="methodGroup" aria-label="Группа методов"><option value="">Все группы методов</option></select><span class="sub">Инструментальные выводы требуют контекста, эталонов и сопоставления методов.</span></div>
 <div class="row" id="materialTools" hidden style="margin:8px 0"><select id="materialType" style="min-width:210px" aria-label="Категория справочника"><option value="">Все категории</option></select><select id="materialSort"><option value="chronology">Хронология: ранние → поздние</option><option value="reverse">Хронология: поздние → ранние</option><option value="name">По названию</option></select><span class="sub">Датировка ориентировочная; см. ограничения каждой карточки.</span></div>
 <div class="row" id="wikiTools" style="margin:8px 0"><button class="btn secondary small" id="wikiSearch">Искать в Wikipedia и Wikibooks</button><span class="sub" id="wikiStatus">Поиск по русским и английским разделам; загрузка текста — только по запросу.</span></div>
 <div id="wikiResults" aria-live="polite"></div>
@@ -66,5 +67,6 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <div id="results"></div>
 <div id="foot"><button class="btn" id="prev"></button><span id="page"></span><button class="btn" id="next"></button></div>
 </div>
-<script src="assistant.js"></script><script src="catalog.js"></script><script src="pdf-library.js"></script><script src="open-pdf-catalog.js"></script><script src="material-ui.js"></script><script src="materials-reference.js"></script><script src="materials-import.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog><dialog id="pdfViewer"><div class="pdf-viewer-head"><div><h2 id="pdfReadTitle"></h2><p id="pdfReadMeta" class="sub"></p></div><button class="btn small" id="pdfDismiss" aria-label="Закрыть">✕</button></div><div class="pdf-viewer-tools"><input id="pdfFind" type="search" placeholder="Искать в этом PDF"><button class="btn small" id="pdfFindNext">Найти далее</button><input id="pdfPage" type="number" min="1" value="1" aria-label="Страница"><button class="btn small" id="pdfBookmark">Добавить закладку</button><span id="pdfReadStatus" class="sub" role="status"></span></div><div id="pdfTextHits" class="pdf-hits" aria-live="polite"></div><iframe id="pdfFrame" title="PDF viewer"></iframe></dialog>
+<dialog id="openLibraryDialog"><div class="top"><div><span class="kicker">RESTORATION STUDIO · OPEN ACCESS</span><h2 id="openLibraryTitle">Загрузить открытую научную библиотеку</h2></div><button class="btn small" id="closeOpenLibrary">✕</button></div><p class="sub" id="openLibraryInfo">Каталог поиска Europe PMC. Записи без проверенной лицензии не загружаются.</p><div id="openSourceList" class="open-sources"></div><div id="openLibraryCategories" class="open-categories"></div><div class="row"><label class="sub">Максимум документов <select id="openLibraryLimit"><option>5</option><option selected>10</option><option>20</option></select></label><button class="btn secondary" id="updateOpenCatalog">Обновить каталог</button><button class="btn primary" id="startOpenDownload" disabled>Скачать выбранные PDF</button><button class="btn" id="pauseOpenDownload" hidden>Приостановить</button><button class="btn" id="resumeOpenDownload" hidden>Продолжить</button></div><p id="openLibraryStatus" class="sub" role="status"></p><div id="openLibraryResults" class="open-catalog-results"></div><p class="sub">Подключённый поиск: Europe PMC Open Access. DOAJ, CORE и OpenAlex здесь указаны как каталоги для поиска метаданных; приложение не трактует их записи как право на распространение PDF.</p></dialog>
+<script src="assistant.js"></script><script src="catalog.js"></script><script src="open-library.js"></script><script src="research-methods.js"></script><script src="pdf-library.js"></script><script src="open-pdf-catalog.js"></script><script src="material-ui.js"></script><script src="materials-reference.js"></script><script src="materials-import.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog><dialog id="pdfViewer"><div class="pdf-viewer-head"><div><h2 id="pdfReadTitle"></h2><p id="pdfReadMeta" class="sub"></p></div><button class="btn small" id="pdfDismiss" aria-label="Закрыть">✕</button></div><div class="pdf-viewer-tools"><input id="pdfFind" type="search" placeholder="Искать в этом PDF"><button class="btn small" id="pdfFindNext">Найти далее</button><input id="pdfPage" type="number" min="1" value="1" aria-label="Страница"><button class="btn small" id="pdfBookmark">Добавить закладку</button><span id="pdfReadStatus" class="sub" role="status"></span></div><div id="pdfTextHits" class="pdf-hits" aria-live="polite"></div><iframe id="pdfFrame" title="PDF viewer"></iframe></dialog>
 <script src="lexicon.js"></script><script src="search-core.js"></script><script type="module" src="pdf-search.js"></script><script src="reference.js"></script></body></html>

@@ -7,7 +7,7 @@ with sync_playwright() as pw:
  errors=[];requests=[]
  p.on('pageerror',lambda e: errors.append(str(e)))
  p.set_default_timeout(5000)
- p.goto((Path(__file__).resolve().parents[1] / 'Restoration-Reference-2.5.0-Windows.html').as_uri())
+ p.goto((Path(__file__).resolve().parents[1] / 'Restoration-Reference-2.5.1-Windows.html').as_uri())
  print('topics',p.evaluate('wikiQueue("all",["ru","en"],0,"wikipedia","").tasks.length'))
  p.get_by_text('Wikimedia · загрузить').click()
  assert 'Общая химия' in p.inner_text('#reader')

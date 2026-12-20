@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'Windows/electron/package.json'),'utf8'));
-assert.equal(pkg.version,'2.5.0');
+assert.equal(pkg.version,'2.5.1');
 assert.ok(pkg.devDependencies.electron&&pkg.devDependencies['electron-builder']);
 assert.ok(pkg.dependencies['pdfjs-dist']);
 assert.ok(pkg.scripts['dist:win'].includes('nsis')&&pkg.scripts['dist:win'].includes('portable'));
@@ -15,5 +15,5 @@ assert.match(html,/pdf-search\.js/);
 const workflow=fs.readFileSync(path.join(root,'.github/workflows/windows.yml'),'utf8');
 assert.match(workflow,/windows-latest/);assert.match(workflow,/npm run dist:win/);
 const local=fs.readFileSync(path.join(root,'Windows/Local.cjs'),'utf8');
-for(const file of ['materials-import.js','material-ui.js','pdf-library.js','open-pdf-catalog.js','pdf-search.js'])assert.ok(local.includes("'"+file+"'"),file+' served by browser mode');
+for(const file of ['materials-import.js','material-ui.js','pdf-library.js','open-pdf-catalog.js','pdf-search.js','open-library.js','research-methods.js'])assert.ok(local.includes("'"+file+"'"),file+' served by browser mode');
 console.log('Windows desktop packaging, security settings and PDF.js integration checks passed');

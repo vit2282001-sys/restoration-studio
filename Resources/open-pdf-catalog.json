@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Three complete publisher PDFs distributed under CC BY 4.0; textPages are offline search indexes extracted from included PDFs.",
+  "description": "Six complete publisher PDFs distributed under CC BY 4.0; open-pdf-catalog.js includes offline per-page text indexes extracted from the included PDFs.",
   "items": [
     {
       "id": "open-pdf-copper-greens-2019",
@@ -54,6 +54,60 @@
       "file": "open-pdfs/fioretti-2023-apulian-pigments.pdf",
       "size": 7879093,
       "sha256": "ca4f6980303446c8b6784dcc2fa56f99c03d0846b42c91089eadc38529470529",
+      "pageCount": 27
+    },
+    {
+      "id": "open-pdf-clerici-2023-xray-pigment-discoloration",
+      "filename": "clerici-et-al-2023-pigment-discoloration.pdf",
+      "title": "Multi-Scale X-ray Imaging of the Pigment Discoloration Processes Triggered by Chlorine Compounds in the Upper Basilica of Saint Francis of Assisi",
+      "author": "Ermanno Avranovich Clerici; Steven de Meyer; Frederik Vanmeert; Stijn Legrand; Letizia Monico; Costanza Miliani; Koen Janssens",
+      "year": 2023,
+      "publisher": "Molecules 28(16), MDPI, article 6106",
+      "category": "Пигменты · повреждение стенописи · synchrotron X-ray / XRF / XRD",
+      "sourceUrl": "https://www.mdpi.com/1420-3049/28/16/6106",
+      "publisherPdfUrl": "https://www.mdpi.com/1420-3049/28/16/6106/pdf?version=1692279839",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Исследование изменения исторических белых, синих и красных пигментов под воздействием хлорсодержащих соединений с применением многоуровневой синхротронной рентгеновской визуализации.",
+      "file": "open-pdfs/clerici-et-al-2023-pigment-discoloration.pdf",
+      "size": 12627014,
+      "sha256": "e4662246e93fddf75451626257448e2b5b9dd199a2e7a2442d0e9bb7904eae27",
+      "pageCount": 23
+    },
+    {
+      "id": "open-pdf-gueli-2024-red-pigment-identification",
+      "filename": "gueli-et-al-2024-red-pigment-raman.pdf",
+      "title": "Correlation of Visible Reflectance Spectrometry and Portable Raman Data for Red Pigment Identification",
+      "author": "Anna M. Gueli; Rosaria Galvagno; Adriana Incardona; Eleonora Pappalardo; Giuseppe Politi; Giuseppe Paladini; Giuseppe Stella",
+      "year": 2024,
+      "publisher": "Heritage 7(4), MDPI, pp. 2161–2175",
+      "category": "Красные пигменты · visible reflectance · Raman spectroscopy",
+      "sourceUrl": "https://www.mdpi.com/2571-9408/7/4/102",
+      "publisherPdfUrl": "https://www.mdpi.com/2571-9408/7/4/102/pdf",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Сопоставление отражательной спектрометрии и переносной Raman-спектроскопии для идентификации набора из 35 исторических красных пигментов и анализа настенной живописи.",
+      "file": "open-pdfs/gueli-et-al-2024-red-pigment-raman.pdf",
+      "size": 5088194,
+      "sha256": "aa5b693c5deaafccc554a1ab1d3944c6ef50c6df4914971645c9605f262acace",
+      "pageCount": 15
+    },
+    {
+      "id": "open-pdf-innocenti-2024-historical-pigment-raman-library",
+      "filename": "innocenti-et-al-2024-raman-pigments.pdf",
+      "title": "Historical Pigments and Paint Layers: Raman Spectral Library with 852 nm Excitation Laser",
+      "author": "Silvia Innocenti; Diego Quintero Balbas; Monica Galeotti; Andrea Cagnini; Simone Porcinai; Jana Striova",
+      "year": 2024,
+      "publisher": "Minerals 14(6), MDPI, article 557",
+      "category": "Исторические пигменты · Raman · спектральная библиотека",
+      "sourceUrl": "https://www.mdpi.com/2075-163X/14/6/557",
+      "publisherPdfUrl": "https://www.mdpi.com/2075-163X/14/6/557/pdf",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "summary": "Постраничный справочник Raman-спектров 32 пигментов, важных для изучения исторических художественных материалов и красочных слоёв.",
+      "file": "open-pdfs/innocenti-et-al-2024-raman-pigments.pdf",
+      "size": 18210806,
+      "sha256": "c175557e9e23ef32d32880b5d8602d076b73369580188d7a149265bd6ba4bca4",
       "pageCount": 27
     }
   ]

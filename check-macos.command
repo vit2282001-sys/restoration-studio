@@ -5,8 +5,9 @@ if [[ "$(uname -s)" != Darwin ]]; then echo "Нужна macOS 13 или нове
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 echo "Компиляция нативного теста импорта…"
-xcrun clang++ -std=c++17 -O2 App/WordBinary.cpp -o "$tmp/WordBinary"
-xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" App/SourceImporter.swift Tests/native-test.swift -o "$tmp/native-test"
+mkdir -p "$tmp/clang-cache" "$tmp/swift-cache"
+xcrun clang++ -std=c++17 -O2 -fmodules-cache-path="$tmp/clang-cache" App/WordBinary.cpp -o "$tmp/WordBinary"
+xcrun swiftc -module-cache-path "$tmp/swift-cache" -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" App/SourceImporter.swift Tests/native-test.swift -o "$tmp/native-test"
 echo "Проверка большого DOCX, полноты текста, UTF-8, привязки файла и RTF…"
 "$tmp/native-test"
 echo "Нативные тесты прошли. Для проверки Word откройте паспорт в приложении."
