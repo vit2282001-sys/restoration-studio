@@ -48,10 +48,11 @@ window.StudioEvidence = (() => {
   ["Прорыв","canvas tear","прорыв[а-я]*|разрыв[а-я]*|canvas tear"]
  ]);
  group("pigment",[
+  ["Смальта","smalt","смальт[аыеу]|смальтой|smalt"],["Сажа","lamp black","саж[аиуе]|сажей|lamp black"],["Индиго","indigo","индиго|indigo"],
   ["Пигменты","pigments","пигмент[а-я]*|pigments?"],["Киноварь","cinnabar","киновар(?:ь|и|ью|ях|ей|ям)|вермильон[а-я]*|cinnabar|vermili?lion|vermilion"],["Сульфид ртути(II)","mercury(II) sulfide","hgs|mercury[(]ii[)] sulfide"],
   ["Охра","ochre","охр[аеуы]|och(?:re|er)s?"],["Азурит","azurite","азурит[а-я]*|azurite"],["Малахит","malachite","малахит[а-я]*|malachite"],
   ["Медные зелёные","copper greens","медн[а-я]* зел[её]н[а-я]*|copper greens?|verdigris|ярь-медянк[а-я]*"],
-  ["Лазурит","lazurite","лазурит(?:а|ом|у|е|ы|ов)?|lazurite"],["Ультрамарин","ultramarine","ультрамарин[а-я]*|ultramarine"],["Свинцовые белила","lead white","свинцов[а-я]* белил[а-я]*|lead white|hydrocerussite"],
+  ["Лазурит","lazurite","лазурит(?:а|ом|у|е|ы|ов)?|lazurite"],["Ультрамарин","ultramarine","ультрамарин(?:а|у|е|ом|ы|ов)?|ultramarine"],["Свинцовые белила","lead white","свинцов[а-я]* белил[а-я]*|lead white|hydrocerussite"],
   ["Сурик (вид не указан)","","сурик[а-я]*"],["Свинцовый сурик","red lead","свинцов[а-я]* сурик[а-я]*|red lead|minium"],["Железный сурик","red iron oxide","железн[а-я]* сурик[а-я]*|red iron oxide"],["Берлинская лазурь","Prussian blue","берлинск[а-я]* лазур[а-я]*|prussian blue"]
  ]);
  group("technique",[
@@ -105,9 +106,9 @@ window.StudioEvidence = (() => {
  // A status describes this occurrence only. Do not copy a predicate across contrast,
  // paragraph boundaries, or coordinated clauses with independent predicates.
  const negative=/(?:^|[\s,])(?:не\s+(?:(?:был[аои]?|буд[еуа][тм]|удалось|следует|нужно|требуется|планируется)\s+){0,2}(?:заверш|провод|прове[слд]|выпол|потреб|требу|примен|использ|предусмотр|выяв|обнаруж|подтверж|установ|идентифиц|найд|делал|воспол|выяв|наблюд|зафикс|планир|укреп|расчищ|дублир|получ|удал|произв|сдела|отмеч|обнар|определ|содерж|удалос|обнаруж)|нет(?:\s|$)|отсутств|отказ(?:ались|аться)? от|исключен|без (?:их |признаков )?|необходимости в .{0,30}нет)|\b(?:no|not|never|without|absent)\b/iu;
- const uncertain=/предполож|предполага|по-видимому|возможн|вероят|гипотез|не исключ|под вопросом|мог(?:л[аио]?)? (?:быть|использ|явля)|может (?:быть|явля|содерж)|\b(?:may|might|possibly|probably|suspected)\b/iu;
+ const uncertain=/допускается,? что|допускают|можно предположить|предполож|предполага|по-видимому|возможн|вероят|гипотез|не исключ|под вопросом|мог(?:л[аио]?)? (?:быть|использ|явля)|может (?:быть|явля|содерж)|\b(?:may|might|possibly|probably|suspected)\b/iu;
  const plan=/запланир|планиру|намеч|предлага|предстои|предусмотр|будет|будут|рекоменд|решено|решили|решени[ея] (?:о |пров|вып|прибег)|необходимо\s+(?:полностью\s+)?\S+(?:ть|ти)(?:\s|$)|следует |подлежит|план работ|реставрационное задание|предполагается (?:пров|вып|сдел|примен)|\b(?:planned|will|proposed)\b/iu;
- const done=/выполнен|выполнил|проведен|провел|провели|проводил|производил|произведен|завершен|завершал|сделан|после (?:завершения |проведения |выполнения )?(?:\S+\s+){0,2}(?:пропитк|расчистк|укреплен|очистк|дублирован|тониров)|укреп(?:ил|лен(?!и))|пропит(?:ан|ал|ывал)|дублирова(?:н(?!и)|ли)|(?:за)?тонирова(?:н|ли)|восполн(?:ил|ен)|очищен|расчищен|удал(?:ен(?!и)|ил)|использова(?:л|н)|примен(?:ил|ен|ял)|\b(?:performed|carried out|completed)\b/iu;
+ const done=/завершил|закончил|осуществил|выполнен|выполнил|проведен|провел|провели|проводил|производил|произведен|завершен|завершал|сделан|после (?:завершения |проведения |выполнения )?(?:\S+\s+){0,2}(?:пропитк|расчистк|укреплен|очистк|дублирован|тониров)|укреп(?:ил|лен(?!и))|пропит(?:ан|ал|ывал)|дублирова(?:н(?!и)|ли)|(?:за)?тонирова(?:н|ли)|восполн(?:ил|ен)|очищен|расчищен|удал(?:ен(?!и)|ил)|использова(?:л|н)|примен(?:ил|ен|ял)|\b(?:performed|carried out|completed)\b/iu;
  const result=/выяв(?:лен(?!и)|ил)|установ(?:л|ил)|обнаруж(?:ен|ил)|идентифицирова(?:л|н)|определ(?:ен|ил)|подтверд|зафиксир|наблюда|име(?:ет|ют)|присутству|видны|отмечен|появил|образовал|показал|позволил|по результатам|\b(?:found|identified|detected|observed)\b/iu;
  const predicate=s=>[negative,uncertain,plan,done,result].some(r=>r.test(s));
  function context(text,start,end){
@@ -116,6 +117,7 @@ window.StudioEvidence = (() => {
   let right=text.slice(end,end+170).split(fence)[0];
   const join=/,\s*|\s+(?:и|and)\s+/iu;
   const localLeft=left.split(join).pop(),localRight=right.split(join)[0];
+  if(/(?:установить|проверить|выяснить|уточнить|определить),\s*(?:есть|использ|был|содерж|примен|присутств)/iu.test(left)&&plan.test(left))return (left+text.slice(start,end)+localRight).trim();
   const center=(localLeft+text.slice(start,end)+localRight).toLowerCase().replace(/ё/g,"е");
   if(predicate(center)){
    const prefix=left.slice(0,left.length-localLeft.length).replace(/ё/g,"е");
@@ -152,7 +154,9 @@ window.StudioEvidence = (() => {
     const trade=/торгов(?:ое|ым) назван|на этикетке|маркировк/iu.test(fragment);
     const status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
     const layer=[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
-    found.push({kind,end,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
+    if(label==="Пигменты"&&rules.some(r=>r.kind==="pigment"&&r.label!==label&&[...text.slice(end,end+50).matchAll(r.re)].some(m=>/^\s*$/u.test(text.slice(end,end+m.index)))))continue;
+    const period=/ранее|прежн|предыдущ|прошл[а-я]+ реставрац/iu.test(fragment)?"историческое упоминание":"период не установлен";
+    found.push({kind,end,period,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
    }
   }
   found.sort((a,b)=>a.start-b.start||b.end-a.end);
@@ -181,6 +185,33 @@ window.StudioEvidence = (() => {
  const ignored=/^(?:будет|были|этого|получен|выполн|провед|планир|результа|процесс|имеет|образец|использ|предпол|метод|исследован)/;
  function roots(value){
   return unique(norm(value.replace(/[\u00ad-]\s*\n/g,"")).split(" ").filter(w=>w.length>=4&&!ignored.test(w)).map(w=>w.slice(0,w.length>7?6:4)));
+ }
+ function passages(query,records){
+  const words=s=>norm(s).split(" ").filter(w=>w.length>3).map(w=>w.replace(/(?:иями|ами|ого|ому|ыми|ой|ая|ые|ов|ам|ах|ing|ed)$/u,""));
+  const keys=new Set(words(query).slice(0,64)),df=new Map(),rows=[];
+  if(keys.size<8)return [];
+  let total=0;
+  for(const record of records)for(const row of record.textPages||[]){
+   if(!row.page||row.ocr||!row.text)continue;
+   total++;
+   const tokens=words(row.text),counts=new Map();
+   for(const w of tokens)if(keys.has(w))counts.set(w,(counts.get(w)||0)+1);
+   for(const w of counts.keys())df.set(w,(df.get(w)||0)+1);
+   if(counts.size>=Math.max(6,keys.size*.36))rows.push({record,row,counts,len:tokens.length})
+  }
+  const best=new Map();
+  for(const {record,row,counts,len} of rows){
+   let score=0;
+   for(const [w,n] of counts)score+=Math.log((total+1)/(df.get(w)+.5))*n*2.2/(n+1.2*(.25+.75*len/300));
+   if(score<=(best.get(record)?.score||0))continue;
+   let quote="",max=0;
+   for(let i=0;i<row.text.length;i+=160){
+    const s=row.text.slice(i,i+360),n=new Set(words(s).filter(w=>keys.has(w))).size;
+    if(n>max){max=n;quote=s}
+   }
+   if(max>=5)best.set(record,{record,score,quote,page:row.page,type:"Сходный текст · стр. "+row.page,nearby:[...counts.keys()].slice(0,3),confirmation:"поисковое совпадение"})
+  }
+  return [...best.values()].sort((a,b)=>b.score-a.score)
  }
  function review(text,records) {
   const entities=extract(text);
@@ -242,6 +273,15 @@ window.StudioEvidence = (() => {
    const limit=entry.kind==="method"?"Сопоставьте режим измерения, эталон, матрицу и способ отбора пробы.":entry.kind==="operation"||entry.kind==="treatment"?"Сопоставьте состояние слоя, состав, концентрацию, длительность воздействия и результаты проб.":"Проверьте контекст упоминания, состав и состояние объекта, описанного в публикации.";
    for(const item of new Map(entries.map(x=>[x.status,x])).values())findings.push({entry:item,hit,limit,alternatives:[...new Set(options.map(h=>h.record))].filter(p=>p!==hit?.record).slice(0,4)});
   }
+  // Passage retrieval remains separate from findings and never changes their status.
+  if(text.length>=120){
+   const ranked=passages(text,records);
+   if(ranked.length){
+    const first=ranked[0];
+    const item={entry:{label:"Сходный текст",fragment:text.slice(0,420),status:"поисковое совпадение",layer:""},hit:first,alternatives:ranked.slice(1,5).map(x=>x.record),limit:"Проверьте контекст цитаты. Совпадение текста не является рекомендацией."};
+    findings.push(item);used.add(first.record);
+   }
+  }
   return {entities,findings,refs:[...used]};
  }
  function lines(report) {
@@ -272,5 +312,5 @@ window.StudioEvidence = (() => {
    studies:entities.filter(e=>e.kind==="method").slice(0,25).map(e=>e.fragment),
    references:unique(text.match(/10\.\d{4,9}\/[^\s,]+|https?:\/\/\S+|(?:^|\n)\s*\[\d+\][^\n]+/g)||[]).slice(0,50)};
  }
- return {labels,extract,keywords,review,lines,archive,norm,doi,source,citation,unique};
+ return {passages,labels,extract,keywords,review,lines,archive,norm,doi,source,citation,unique};
 })();

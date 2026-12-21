@@ -149,7 +149,7 @@ function renderReference(section="home"){const platform=native?"embedded-mac":"e
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+(window.StudioWorkspace?.settingsBlock()||"")+
  '<section class="panel" id="wordTemplateSettings"><div class="section-title"><h3>'+say("Шаблон Word","Word template")+'</h3></div><p class="muted">'+(formFile?say("Настроенный бланк автоматически применяется при экспорте паспорта.","The saved form is used automatically when exporting a report."):say("Настройте DOCX один раз. Файл и сопоставление полей сохраняются на этом устройстве.","Choose a DOCX once. The file and field mapping are saved on this device."))+'</p><div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn secondary")+button(say("Заменить шаблон","Replace template"),"configureTemplate","btn")+button(say("Удалить шаблон","Remove template"),"forgetForm","btn danger"):button(say("Настроить шаблон Word","Set up Word template"),"configureTemplate","btn primary"))+'</div></section>'+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
- L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
+ L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
 function render(){$("#sidebar").innerHTML=renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",["materials","methods","library"].includes(view));
@@ -292,6 +292,132 @@ async function showLabs(d){
   list.append(p)
  }
 }
+function zipCrc32(bytes){
+ let crc=0xffffffff;
+ for(const b of bytes){
+  crc^=b;
+  for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+ }
+ return (crc^0xffffffff)>>>0;
+}
+function zipJoin(parts){
+ const n=parts.reduce((a,b)=>a+b.length,0),out=new Uint8Array(n);let offset=0;
+ for(const p of parts){out.set(p,offset);offset+=p.length}
+ return out;
+}
+function zipPack(entries){
+ const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;
+ for(const entry of entries){
+  const name=enc.encode(entry.name),data=entry.data instanceof Uint8Array?entry.data:new Uint8Array(entry.data);
+  if(data.length>0xffffffff||offset>0xffffffff)throw Error("zip-size");
+  const crc=zipCrc32(data),lh=new Uint8Array(30+name.length),lv=new DataView(lh.buffer);
+  lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);
+  lv.setUint16(8,0,true);lv.setUint16(10,0,true);lv.setUint16(12,0,true);
+  lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);
+  lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);lh.set(name,30);
+  locals.push(lh,data);
+  const ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+  cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,0,true);
+  cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+  cv.setUint16(28,name.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);
+  cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);
+  ch.set(name,46);centrals.push(ch);offset+=lh.length+data.length;
+ }
+ const central=zipJoin(centrals),local=zipJoin(locals),end=new Uint8Array(22),v=new DataView(end.buffer);
+ v.setUint32(0,0x06054b50,true);v.setUint16(4,0,true);v.setUint16(6,0,true);
+ v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);
+ v.setUint32(12,central.length,true);v.setUint32(16,local.length,true);v.setUint16(20,0,true);
+ return zipJoin([local,central,end]);
+}
+function zipUnpack(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),dec=new TextDecoder();
+ let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){eocd=i;break}
+ if(eocd<0)throw Error("zip-eocd");
+ const count=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true),files=new Map();let p=centralOffset;
+ for(let i=0;i<count;i++){
+  if(view.getUint32(p,true)!==0x02014b50)throw Error("zip-central");
+  const method=view.getUint16(p+10,true),crc=view.getUint32(p+16,true),size=view.getUint32(p+20,true);
+  const nameLen=view.getUint16(p+28,true),extraLen=view.getUint16(p+30,true),commentLen=view.getUint16(p+32,true),localOffset=view.getUint32(p+42,true);
+  const name=dec.decode(bytes.slice(p+46,p+46+nameLen));
+  if(method!==0)throw Error("zip-compression");
+  if(view.getUint32(localOffset,true)!==0x04034b50)throw Error("zip-local");
+  const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true);
+  const dataStart=localOffset+30+localName+localExtra,data=bytes.slice(dataStart,dataStart+size);
+  if(data.length!==size||zipCrc32(data)!==crc)throw Error("zip-checksum");
+  files.set(name,data);p+=46+nameLen+extraLen+commentLen;
+ }
+ return files;
+}
+
+async function storeRows(db,name,rows){
+ try{return await new Promise((ok,fail)=>{
+  const tx=db.transaction(name,rows?"readwrite":"readonly"),s=tx.objectStore(name);
+  if(rows){for(const [k,v] of rows)s.keyPath?s.add(v):s.add(v,k)}
+  const keys=s.getAllKeys(),vals=s.getAll();
+  tx.oncomplete=()=>ok(keys.result.map((k,i)=>[k,vals.result[i]]));tx.onabort=()=>fail(tx.error)
+ })}finally{db.close()}
+}
+async function projectArchive(full){
+ const records=await storeRows(await portableDatabase(),"settings");
+ const entries=[];
+ const content={schema:"studio.workspace.1",projects:JSON.parse(JSON.stringify(state,portableField)),records,full};
+ for(const [k,rows] of records)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment){
+  const key="attachments/"+entries.length;
+  entries.push({name:key,data:row.attachment.bytes});row.attachment.bytes=key
+ }
+ if(full){
+  content.articles=await storeRows(await StudioResearchStore.pdfDatabase(),"articles");
+  const rows=await storeRows(await StudioResearchStore.pdfDatabase(),"pdfs");
+  for(const p of STUDIO_OPEN_PDF_CATALOG.filter(p=>p.managed)){
+   if(rows.some(([id,x])=>x.sha256===p.sha256&&x.blob))continue;
+   const {managed,localOnly,...meta}=p;
+   rows.push([p.id,{...meta,blob:new Blob([Uint8Array.from(atob(await rawCall("libraryFile",{hash:p.sha256})),x=>x.charCodeAt(0))],{type:"application/pdf"})}])
+  }
+  for(const [,p] of rows)if(p.blob){
+   const key="pdf/"+entries.length;entries.push({name:key,data:await p.blob.arrayBuffer()});p.blob=key
+  }
+  content.pdf=rows
+ }
+ entries.push({name:"workspace.json",data:new TextEncoder().encode(JSON.stringify(content))});
+ return zipPack(entries)
+}
+async function restoreProjects(bytes){
+ const files=zipUnpack(bytes),get=k=>{if(!files.has(k))throw Error("Неполная копия");return files.get(k)};
+ const data=JSON.parse(new TextDecoder().decode(get("workspace.json")),portableField);
+ if(data.schema!=="studio.workspace.1"||state.documents.length)throw Error("Для восстановления нужен пустой реестр и архив Studio");
+ const next=validate(data.projects);
+ const existing=new Map(await storeRows(await portableDatabase(),"settings"));
+ const settings=data.records.filter(([k])=>!existing.has(k));
+ if(data.records.some(([k])=>String(k).startsWith("research:lab:")&&existing.has(k)))throw Error("Конфликт исследований");
+ for(const [k,rows] of settings)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment)row.attachment.bytes=get(row.attachment.bytes).buffer;
+ if(data.full){
+  const used=await storeRows(await StudioResearchStore.pdfDatabase(),"pdfs");
+  if(used.length||(await storeRows(await StudioResearchStore.pdfDatabase(),"articles")).length)throw Error("Для полной копии требуется пустая PDF-библиотека");
+  for(const [id,p] of data.pdf){
+   if(id!==p.id)throw Error("Ошибка ID");
+   if(p.blob){
+    const raw=get(p.blob),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),b=>b.toString(16).padStart(2,"0")).join("");
+    if(!new TextDecoder().decode(raw.slice(0,512)).includes("%PDF-")||p.sha256&&hash!==p.sha256)throw Error("Повреждение PDF");
+    p.blob=new Blob([raw],{type:"application/pdf"})
+   }
+  }
+  await storeRows(await StudioResearchStore.pdfDatabase(),"pdfs",data.pdf);
+  if(data.articles)await storeRows(await StudioResearchStore.pdfDatabase(),"articles",data.articles)
+ }
+ await storeRows(await portableDatabase(),"settings",settings);
+ await call("save",{state:next});state=next;render()
+}
+if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
+ if(e.source!==$("#referenceFrame")?.contentWindow||e.data?.kind!=="link-study"||typeof e.data.citation!=="string")return;
+ if(!state.documents.length)return toast("Сначала создайте паспорт");
+ modal("Сохранить в исследованиях",e.data.citation.slice(0,150),selectField("Паспорт","doc",Object.fromEntries(state.documents.map(d=>[d.id,d.title])),"")+area("Заметка","comment",""),async f=>{
+  const d=getDoc(f.doc);if(!d)throw Error("Выберите паспорт");
+  await addLab(d,{title:"Публикация",source:e.data.citation.slice(0,4000),comment:f.comment,page:Number(e.data.page)||null,quote:String(e.data.quote||"").slice(0,4000)});toast("Публикация прикреплена")
+ })
+});
+
+
 async function doAction(a,el){
  if(a.startsWith("ri-"))return window.StudioWorkspace.handle(a.slice(3),el);
  if(a==="browseDesk"){session().draft="";return askDesk()}
@@ -335,6 +461,14 @@ async function doAction(a,el){
  case "askDoc":selectReport(d.id);break;
 
  case "exportReport":await exportFile(L("Реставрационные_паспорта.md"),report());break;
+ case "projectsZip":case "fullZip":{
+  const bytes=await projectArchive(a==="fullZip");
+  await call("export",{filename:a+".zip",binary:true,text:labEncode(bytes.buffer)});break
+ }
+ case "restoreZip":{
+  const input=document.createElement("input");input.type="file";input.accept=".zip";
+  input.onchange=async()=>{try{if(input.files[0]&&confirm("Восстановить в пустой профиль?"))await restoreProjects(new Uint8Array(await input.files[0].arrayBuffer()))}catch(err){toast(err.message)}};input.click();break
+ }
  case "exportBackup":await exportFile(L("Реставрация_резервная_копия.json"),JSON.stringify(state,portableField,2));break;
  case "importBackup":{if(edBusy||assistantBusy)throw Error(L("Сначала остановите проверку."));let res=await call("importBackup");if(!res)break;let s;try{s=validate(JSON.parse(res.text,portableField));}catch(e){beginTask("importBackup").finish("fail");throw e;}modal(L("Заменить реестр?"),L("Резервная копия содержит ")+s.documents.length+L(" паспортов. Текущие записи будут заменены; рекомендуем сначала экспортировать их."),"",()=>{state=s;edReset(null);sourceChunk=null;assistantExcerpt=null;ready=true;view="overview";assistantDoc="";sessions.clear();assistantNotice="";update();toast(L("Резервная копия восстановлена."));});break;}
  }
@@ -808,4 +942,4 @@ async function exportDraft(d){
 }
 
 async function restoreTemplate(){try{const item=await call("templateLoad");if(!item?.data||!item?.name)return;const bytes=Uint8Array.from(atob(item.data),c=>c.charCodeAt(0)),parts=await unpackForm(bytes),{slots}=scanForm(parts);if(!slots.length)throw Error("Сохранённый шаблон больше не распознаётся.");formFile={name:item.name,bytes,parts,slots,choices:Array.isArray(item.choices)?slots.map((_,i)=>String(item.choices[i]||"")):slots.map(x=>x.guess)};}catch(e){toast(say("Не удалось загрузить шаблон Word: ","Could not load Word template: ")+e.message)}}
-(async()=>{try{await loadPreferences();let saved=await call("load");if(saved)state=validate(saved);await restoreTemplate();ready=true;render();window.StudioWorkspace?.start().catch(e=>toast(e.message));}catch(e){beginTask("load").finish("fail");$("#main").innerHTML=L('<div class="panel"><h2>Не удалось загрузить локальные данные</h2><p>')+esc(e.message)+L('</p><p>Файл не изменён. Сохраните его копию и при необходимости восстановите резервную копию.</p>')+button(L("Импорт JSON"),"importBackup","btn primary")+'</div>';$("#sidebar").innerHTML=L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация живописи</h1></div></div>');}})();
+(async()=>{try{await loadPreferences();let saved=await call("load");if(saved)state=validate(saved);await restoreTemplate();if(native)try{await StudioLocal.loadManaged(rawCall)}catch(e){toast(e.message)}ready=true;render();window.StudioWorkspace?.start().catch(e=>toast(e.message));}catch(e){beginTask("load").finish("fail");$("#main").innerHTML=L('<div class="panel"><h2>Не удалось загрузить локальные данные</h2><p>')+esc(e.message)+L('</p><p>Файл не изменён. Сохраните его копию и при необходимости восстановите резервную копию.</p>')+button(L("Импорт JSON"),"importBackup","btn primary")+'</div>';$("#sidebar").innerHTML=L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Реставрация живописи</h1></div></div>');}})();

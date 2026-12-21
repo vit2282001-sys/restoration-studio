@@ -48,14 +48,34 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 #library #pdfTools .btn,#library #pdfTools summary{white-space:normal}
 #library #pdfStatus:empty{display:none}
 #results .pdf-card .pdf-cover{cursor:pointer}
+#library #results:has(.desk-layout){display:block}
+.desk-layout{display:flex;gap:12px;align-items:stretch;height:clamp(410px,64vh,940px);font-size:13px}
+.desk-layout aside,.d-mid{border:1px solid var(--line);border-radius:11px;padding:12px;overflow:auto;min-width:0}
+.desk-layout aside{width:21%;min-width:145px;max-width:31%;resize:horizontal;line-height:1.55;overflow-wrap:anywhere}
+.desk-layout .d-info{width:28%}
+.d-mid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:6px}
+.d-mid select{min-width:0;width:100%;font-size:12px}
+.d-list{grid-column:span 2;overflow:auto}
+.d-row{display:grid;text-align:left;background:none;color:inherit;width:100%;border:0;border-bottom:1px solid var(--line);padding:11px;gap:4px;cursor:pointer;font:inherit;line-height:1.4}
+.d-row span,.desk-layout small{opacity:.8;display:block;font-size:12px}
+.d-row.chosen,.d-row:hover{background:var(--accent2);box-shadow:inset 3px 0 #458679}
+.d-tree details{margin:8px 0}.d-tree details details{margin-left:10px;border-left:1px solid var(--line);padding-left:6px}
+.d-tree summary,.d-info summary{cursor:pointer}
+.d-info img{max-height:160px;max-width:100%;box-shadow:0 3px 10px #0002}
+.d-info .btn{margin:3px}.desk-layout h3{margin:6px 0 12px;font-size:16px}
+@media(max-width:720px){.desk-layout{display:block;height:auto}.desk-layout aside{width:100%!important;max-width:none;max-height:240px}.d-mid{height:400px}}
+.desk-mode #library h1{font-size:26px;margin:6px 0}.desk-mode #pdfTools #pdfStatus:empty{display:none}
+.desk-mode #pdfTools #localInfo:empty{display:none}.desk-mode #pdfTools{gap:6px}
+.desk-mode #results .d-info .pdf-card{display:flex;width:auto}
+.desk-mode #results .d-row{font-size:13px}
 </style></head>
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>
 <h1></h1>
 <div class="tabs" id="modes"><button class="tab" id="publications"></button><button class="tab" id="research"></button><button class="tab" id="shelf"></button><button class="tab" id="pdfs"></button><button class="tab" id="materials"></button></div>
 <div id="pdfTools" class="row" hidden style="flex-wrap:wrap;margin:12px 0">
- <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
- <select id="pdfScope" aria-label="Коллекция"><option value="all">Все PDF</option><option value="ru">Отечественные и русскоязычные</option><option value="personal">Личные PDF</option><option value="sources">У издателей · ссылки</option><option value="missing">Записи без файла</option><option value="saved">Сохранённые ссылки</option></select>
+ <button class="btn small" id="deskToggle">Каталог и PDF</button><input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
+ <select id="pdfScope" aria-label="Коллекция"><option value="desk">Сводный каталог</option><option value="all">Все PDF</option><option value="ru">Отечественные и русскоязычные</option><option value="personal">Личные PDF</option><option value="sources">У издателей · ссылки</option><option value="missing">Записи без файла</option><option value="saved">Сохранённые ссылки</option></select>
  <select id="pdfGroup" aria-label="Издание или организация"></select>
  <select id="pdfTopic" aria-label="Раздел"></select>
  <select id="pdfView" aria-label="Вид библиотеки"><option value="visual">С обложками</option><option value="compact">Краткий список</option></select>
@@ -88,5 +108,5 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <div id="foot"><button class="btn" id="prev"></button><span id="page"></span><button class="btn" id="next"></button></div>
 </div>
 <dialog id="openLibraryDialog"><div class="top"><div><span class="kicker">RESTORATION STUDIO · OPEN ACCESS</span><h2 id="openLibraryTitle">Загрузить открытую научную библиотеку</h2></div><button class="btn small" id="closeOpenLibrary">✕</button></div><p class="sub" id="openLibraryInfo">Каталог поиска Europe PMC. Записи без проверенной лицензии не загружаются.</p><div id="openSourceList" class="open-sources"></div><div id="openLibraryCategories" class="open-categories"></div><div class="row"><label class="sub">Максимум документов <select id="openLibraryLimit"><option>5</option><option selected>10</option><option>20</option></select></label><button class="btn secondary" id="updateOpenCatalog">Обновить каталог</button><button class="btn primary" id="startOpenDownload" disabled>Скачать выбранные PDF</button><button class="btn" id="pauseOpenDownload" hidden>Приостановить</button><button class="btn" id="resumeOpenDownload" hidden>Продолжить</button></div><p id="openLibraryStatus" class="sub" role="status"></p><div id="openLibraryResults" class="open-catalog-results"></div><p id="openFoot" class="sub">Подключённый поиск: Europe PMC Open Access. DOAJ, CORE и OpenAlex здесь указаны как каталоги для поиска метаданных; приложение не трактует их записи как право на распространение PDF.</p></dialog>
-<script src="portable.js"></script><script src="research-store.js"></script><script src="evidence.js"></script><script src="scholar.js"></script><script src="domestic.js"></script><script src="assistant.js"></script><script src="catalog.js"></script><script src="open-library.js"></script><script src="research-methods.js"></script><script src="pdf-library.js"></script><script src="open-pdf-catalog.js"></script><script src="local-reader.js"></script><script src="material-ui.js"></script><script src="materials-reference.js"></script><script src="materials-import.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog><dialog id="pdfViewer"><div class="pdf-viewer-head"><div><h2 id="pdfReadTitle"></h2><p id="pdfReadMeta" class="sub"></p></div><button class="btn small" id="pdfDismiss" aria-label="Закрыть">✕</button></div><div class="pdf-viewer-tools"><input id="pdfFind" type="search" placeholder="Искать в этом PDF"><button class="btn small" id="pdfFindNext">Найти далее</button><input id="pdfPage" type="number" min="1" value="1" aria-label="Страница"><button class="btn small" id="pdfBookmark">Добавить закладку</button><span id="pdfReadStatus" class="sub" role="status"></span></div><div id="pdfTextHits" class="pdf-hits" aria-live="polite"></div><iframe id="pdfFrame" title="PDF viewer"></iframe></dialog>
+<script src="portable.js"></script><script src="research-store.js"></script><script src="evidence.js"></script><script src="scholar.js"></script><script src="domestic.js"></script><script src="assistant.js"></script><script src="catalog.js"></script><script src="open-library.js"></script><script src="research-methods.js"></script><script src="pdf-library.js"></script><script src="open-pdf-catalog.js"></script><script src="local-reader.js"></script><script src="material-ui.js"></script><script src="materials-reference.js"></script><script src="materials-import.js"></script><dialog id="reader"><div class="top"><strong id="readTitle"></strong><button class="btn small" id="dismiss">✕</button></div><div id="reading"></div></dialog><dialog id="pdfViewer"><div class="pdf-viewer-head"><div><h2 id="pdfReadTitle"></h2><p id="pdfReadMeta" class="sub"></p></div><button class="btn small" id="pdfDismiss" aria-label="Закрыть">✕</button></div><div class="pdf-viewer-tools"><input id="pdfFind" type="search" placeholder="Искать в этом PDF"><button class="btn small" id="pdfFindNext">Найти далее</button><input id="pdfPage" type="number" min="1" value="1" aria-label="Страница"><button class="btn small" id="readerNote">Заметка</button><button class="btn small" id="readerLink">К паспорту</button><button class="btn small" id="pdfBookmark">Добавить закладку</button><span id="pdfReadStatus" class="sub" role="status"></span></div><div id="pdfTextHits" class="pdf-hits" aria-live="polite"></div><iframe id="pdfFrame" title="PDF viewer"></iframe></dialog>
 <script src="lexicon.js"></script><script src="search-core.js"></script><script type="module" src="pdf-search.js"></script><script src="reference.js"></script></body></html>

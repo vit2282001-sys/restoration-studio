@@ -113,6 +113,8 @@ def test(tmp, pw):
         print('Live review',p.inner_text('#ri-network'),flush=True)
     nav('library')
     f = p.frame_locator('#referenceFrame')
+    expect(f.locator('.d-row').first).to_be_visible()
+    f.locator('#pdfScope').select_option('all')
     expect(f.locator('.pdf-card')).to_have_count(22)
     f.locator('#pdfScope').select_option('ru')
     expect(f.locator('.pdf-card')).to_have_count(16)
@@ -157,6 +159,7 @@ def test(tmp, pw):
     assert not p.is_checked('#ri-auto')
     if live:
         nav('library')
+        p.frame_locator('#referenceFrame').locator('#pdfScope').select_option('all')
         expect(p.frame_locator('#referenceFrame').locator('.pdf-card')).to_have_count(23)
     # Exercise upgrade and daily scheduling in this temporary profile only.
     p.goto(url+'reference.html')
@@ -204,6 +207,8 @@ def test(tmp, pw):
     print("Missed check, same-day restart, clear profile, remove index, preserved PDF/history/bookmarks OK")
     p.goto((root/'Restoration-Reference-2.7.0-Windows.html').as_uri())
     p.click('#pdfs')
+    p.wait_for_selector('.d-row')
+    p.select_option('#pdfScope','all')
     p.wait_for_selector('.pdf-card')
     wait_for(lambda:p.locator('.pdf-cover img').first.evaluate('x=>x.naturalHeight>0'))
     print('Restart and standalone OK',errors,flush=True)

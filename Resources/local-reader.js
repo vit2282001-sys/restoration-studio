@@ -27,6 +27,21 @@
   p.verification=status;
   p.reviewHistory=[{status,date:p.lastChecked||null,sources:[p.sourceUrl,p.doi].filter(Boolean),scope:"Метаданные и доступность"}];
  }
+ let loading;
+ L.loadManaged=request=>loading||=(async()=>{
+  const text=await request("libraryCatalog");if(!text)return;
+  const data=JSON.parse(text),known=new Set(STUDIO_OPEN_PDF_CATALOG.map(x=>x.sha256));
+  for(const p of data.items){
+   if(!/^[a-f0-9]{64}$/.test(p.sha256)||!p.managed||p.textPages.length!==p.indexedPageCount)throw Error("Некорректный локальный индекс");
+   if(known.has(p.sha256))continue;
+   known.add(p.sha256);STUDIO_OPEN_PDF_CATALOG.push(p)
+  }
+  for(const p of data.links){
+   if(p.expectedSha256)withHash.set(p.expectedSha256,p);
+   L.links.push(p);STUDIO_RU_LINKS.push(p)
+  }
+  window.STUDIO_DOMESTIC=STUDIO_DOMESTIC.filter(p=>!known.has(p.sha256))
+ })();
  let promise,ready=!L.items.length;
  L.attach=pages=>{
   for(const p of L.items){

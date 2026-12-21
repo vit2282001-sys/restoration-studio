@@ -40,12 +40,14 @@
   try{
    while(queue.index<queue.items.length&&!queue.paused){
     const index=queue.index,item=queue.items[index],controller=new AbortController();queue.controller=controller;
+    if(window.StudioResearchStore)await StudioResearchStore.put("pendingPDF",queue.items.slice(index).map(x=>x.id));
     try{const result=await worker(item,controller.signal,queue);queue.done.push({item,result});queue.index=index+1}
     catch(error){
      if(queue.paused&&error?.name==="AbortError")break;
      queue.errors.push({item,error:String(error?.message||error)});queue.index=index+1;
     }finally{if(queue.controller===controller)queue.controller=null}
    }
+   if(window.StudioResearchStore&&queue.index===queue.items.length)await StudioResearchStore.remove("pendingPDF");
   }finally{queue.running=false;queue.controller=null}
   return queue;
  }

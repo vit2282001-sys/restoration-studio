@@ -50,3 +50,7 @@ python3 QA/audit_pdf.py catalog-export.json Resources pdf-audit.csv
 ## Повторная проверка 2.7.0
 
 29 методик, пять статусов, 109 карточек. См. [методики](METHODS-AUDIT.md), [испытания](VALIDATION-REPORT.md) и [ограничения](KNOWN-LIMITATIONS.md).
+
+## Unified Scientific Workspace
+
+Для длинных текстов введено отдельное сравнение фрагментов с частотным взвешиванием. OCR исключён. Результат поиска не доказывает тождество состава. Источники и региональная хронология требуют дополнительной сверки. См. VALIDATION-REPORT.md.

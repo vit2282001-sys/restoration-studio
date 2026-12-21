@@ -71,8 +71,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#reader').close();
         document.querySelector('#pdfs').click();
         if (!document.querySelector('#openLibraryDownload') || !document.querySelector('#domesticDownload')) return 'open-library-unavailable';
+        document.querySelector("#pdfScope").value = "all";
         await renderPdfLibrary();
-        if (STUDIO_OPEN_PDF_CATALOG.length !== 22 + StudioLocal.items.length || document.querySelectorAll('.pdf-card').length !== Math.min(24, STUDIO_OPEN_PDF_CATALOG.length)) return 'pdf-library-count';
+        if (STUDIO_OPEN_PDF_CATALOG.length !== 22 + StudioLocal.items.length + STUDIO_OPEN_PDF_CATALOG.filter(p=>p.managed).length || document.querySelectorAll('.pdf-card').length !== Math.min(24, STUDIO_OPEN_PDF_CATALOG.length)) return 'pdf-library-count';
         if (!document.querySelector('.pdf-cover img')) return 'preview-unavailable';
         await StudioLocal.ensure();
         if (!StudioLocal.items.every(x=>x.textPages.length===x.indexedPageCount)) return 'local-index';
@@ -80,6 +81,13 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         await pdfOpen({...first,bundled:true});
         if (!document.querySelector('#pdfViewer').open || !document.querySelector('#pdfFrame').src.includes(first.filename)) return 'local-pdf';
         document.querySelector('#pdfDismiss').click();
+        if (\(CommandLine.arguments.contains("--test-migration") ? "true" : "false")) {
+          const userItems=STUDIO_OPEN_PDF_CATALOG.filter(x=>x.managed);
+          if(userItems.length!==162)return 'migration-count';
+          await pdfOpen({...userItems[0],bundled:true});
+          if(!document.querySelector('#pdfFrame').src.startsWith('blob:'))return 'migration-read';
+          document.querySelector('#pdfDismiss').click();
+        }
         const review = StudioEvidence.review('Raman, киноварь', STUDIO_OPEN_PDF_CATALOG);
         if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
         await StudioResearchStore.put('qa', 'ok');
@@ -253,6 +261,29 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
+            case "libraryCatalog", "libraryFile":
+                let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
+                if (testingReference && !CommandLine.arguments.contains("--test-migration")) || !FileManager.default.fileExists(atPath:root.path) {
+                    reply(id,.success("")); return
+                }
+                let catalog = action == "libraryCatalog"
+                let hash = payload["hash"] as? String ?? ""
+                guard catalog || (hash.count == 64 && hash.allSatisfy({ $0.isHexDigit })) else {
+                    throw StudioError.message("Неверный идентификатор PDF")
+                }
+                let url = root.appendingPathComponent(catalog ? "catalog.json" : hash + ".pdf")
+                DispatchQueue.global(qos:.userInitiated).async {
+                    do {
+                        let data = try Data(contentsOf:url)
+                        if !catalog {
+                            let digest = SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined()
+                            guard digest == hash, data.starts(with:Data("%PDF-".utf8)) else {
+                                throw StudioError.message("Повреждён локальный PDF")
+                            }
+                        }
+                        self.reply(id,.success(catalog ? String(decoding:data,as:UTF8.self) : data.base64EncodedString()))
+                    } catch { self.reply(id,.failure(error)) }
+                }
             case "domesticPDF":
                 let key = try str(payload, "id")
                 let url: URL, maxBytes: Int
