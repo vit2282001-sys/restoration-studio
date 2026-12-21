@@ -7,7 +7,7 @@ window.StudioWorkspace=(()=>{
  let docId="",draft="",report=null,remote=[],networkInfo="",category="all",day="",fileStage="finished",importing=false,importInfo="";
  const link=(url,title)=>/^https:\/\//.test(url)?'<a class="link" rel="noopener noreferrer" target="_blank" href="'+esc(url)+'">'+esc(title)+' ↗</a>':"";
  const action=(id,label,primary=false,value="")=>button(label,"ri-"+id,primary?"btn primary":"btn small",'data-key="'+esc(value)+'"');
- const banner=(name,summary,tools="")=>'<header class="ri-head"><div><small>RESTORATION STUDIO 2.6.0　 /　 RESEARCH INTELLIGENCE</small><h2>'+name+'</h2><p>'+esc(summary)+'</p></div><div class="flex">'+tools+'</div></header>';
+ const banner=(name,summary,tools="")=>'<header class="ri-head"><div><small>RESTORATION STUDIO 2.7.0　 /　 SCIENTIFIC VALIDATION</small><h2>'+name+'</h2><p>'+esc(summary)+'</p></div><div class="flex">'+tools+'</div></header>';
  const tags=xs=>xs.map(t=>'<span class="ri-tag">'+esc(t)+'</span>').join("");
  const page=body=>'<div class="ri">'+body+'</div>';
  const fieldList=(name,label,placeholder)=>'<label>'+label+'<input id="ri-'+name+'" maxlength="600" placeholder="'+placeholder+'" value="'+esc(profile[name].join(", "))+'"></label>';
@@ -30,7 +30,7 @@ window.StudioWorkspace=(()=>{
     tags(terms)+(headings.length?'<p>'+esc(headings.join(" · "))+'</p>':"")+'</details>';
  }
  function settingsBlock(){
-  return '<section class="panel ri"><h3>Research Intelligence</h3><div class="flex">'+button("Профессиональный профиль","nav","btn",'data-id="profile"')+button("Архив паспортов","nav","btn",'data-id="archive"')+'</div>'+
+  return '<section class="panel ri"><h3>Scientific Validation</h3><div class="flex">'+button("Профессиональный профиль","nav","btn",'data-id="profile"')+button("Архив паспортов","nav","btn",'data-id="archive"')+'</div>'+
    '<details><summary>Доступ к научным каталогам</summary><p>Ключи и контактный адрес используются только до закрытия окна. Адрес передаётся Unpaywall по кнопке проверки DOI.</p><div class="ri-grid">'+
    [["openalex","OpenAlex · ключ по желанию"],["core","CORE · ключ API"],["email","Unpaywall · email"]].map(([key,title])=>'<label>'+title+'<input type="'+(key==="email"?"email":"password")+'" autocomplete="off" id="key-'+key+'" placeholder="'+(S.credentials[key]?"Задан для сеанса":"Не задан")+'"></label>').join("")+'</div><div class="flex">'+action("keys","Применить для сеанса")+action("forgetKeys","Забыть ключи")+'</div></details></section>';
  }
@@ -96,21 +96,22 @@ window.StudioWorkspace=(()=>{
   const fields='<section class="panel"><select id="ri-doc" aria-label="Паспорт"><option value="">Вставить текст для проверки</option>'+state.documents.map(d=>'<option value="'+esc(d.id)+'" '+(docId===d.id?"selected":"")+'>'+esc(d.title)+'</option>').join("")+'</select>'+
     '<textarea id="ri-text" rows="5" placeholder="Описание объекта, повреждения, исследования и выполненные работы">'+esc(draft)+'</textarea>'+
     (source&&archiveFor(source)?'<p>Показано начало большого документа. '+action("whole","Прочитать все части")+'</p>':"")+
-    '<div class="flex">'+action("review","Сверить с библиотекой",true)+action("read","Открыть файл")+(report?action("export","Скачать Word"):"")+'</div></section>';
+    '<div class="flex">'+action("review","Сверить с библиотекой",true)+action("read","Открыть файл")+(report?action("export","Скачать рецензию в формате Word"):"")+'</div></section>';
   let result="";
   if(report){
    const lines=E.lines(report);
-   result='<section class="panel"><div class="section-title"><h3>Распознано в паспорте</h3><span class="muted">Источников с совпадениями · '+report.refs.length+'</span></div>'+
+   result='<section class="panel"><div class="section-title"><h3>Распознано в паспорте</h3><span class="muted">Источников с найденными терминами · '+report.refs.length+'</span></div>'+
     lines.slice(2,2+new Set(report.entities.map(x=>x.kind)).size).map(x=>'<p>'+esc(x)+'</p>').join("")+
     (report.entities.some(x=>x.kind==="operation")?'<p>'+esc(lines.find(x=>x.startsWith("В порядке"))||"")+'</p>':"")+
-    '<p class="ri-warning">'+(report.refs.length?"":"Подтверждающих исследований в доступных текстах не найдено. ")+'Совпадение терминов не подтверждает безопасность или применимость вмешательства.</p>'+
+    '<p class="ri-warning">'+(report.refs.length?"":"В доступных текстах совпадений по выбранным терминам не найдено. ")+'Совпадение терминов не подтверждает безопасность или применимость вмешательства.</p>'+
     '<div class="flex">'+action("online","Искать в научных каталогах")+'<span class="muted">Запрос · art conservation '+esc(E.keywords(report.entities).slice(0,2).join(" "))+'</span></div><p id="ri-network" role="status">'+esc(networkInfo)+'</p></section>'+
-    report.findings.map(({entry,hit,limit})=>'<article class="panel ri-result"><h3>'+esc(entry.label)+'</h3><small>ПАСПОРТ</small><p>'+esc(entry.fragment)+'</p>'+
-      (hit?'<small>'+esc(hit.type)+'</small><blockquote>'+esc(hit.quote)+'</blockquote><b>'+esc(hit.record.title)+'</b><p class="muted">'+esc([hit.record.author,hit.record.publisher,hit.record.year,E.doi(hit.record.doi)].filter(Boolean).join(" · "))+' '+link(E.source(hit.record),"Оригинал")+'</p><p><strong>Предположение программы</strong> · в отрывке совпали '+esc(hit.nearby.join(", "))+' · уверенность '+hit.confidence+'</p>':'<p>Подтверждающих исследований по этому термину не найдено.</p>')+
-      '<p><strong>Ограничение</strong> · состав и условия конкретного объекта могут отличаться от исследования.</p><p><strong>Рекомендация</strong> · '+limit+'</p></article>').join("")+
+    report.findings.map(({entry,hit,limit,alternatives})=>'<article class="panel ri-result"><h3>'+esc(entry.label)+" · "+esc(entry.status)+'</h3><small>ПАСПОРТ</small><p>'+esc(entry.fragment)+'</p>'+
+      (hit?'<small>'+esc(hit.type)+'</small><blockquote>'+esc(hit.quote)+'</blockquote><b>'+esc(hit.record.title)+'</b><p class="muted">'+esc([hit.record.author,hit.record.publisher,hit.record.year,E.doi(hit.record.doi)].filter(Boolean).join(" · "))+' '+link(E.source(hit.record),"Оригинал")+'</p><p><strong>Совпадение по терминам</strong> · '+esc(hit.nearby.join(", "))+' · уверенность '+hit.confidence+'</p>':'<p>В доступных текстах совпадений по этому термину не найдено.</p>')+
+      '<p><strong>Ограничение</strong> · материалы объекта и условия обработки могут отличаться от описанных в публикации.</p><p><strong>Рекомендация</strong> · '+esc(limit)+'</p>'+
+      (alternatives?.length?'<details><summary>Другие совпадения · '+alternatives.length+'</summary>'+alternatives.map(p=>'<p>'+link(E.source(p),p.title)+' '+esc(p.year||"")+'</p>').join("")+'</details>':"")+'</article>' ).join("")+
     (remote.length?'<h3>Результаты каталогов · '+remote.length+'</h3>'+remote.map(p=>publication({p,why:["Поиск по терминам паспорта"]})).join(""):"");
   }
-  return page(banner("Научное рецензирование","Сверка с полными текстами на устройстве. Для внешнего поиска передаются только термины из словаря.")+fields+result);
+  return page(banner("Научное рецензирование","Поиск терминов в доступном тексте PDF. Страницы с пометкой OCR не используются для цитат. Для внешнего поиска передаются только термины из словаря.")+fields+result);
  }
  function word(){
   const xml=s=>esc(s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,""));
@@ -127,17 +128,17 @@ window.StudioWorkspace=(()=>{
    '<p class="muted">'+esc([p.author||"Автор не указан",p.doi&&"DOI "+p.doi].filter(Boolean).join(" · "))+'</p>'+
    '<p>'+esc(p.abstract?"По аннотации · "+p.abstract.slice(0,440)+(p.abstract.length>440?"…":""):p.summary||"Аннотация не предоставлена. Доступно библиографическое описание.")+'</p>'+
    tags(E.unique([p.category,...E.extract([p.title,p.abstract].join(" ")).map(x=>x.label)].filter(Boolean)).slice(0,5))+
-   '<p class="muted">'+esc(why.join(" · "))+'</p><div class="flex">'+link(p.sourceUrl,"Оригинал")+action("bookmark",has?"Убрать из сохранённых":"В библиотеку · сохранить ссылку",false,key)+
+   '<p class="muted">'+esc(why.join(" · "))+'</p><div class="flex">'+link(p.sourceUrl,"Оригинал")+action("bookmark",has?"Убрать из сохранённых":"Сохранить ссылку",false,key)+
    (p.doi&&S.credentials.email?action("oa","Проверить Unpaywall",false,key):"")+
-   '<span class="muted">'+(p.fullTextStatus==="bundled"?"PDF в комплекте":p.fullTextStatus==="on-request"?"PDF по запросу":p.oa?"Открытый доступ по данным каталога · PDF не загружен":"Доступ к полному тексту не подтверждён")+'</span></div></article>';
+   '<span class="muted">'+(p.localOnly?"PDF на этом Mac":p.availability?esc(p.availability):p.fullTextStatus==="bundled"?"PDF в комплекте":p.fullTextStatus==="on-request"?"PDF по запросу":p.oa?"Открытый доступ по данным каталога · PDF не загружен":"Доступ к полному тексту не подтверждён")+'</span></div></article>';
  }
  const domestic=()=>[...STUDIO_OPEN_PDF_CATALOG.filter(p=>p.domestic),...STUDIO_DOMESTIC,...STUDIO_RU_LINKS];
- const cleanLink=({textPages,preview,file,...p})=>p;
+ const cleanLink=({textPages,preview,file,contents,...p})=>p;
  function monitorPage(){
   const categories={all:"Все публикации",recommended:"По специализации",recent:"Новые публикации",ru:"Отечественные",world:"Международные",materials:"Материалы и технологии",methods:"Аналитические методы",diagnosis:"Диагностика",projects:"Мои проекты",saved:"Сохранённые"};
   const digest=monitor.history.find(x=>x.day===day);
   const local=[...STUDIO_OPEN_PDF_CATALOG,...STUDIO_DOMESTIC,...STUDIO_RU_LINKS].map(cleanLink);
-  const items=category==="saved"?saved:digest?monitor.items.filter(x=>digest.keys.includes(S.key(x))):S.dedupe([...local,...monitor.items]);
+  const items=category==="saved"?saved:digest?monitor.items.filter(x=>S.inDigest(digest,x)):S.dedupe([...local,...monitor.items]);
   const projects=profile.personal?E.unique(state.documents.flatMap(d=>E.extract(docText(d)).filter(e=>e.status!=="отрицание").map(e=>e.label))):[];
   const previous=profile.personal?E.unique(archive.flatMap(x=>x.terms)):[];
   const results=items.map(p=>S.rank(p,profile,projects,previous)).filter(r=>["all","saved"].includes(category)||r.tags.has(category)).sort((a,b)=>b.score-a.score||(b.p.year||0)-(a.p.year||0));
@@ -181,7 +182,9 @@ window.StudioWorkspace=(()=>{
   const text=$("#ri-text").value;
   if(!text.trim())throw Error("Укажите текст паспорта");
   draft=text;const current=++runId;
-  const items=[...STUDIO_OPEN_PDF_CATALOG,...await db.texts()];
+  await StudioLocal.ensure();
+  const known=new Set(STUDIO_OPEN_PDF_CATALOG.map(p=>p.sha256));
+  const items=[...STUDIO_OPEN_PDF_CATALOG,...(await db.texts()).filter(p=>!p.sha256||!known.has(p.sha256))];
   let found=[],info="";
   if(online){
    const status=$("#ri-network");status.textContent="Поиск по терминам…";
@@ -246,7 +249,7 @@ window.StudioWorkspace=(()=>{
   if(id==="more"){visible+=20;render()}
   if(id==="refresh")return refresh(true);
   if(["bookmark","oa"].includes(id)){
-   const current=[...remote,...monitor.items,...saved,...domestic(),...STUDIO_OPEN_PDF_CATALOG].find(x=>S.key(x)===k);
+   const current=[...domestic(),...STUDIO_OPEN_PDF_CATALOG,...remote,...monitor.items,...saved].find(x=>S.key(x)===k);
    if(!current)return;
    if(id==="oa"){
     const url=await S.unpaywall(current);

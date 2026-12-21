@@ -58,6 +58,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         q.dispatchEvent(new Event('input'));
         const card = document.querySelector('#results .material-card');
         if (!card) return 'material-search-empty';
+        if (!card.querySelector('.science-status')) return 'audit-status-unavailable';
         if (!card.querySelector('.material-swatch')) return 'pigment-swatch-unavailable';
         card.click();
         if (document.querySelector('#reader')?.open !== true) return 'details-unavailable';
@@ -71,8 +72,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#pdfs').click();
         if (!document.querySelector('#openLibraryDownload') || !document.querySelector('#domesticDownload')) return 'open-library-unavailable';
         await renderPdfLibrary();
-        if (document.querySelectorAll('.pdf-card').length !== 22) return 'pdf-library-count';
+        if (STUDIO_OPEN_PDF_CATALOG.length !== 22 + StudioLocal.items.length || document.querySelectorAll('.pdf-card').length !== Math.min(24, STUDIO_OPEN_PDF_CATALOG.length)) return 'pdf-library-count';
         if (!document.querySelector('.pdf-cover img')) return 'preview-unavailable';
+        await StudioLocal.ensure();
+        if (!StudioLocal.items.every(x=>x.textPages.length===x.indexedPageCount)) return 'local-index';
+        const first=STUDIO_OPEN_PDF_CATALOG[0];
+        await pdfOpen({...first,bundled:true});
+        if (!document.querySelector('#pdfViewer').open || !document.querySelector('#pdfFrame').src.includes(first.filename)) return 'local-pdf';
+        document.querySelector('#pdfDismiss').click();
         const review = StudioEvidence.review('Raman, киноварь', STUDIO_OPEN_PDF_CATALOG);
         if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
         await StudioResearchStore.put('qa', 'ok');
@@ -467,8 +474,8 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-                guard size > 0, size <= 250 * 1024 * 1024 else {
-                    throw StudioError.message("PDF должен быть не больше 250 МБ.")
+                guard size > 0, size <= 330 * 1024 * 1024 else {
+                    throw StudioError.message("Для индексации нужен PDF размером до 330 МБ.")
                 }
                 guard let document = PDFDocument(url: url), document.isLocked == false else {
                     throw StudioError.message("PDF повреждён или защищён паролем.")
@@ -479,6 +486,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 for index in 0..<document.pageCount {
                     guard let page = document.page(at: index) else { continue }
                     var text = page.string ?? ""
+                    var recognized = false
                     if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         let image = page.thumbnail(of: CGSize(width: 1600, height: 2200), for: .mediaBox)
                         if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
@@ -489,7 +497,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                             do {
                                 try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
                                 text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-                                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { ocrPages += 1 }
+                                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { ocrPages += 1; recognized = true }
                             } catch { /* Keep the page unindexed and continue with the remaining document. */ }
                         }
                     }
@@ -498,7 +506,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         throw StudioError.message("Извлечённый текст превышает 8 МБ. Разделите PDF на части.")
                     }
                     if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        pages.append(["page": index + 1, "text": text])
+                        pages.append(["page": index + 1, "text": text, "ocr": recognized])
                     }
                 }
                 guard !pages.isEmpty else {

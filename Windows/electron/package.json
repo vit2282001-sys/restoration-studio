@@ -1,6 +1,6 @@
 {
   "name": "restoration-studio",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Локальное приложение для документации и научного справочника реставратора живописи",
   "main": "main.cjs",
   "private": true,
@@ -29,7 +29,8 @@
         "from": "../../Resources",
         "to": "Resources",
         "filter": [
-          "**/*"
+          "**/*",
+          "!local-library/**/*"
         ]
       }
     ],

@@ -17,4 +17,4 @@ def js(m):
  hashes.append("'sha256-"+base64.b64encode(hashlib.sha256(code.encode('utf-8')).digest()).decode('ascii')+"'")
  return '<script>'+code+'</script>'
 s=re.sub('<script src="(.*?)"></script>',js,s).replace("script-src 'self'","script-src "+" ".join(hashes))
-(root/"Restoration-Reference-2.6.0-Windows.html").write_bytes(s.encode('utf-8'))
+(root/"Restoration-Reference-2.7.0-Windows.html").write_bytes(s.encode('utf-8'))

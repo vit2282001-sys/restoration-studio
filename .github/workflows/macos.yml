@@ -24,7 +24,7 @@ jobs:
         run: bash build-dmg.command
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-2.6.0-macOS
+          name: Restoration-Studio-2.7.0-macOS
           path: build/*.dmg
           if-no-files-found: error
           retention-days: 7
@@ -49,15 +49,15 @@ jobs:
       - name: Generate standalone reference HTML
         run: python QA/pack.py
       - name: Verify generated HTML matches the committed release
-        run: git diff --exit-code -- Restoration-Reference-2.6.0-Windows.html
+        run: git diff --exit-code -- Restoration-Reference-2.7.0-Windows.html
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-2.6.0-Windows
+          name: Restoration-Studio-2.7.0-Windows
           path: |
             Windows/
             Resources/
             README.md
-            Restoration-Reference-2.6.0-Windows.html
+            Restoration-Reference-2.7.0-Windows.html
   chromium:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -75,7 +75,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python Tests/standalone_pack.py
       - run: python QA/pack.py
-      - run: git diff --exit-code -- Restoration-Reference-2.6.0-Windows.html
+      - run: git diff --exit-code -- Restoration-Reference-2.7.0-Windows.html
       - run: python QA/persistence.py
       - run: python QA/network.py
       - run: python QA/research.py

@@ -30,7 +30,7 @@
   return b[0]===37&&b[1]===80&&b[2]===68&&b[3]===70&&b[4]===45;
  }
  function duplicate(items,item,hash){
-  return items.find(x=>x.id===item.id||x.sourceId&&x.sourceId===item.id||item.doi&&x.doi===item.doi||hash&&x.sha256===hash);
+  return items.find(x=>item.id&&(x.id===item.id||x.sourceId===item.id)||item.doi&&x.doi&&String(x.doi).toLowerCase().replace(/^https?:\/\/doi\.org\//,'')===String(item.doi).toLowerCase().replace(/^https?:\/\/doi\.org\//,'')||hash&&x.sha256===hash);
  }
  function createQueue(items){return {items:items.slice(),index:0,paused:false,running:false,controller:null,bytes:0,done:[],errors:[]};}
  function pause(queue){queue.paused=true;queue.controller?.abort();}

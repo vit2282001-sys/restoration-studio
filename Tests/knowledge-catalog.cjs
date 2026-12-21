@@ -36,7 +36,7 @@ assert.ok(materials.sources.cameo&&materials.sources.nap&&materials.sources.wood
 for(const item of materials.records){
  assert.ok(item.id&&item.name&&item.group&&item.formula&&item.period&&item.dating&&item.methods&&item.limits,item.name);
  assert.ok(materials.sources[item.source],item.name+" source");
- assert.equal(typeof item.dateOrder,"number");
+ assert.ok(Number.isFinite(item.dateOrder)||item.dateOrder===null&&item.period.length>0);
 }
 assert.ok(materials.records.some(x=>x.name.includes("Свинцовые белила")));
 assert.ok(materials.records.some(x=>x.name.includes("Гипсовый левкас")));

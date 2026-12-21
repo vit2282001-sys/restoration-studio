@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = 'Restoration-Reference-2.6.0-Windows.html'
+HTML = 'Restoration-Reference-2.7.0-Windows.html'
 
 
 class StandaloneTest(unittest.TestCase):

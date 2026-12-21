@@ -1,10 +1,10 @@
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
-const root=path.resolve(__dirname,".."),file=path.join(root,"Restoration-Reference-2.6.0-Windows.html");
+const root=path.resolve(__dirname,".."),file=path.join(root,"Restoration-Reference-2.7.0-Windows.html");
 assert.ok(fs.existsSync(file),"generated standalone Windows HTML exists");
 const html=fs.readFileSync(file,"utf8");
 for(const token of ["window.StudioPdfLibrary","window.StudioMaterialUI","STUDIO_OPEN_PDF_CATALOG","material-card","pdfViewer","CC BY 4.0","Resources/open-pdfs/","Пигменты","Исторические технологии","STUDIO_RESEARCH_METHODS","openLibraryDownload","Europe PMC"])assert.ok(html.includes(token),token+" is synchronized into standalone HTML");
 assert.ok(!fs.existsSync(path.join(root,"Restoration-Reference-2.5.0-Windows.html")),"stale 2.5.0 standalone is not offered beside current release");
-const pack=fs.readFileSync(path.join(root,"QA/pack.py"),"utf8");assert.match(pack,/Restoration-Reference-2\.6\.0-Windows\.html/);assert.match(pack,/Resources\/open-pdfs/);
+const pack=fs.readFileSync(path.join(root,"QA/pack.py"),"utf8");assert.match(pack,/Restoration-Reference-2\.7\.0-Windows\.html/);assert.match(pack,/Resources\/open-pdfs/);
 const app=fs.readFileSync(path.join(root,"Resources/app.js"),"utf8");
 assert.match(app,/\$\("#sidebar"\)\.innerHTML=renderSide\(\)/,"the main Studio must mount its section navigation");
 for(const id of ["materials","methods","library"])assert.match(app,new RegExp('navRow\\("'+id+'"'),id+" is reachable from the main sidebar");

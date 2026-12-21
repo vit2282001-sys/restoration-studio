@@ -28,14 +28,23 @@
   }
   return record;
  }
- function findTextHits(pages,query){
+ const textIndex=new WeakMap();
+ function indexed(item,source){
+  let row=textIndex.get(item);
+  if(!row||row.source!==source){
+   row={source,value:normalize(source.replace(/(\p{L})[-\u00ad]\r?\n(?=\p{Ll})/gu,"$1").replace(/\u00ad/g,""))};
+   textIndex.set(item,row);
+  }
+  return row.value;
+ }
+ function findTextHits(pages,query,limit=Infinity){
   const q=normalize(query);if(!q)return [];
   const terms=q.split(" ").filter(Boolean),hits=[];
   for(const item of pages||[]){
-   const source=String(item.text||""),n=normalize(source);
+   const source=String(item.text||""),n=indexed(item,source);
    if(!terms.every(t=>n.includes(t)))continue;
    const hit=terms.find(t=>n.includes(t))||q,at=n.indexOf(hit),offset=Math.max(0,at-100);
-   hits.push({page:Number(item.page)||null,text:source.slice(offset,offset+320)});
+   hits.push({page:Number(item.page)||null,text:source.slice(offset,offset+320)});if(hits.length>=limit)break;
   }
   return hits;
  }
@@ -43,9 +52,11 @@
   const q=normalize(query);if(!q)return items.map(x=>({...x,_hit:null}));
   const terms=q.split(" ").filter(Boolean),out=[];
   for(const raw of items){
-   const rec=normalizeRecord(raw),meta=normalize([rec.title,rec.author,rec.publisher,rec.year,rec.category,rec.source,rec.tags,rec.filename,rec.doi,rec.keywords,rec.license].join(" "));
+   const rec=normalizeRecord(raw),meta=normalize([rec.title,rec.author,rec.publisher,rec.year,rec.category,rec.source,rec.tags,rec.filename,rec.doi,rec.group,rec.keywords,rec.license].join(" "));
    if(terms.every(t=>meta.includes(t))){out.push({...rec,_hit:{where:"metadata"}});continue}
-   const hit=findTextHits(rec.textPages,q)[0]||findTextHits(rec.fullText?[{page:0,text:rec.fullText}]:[],q)[0];if(hit)out.push({...rec,_hit:{where:rec.fullText&&!hit.page?"fulltext":"text",...hit}});
+   const toc=rec.contents?.find(s=>terms.every(t=>normalize(s).includes(t)));
+   if(toc){out.push({...rec,_hit:{where:"contents",text:toc}});continue}
+   const hit=findTextHits(rec.textPages,q,1)[0]||findTextHits(rec.fullText?[{page:0,text:rec.fullText}]:[],q)[0];if(hit)out.push({...rec,_hit:{where:rec.fullText&&!hit.page?"fulltext":"text",...hit}});
   }
   return out;
  }

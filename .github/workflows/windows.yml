@@ -26,6 +26,6 @@ jobs:
         run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
-          name: Restoration-Studio-2.6.0-Windows
+          name: Restoration-Studio-2.7.0-Windows
           path: dist/windows/*
           if-no-files-found: error
