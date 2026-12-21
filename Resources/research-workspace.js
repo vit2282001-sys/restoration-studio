@@ -105,8 +105,9 @@ window.StudioWorkspace=(()=>{
     (report.entities.some(x=>x.kind==="operation")?'<p>'+esc(lines.find(x=>x.startsWith("В порядке"))||"")+'</p>':"")+
     '<p class="ri-warning">'+(report.refs.length?"":"В доступных текстах совпадений по выбранным терминам не найдено. ")+'Совпадение терминов не подтверждает безопасность или применимость вмешательства.</p>'+
     '<div class="flex">'+action("online","Искать в научных каталогах")+'<span class="muted">Запрос · art conservation '+esc(E.keywords(report.entities).slice(0,2).join(" "))+'</span></div><p id="ri-network" role="status">'+esc(networkInfo)+'</p></section>'+
-    report.findings.map(({entry,hit,limit,alternatives})=>'<article class="panel ri-result"><h3>'+esc(entry.label)+" · "+esc(entry.status)+'</h3><small>ПАСПОРТ</small><p>'+esc(entry.fragment)+'</p>'+
-      (hit?'<small>'+esc(hit.type)+'</small><blockquote>'+esc(hit.quote)+'</blockquote><b>'+esc(hit.record.title)+'</b><p class="muted">'+esc([hit.record.author,hit.record.publisher,hit.record.year,E.doi(hit.record.doi)].filter(Boolean).join(" · "))+' '+link(E.source(hit.record),"Оригинал")+'</p><p><strong>Совпадение по терминам</strong> · '+esc(hit.nearby.join(", "))+' · уверенность '+hit.confidence+'</p>':'<p>В доступных текстах совпадений по этому термину не найдено.</p>')+
+    report.findings.map(({entry,hit,limit,alternatives},i)=>'<article class="panel ri-result"><h3>'+esc(entry.label)+" · "+esc(entry.status)+'</h3><small>ПАСПОРТ</small><p>'+esc(entry.fragment)+'</p><p>'+esc(entry.layer)+'</p>'+
+      (source?'<textarea id="conclusion-'+i+'" placeholder="Комментарий специалиста"></textarea>'+["Принять","Отклонить","Изменить"].map(x=>action("decision",x,false,i+"|"+x)).join(""):"")+
+      (hit?'<small>'+esc(hit.type)+'</small><blockquote>'+esc(hit.quote)+'</blockquote><b>'+esc(hit.record.title)+'</b><p class="muted">'+esc([hit.record.author,hit.record.publisher,hit.record.year,E.doi(hit.record.doi)].filter(Boolean).join(" · "))+' '+link(E.source(hit.record),"Оригинал")+'</p><p><strong>Совпадение по терминам</strong> · '+esc(hit.nearby.join(", "))+' · '+hit.confirmation+'</p>':'<p>В доступных текстах совпадений по этому термину не найдено.</p>')+
       '<p><strong>Ограничение</strong> · материалы объекта и условия обработки могут отличаться от описанных в публикации.</p><p><strong>Рекомендация</strong> · '+esc(limit)+'</p>'+
       (alternatives?.length?'<details><summary>Другие совпадения · '+alternatives.length+'</summary>'+alternatives.map(p=>'<p>'+link(E.source(p),p.title)+' '+esc(p.year||"")+'</p>').join("")+'</details>':"")+'</article>' ).join("")+
     (remote.length?'<h3>Результаты каталогов · '+remote.length+'</h3>'+remote.map(p=>publication({p,why:["Поиск по терминам паспорта"]})).join(""):"");
@@ -213,6 +214,14 @@ window.StudioWorkspace=(()=>{
  }
  async function handle(id,el){
   const k=el.dataset.key;
+  if(id==="decision"){
+   const [i,choice]=k.split("|"),d=getDoc(docId),row=report?.findings[i];
+   if(!row||!d||$("#ri-text").value!==draft)throw Error("Повторите проверку паспорта");
+   const comment=$("#conclusion-"+i).value.trim();
+   if(choice==="Изменить"&&!comment)throw Error("Введите исправление");
+   await addLab(d,{title:choice+" · "+row.entry.label,comment,fragment:row.entry.fragment,status:row.entry.status,source:row.hit?E.citation(row.hit.record):"Источник не найден",page:row.hit?.page,quote:row.hit?.quote,limits:row.limit});
+   toast("Решение сохранено в исследованиях паспорта");return
+  }
   if(id==="from"){select(getDoc(k));return nav("review")}
   if(id==="skip"){await save(defaults());return nav("overview")}
   if(id==="save"||id==="saveArchive"){

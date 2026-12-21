@@ -44,7 +44,7 @@
    const source=String(item.text||""),n=indexed(item,source);
    if(!terms.every(t=>n.includes(t)))continue;
    const hit=terms.find(t=>n.includes(t))||q,at=n.indexOf(hit),offset=Math.max(0,at-100);
-   hits.push({page:Number(item.page)||null,text:source.slice(offset,offset+320)});if(hits.length>=limit)break;
+   hits.push({page:Number(item.page)||null,text:(item.ocr?"OCR · сверить с оригиналом · ":"")+source.slice(offset,offset+320)});if(hits.length>=limit)break;
   }
   return hits;
  }

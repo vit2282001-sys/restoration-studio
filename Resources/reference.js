@@ -534,7 +534,7 @@ function pdfCard(rec,hit,state){
    const img=node("img","");img.alt="Первая страница PDF";img.loading="lazy";
    img.onerror=()=>cover.replaceChildren(icon);img.src=rec.preview;cover.replaceChildren(img);
   }
-  cover.onclick=()=>pdfOpen(rec,hit?.page);card.append(cover);
+  cover.onclick=()=>pdfOpen(rec,hit?.page);card.append(cover);if(rec.verification)card.append(scienceBadge(rec));
  }
  card.append(status,node("h2",rec.title));
  if(rec.author)card.append(node("p",rec.author,"pdf-meta"));
@@ -759,7 +759,7 @@ function scienceBadge(rec){
  const states=window.studioMaterials.verificationStates;
  let idx=states.indexOf(rec.verification);
  if(idx<0||idx===2&&!(rec.review?.specialist&&rec.review?.date&&rec.review?.reference))idx=0;
- const badge=node("span",say(states[idx],["Not verified","Checked against sources","Reviewed by specialist"][idx]),"science-status level-"+idx);
+ const badge=node("span",say(states[idx],["Not verified","Checked against sources","Reviewed by specialist","Partially supported","Needs clarification"][idx]),"science-status level-"+idx);
  badge.title=rec.auditScope||say("Отметка относится к содержанию карточки","Status applies to the card");
  return badge;
 }
@@ -767,6 +767,7 @@ function scienceHeader(rec){
  const row=node("div","","science-header");
  row.append(scienceBadge(rec));
  if(rec.auditScope)row.append(node("span",rec.auditScope,"sub"));
+ if(rec.reviewHistory?.length)row.append(node("span",rec.reviewHistory.at(-1).date,"sub"));
  if(rec.legacyIds?.length)row.append(node("span","Объединены записи · "+[rec.id,...rec.legacyIds].join(" / "),"sub"));
  return row;
 }
@@ -785,6 +786,11 @@ function openMaterial(rec){
  const fields=[[say("Краткое описание","Summary"),rec.summary],[say("Химический состав / строение","Composition / structure"),rec.formula],[say("История и применение","History and use"),rec.origin],[say("Хронология","Chronology"),rec.period],[say("Датирующее значение","Dating significance"),rec.dating],[say("Методы определения","Identification methods"),rec.methods],[say("Ограничения","Limitations"),rec.limits],[say("Примечание","Notes"),rec.notes]];
  const grid=node("div","","material-detail-grid");
  if(rec.pigmentColor){const section=document.createElement("section"),h=node("h3",say("Ориентировочный цвет","Approximate colour")),p=node("p",rec.pigmentColor.label+" — "+rec.pigmentColor.note),sw=node("span","","material-swatch");sw.style.backgroundColor=rec.pigmentColor.cssName;sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+rec.pigmentColor.label);section.append(h,sw,p);grid.append(section)}
+ if(rec.chronology){
+  const c=rec.chronology;
+  const labels=[["discovery","Первое получение"],["industry","Промышленное производство"],["firstArt","Первое применение в искусстве"],["europe","Европа"],["russia","Россия"]];
+  fields.push(["Исторические свидетельства",labels.map(([k,label])=>label+" — "+(c[k]||"нет отдельного подтверждения")).join(" · ")],["Контекст пробы","Отделите авторский слой и грунт от поновлений, реставрационных добавок, загрязнений, примесей и продуктов старения. Название и элементный сигнал не датируют объект."]);
+ }
  if(rec.latinName)fields.unshift([say("Латинское / научное название","Latin / scientific name"),rec.latinName]);
  for(const [title,value] of fields){if(!value)continue;const section=document.createElement("section");section.append(node("h3",title),node("p",value));grid.append(section)}
  body.append(grid);
@@ -824,7 +830,7 @@ function renderResearchMethods(rawQuery){
 }
 function openResearchMethod(r){
  const body=$("#reading"),dialog=$("#reader");$("#readTitle").textContent=r.title;body.replaceChildren();
- const labels=[["principle",say("Научный принцип","Scientific principle")],["applications",say("Применение в реставрации","Conservation applications")],["targets",say("Материалы и компоненты","Materials and components")],["sample",say("Требования к образцу","Sample requirements")],["nondestructive",say("Неразрушающий характер","Non-destructive status")],["limits",say("Ограничения","Limitations")],["interpretation",say("Интерпретация и точность","Interpretation and precision")],["factors",say("Факторы и возможные ошибки","Factors and possible errors")],["complements",say("Сочетание с другими методами","Complementary methods")]];
+ const labels=[["family","Тип исследования"],["equipment","Оборудование"],["principle",say("Научный принцип","Scientific principle")],["applications",say("Применение в реставрации","Conservation applications")],["targets",say("Материалы и компоненты","Materials and components")],["sample",say("Требования к образцу","Sample requirements")],["nondestructive",say("Неразрушающий характер","Non-destructive status")],["limits",say("Ограничения","Limitations")],["interpretation",say("Интерпретация и точность","Interpretation and precision")],["factors",say("Факторы и возможные ошибки","Factors and possible errors")],["complements",say("Сочетание с другими методами","Complementary methods")]];
  const grid=node("div","","material-detail-grid");
  for(const [key,label] of labels){const section=node("section",""),h=node("h3",label),p=node("p",r[key]);section.append(h,p);grid.append(section)}
  body.append(grid,node("h3",say("Научные источники","Scientific sources")));
@@ -835,7 +841,7 @@ function openResearchMethod(r){
 $("#methodGroup").onchange=search;
 for(const field of ["#materialStatus","#methodStatus"]){
  const select=$(field);
- select.replaceChildren(new Option(say("Любой статус проверки","All verification states"),""),...studioMaterials.verificationStates.map((v,i)=>new Option(say(v,["Not verified","Checked against sources","Reviewed by specialist"][i]),v)));
+ select.replaceChildren(new Option(say("Любой статус проверки","All verification states"),""),...studioMaterials.verificationStates.map((v,i)=>new Option(say(v,["Not verified","Checked against sources","Reviewed by specialist","Partially supported","Needs clarification"][i]),v)));
  select.onchange=search;
 }
 

@@ -26,11 +26,11 @@ if [[ -f Resources/icon.png ]]; then
   done
   iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 fi
-echo "Сборка приложения для $(uname -m)…"
+echo "Сборка приложения для ${STUDIO_ARCH:-$(uname -m)}…"
 mkdir -p "$tmp/clang-cache" "$tmp/swift-cache"
-xcrun clang++ -std=c++17 -O2 -fmodules-cache-path="$tmp/clang-cache" -target "$(uname -m)-apple-macos13.0" App/WordBinary.cpp -o "$app/Contents/MacOS/WordBinary"
+xcrun clang++ -std=c++17 -O2 -fmodules-cache-path="$tmp/clang-cache" -target "${STUDIO_ARCH:-$(uname -m)}-apple-macos13.0" App/WordBinary.cpp -o "$app/Contents/MacOS/WordBinary"
 codesign --force --sign - "$app/Contents/MacOS/WordBinary"
-xcrun swiftc -module-cache-path "$tmp/swift-cache" -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" -framework Cocoa -framework WebKit App/main.swift App/SourceImporter.swift -o "$app/Contents/MacOS/RestorationStudio"
+xcrun swiftc -module-cache-path "$tmp/swift-cache" -swift-version 5 -O -target "${STUDIO_ARCH:-$(uname -m)}-apple-macos13.0" -framework Cocoa -framework WebKit App/main.swift App/SourceImporter.swift -o "$app/Contents/MacOS/RestorationStudio"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" == "--build-only" ]]; then

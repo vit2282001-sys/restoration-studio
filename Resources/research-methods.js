@@ -61,3 +61,18 @@ for(const method of window.STUDIO_RESEARCH_METHODS){
  if(additions[method.id])method.sources.unshift(additions[method.id]);
  method.verification=["lcms","irr","dendro","pygcms","vil","raman","ftir","plm","xrf"].includes(method.id)?"Проверено по источникам":"Не проверено";
 }
+
+Object.assign(window.STUDIO_RESEARCH_SOURCES,{
+ metMap:{title:"The Metropolitan Museum of Art · Refashioning the Lavoisiers",url:"https://www.metmuseum.org/es/perspectives/david-lavoisier-conservation"},
+ gettyProteins:{title:"Getty · Painted Roman Wood Shields from Dura-Europos",url:"https://www.getty.edu/publications/mummyportraits/part-two/16/"}
+});
+window.STUDIO_RESEARCH_METHODS.push(
+ {id:"ma-xrf",group:"composition",title:"Макросканирование MA-XRF",principle:"Спектры рентгеновской флуоресценции измеряют в узлах сетки. Распределение интенсивности линии отображают картой.",applications:"Изменения композиции портрета Лавуазье кисти Давида (The Met).",targets:"Пространственное распределение элементов.",sample:"Обычно без отбора. Зафиксировать область, шаг и геометрию сканирования.",equipment:"Сканирующий рентгенофлуоресцентный спектрометр.",nondestructive:"Бесконтактное измерение с контролем дозы.",limits:"Сигналы разных слоёв могут суммироваться.",interpretation:"Карта элемента не устанавливает соединение и дату.",factors:"Рельеф поверхности, поглощение и перекрытие линий.",complements:"Микроскопия поперечного среза, Raman и XRD.",sources:["metMap","cciXrf"],verification:"Частично подтверждено"},
+ {id:"proteomics",group:"composition",title:"Протеомика связующих",principle:"После расщепления белков пептиды разделяют и сопоставляют их тандемные масс-спектры с последовательностями из баз данных.",applications:"Анализ краски и клея расписных щитов из Дура-Европос (Getty).",targets:"Белковые компоненты клеёв и красок.",sample:"Микропроба с документированием слоя. Экстракция, ферментативное расщепление, контрольный холостой образец.",equipment:"Жидкостный хроматограф и тандемный масс-спектрометр.",nondestructive:"Анализ расходует пробу.",limits:"Отсутствие сигнала не доказывает отсутствия белка.",interpretation:"Проверить специфичность пептидов и возможный вклад поздней проклейки.",factors:"Контаминация, деградация белка и неполнота баз данных.",complements:"Стратиграфия и FTIR.",sources:["gettyProteins"],verification:"Частично подтверждено"}
+);
+const studioInstruments="Микроскоп|Поляризационный микроскоп|УФ-источник, камера с фильтрами|ИК-спектрометр|Рамановский спектрометр|РФ-спектрометр|Дифрактометр|СЭМ и энергодисперсионный детектор|Газовый хроматограф с масс-спектрометром|Жидкостный хроматограф с детектором|Спектрометр с волоконным зондом|Камера и набор фильтров|Гиперспектральная камера и эталоны|Источник рентгеновского излучения и детектор|Микроскоп и оборудование для подготовки шлифа|Микроскоп, комплект для фиксации последовательности слоёв|По выбранным методам анализа изменений|По программе анализа смеси|Камера, масштаб и карта состояния|Регистратор температуры и относительной влажности|Микрофейдометр|Колориметр или спектрофотометр|Жидкостный хроматограф с масс-спектрометром|ИК-камера с подходящим спектральным диапазоном|Измерительная система и эталонные древесно-кольцевые хронологии|Пиролизёр с ГХ-МС|Камера с чувствительностью в ближнем ИК и фильтрами".split("|");
+window.STUDIO_RESEARCH_METHODS.forEach((m,i)=>{
+ m.equipment ||= studioInstruments[i];
+ m.family=["condition","degradation","binder-pigment","stratigraphy"].includes(m.id)?"Комплексный подход":["uv","irr","vil","multispectral","hyperspectral","ma-xrf","radiography"].includes(m.id)?"Визуализация":"Измерение и анализ";
+ m.reviewHistory=[{date:"2026-12-21",status:m.verification,sources:[...m.sources],scope:"Проверка структуры и связей с источниками"}];
+});

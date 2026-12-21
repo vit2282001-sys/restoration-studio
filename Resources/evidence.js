@@ -106,7 +106,7 @@ window.StudioEvidence = (() => {
  // paragraph boundaries, or coordinated clauses with independent predicates.
  const negative=/(?:^|[\s,])(?:не\s+(?:(?:был[аои]?|буд[еуа][тм]|удалось|следует|нужно|требуется|планируется)\s+){0,2}(?:заверш|провод|прове[слд]|выпол|потреб|требу|примен|использ|предусмотр|выяв|обнаруж|подтверж|установ|идентифиц|найд|делал|воспол|выяв|наблюд|зафикс|планир|укреп|расчищ|дублир|получ|удал|произв|сдела|отмеч|обнар|определ|содерж|удалос|обнаруж)|нет(?:\s|$)|отсутств|отказ(?:ались|аться)? от|исключен|без (?:их |признаков )?|необходимости в .{0,30}нет)|\b(?:no|not|never|without|absent)\b/iu;
  const uncertain=/предполож|предполага|по-видимому|возможн|вероят|гипотез|не исключ|под вопросом|мог(?:л[аио]?)? (?:быть|использ|явля)|может (?:быть|явля|содерж)|\b(?:may|might|possibly|probably|suspected)\b/iu;
- const plan=/запланир|планиру|намеч|предлага|предстои|предусмотр|будет|будут|рекоменд|решено|решили|решени[ея] (?:о |пров|вып|прибег)|необходимо\s+(?:полностью\s+)?\S+ть(?:\s|$)|следует |подлежит|план работ|реставрационное задание|предполагается (?:пров|вып|сдел|примен)|\b(?:planned|will|proposed)\b/iu;
+ const plan=/запланир|планиру|намеч|предлага|предстои|предусмотр|будет|будут|рекоменд|решено|решили|решени[ея] (?:о |пров|вып|прибег)|необходимо\s+(?:полностью\s+)?\S+(?:ть|ти)(?:\s|$)|следует |подлежит|план работ|реставрационное задание|предполагается (?:пров|вып|сдел|примен)|\b(?:planned|will|proposed)\b/iu;
  const done=/выполнен|выполнил|проведен|провел|провели|проводил|производил|произведен|завершен|завершал|сделан|после (?:завершения |проведения |выполнения )?(?:\S+\s+){0,2}(?:пропитк|расчистк|укреплен|очистк|дублирован|тониров)|укреп(?:ил|лен(?!и))|пропит(?:ан|ал|ывал)|дублирова(?:н(?!и)|ли)|(?:за)?тонирова(?:н|ли)|восполн(?:ил|ен)|очищен|расчищен|удал(?:ен(?!и)|ил)|использова(?:л|н)|примен(?:ил|ен|ял)|\b(?:performed|carried out|completed)\b/iu;
  const result=/выяв(?:лен(?!и)|ил)|установ(?:л|ил)|обнаруж(?:ен|ил)|идентифицирова(?:л|н)|определ(?:ен|ил)|подтверд|зафиксир|наблюда|име(?:ет|ют)|присутству|видны|отмечен|появил|образовал|показал|позволил|по результатам|\b(?:found|identified|detected|observed)\b/iu;
  const predicate=s=>[negative,uncertain,plan,done,result].some(r=>r.test(s));
@@ -127,6 +127,8 @@ window.StudioEvidence = (() => {
  function classify(fragment,kind){
   const s=fragment.toLowerCase().replace(/ё/g,"е");
   const task=kind==="method"||kind==="operation";
+  if(/в литературе|по литературным данным|в публикаци|в библиограф|согласно литератур/.test(s))return "литература";
+  if(/не (?:был[аио]? )?(?:подтверд|выяв|обнаруж|провод|выполн|проведен)/.test(s)&&kind!=="method")return "отрицание";
   if(task&&/проб[аыуеой]{1,2}\s+(?:пробн\S* )?(?:расчист|укреп|очист|удал|тонир|восполн)/.test(s)&&!negative.test(s)&&!plan.test(s))return "проба";
   // A negative finding can follow a positively documented instrumental examination.
   if(/не исключ(?:ен|а|ить)/.test(s))return "предположение";
@@ -145,8 +147,12 @@ window.StudioEvidence = (() => {
    for(const hit of text.matchAll(re)) {
     const start=hit.index, end=start+hit[0].length;
     const fragment=context(text,start,end);
-    const status=classify(fragment,kind);
-    found.push({kind,end,label:kind==="parameter"?hit[0]:label,fragment,start,status});
+    const tail=text.slice(end,end+150).split(/[.!?;\n]/)[0];
+    const refuted=uncertain.test(fragment)&&/,\s*(?:но|однако)\s+(?:исследования?|анализ|результаты)?\s*(?:эт[оау]|гипотезу|этого)?\s*не подтверд/iu.test(tail);
+    const trade=/торгов(?:ое|ым) назван|на этикетке|маркировк/iu.test(fragment);
+    const status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
+    const layer=[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
+    found.push({kind,end,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
    }
   }
   found.sort((a,b)=>a.start-b.start||b.end-a.end);
@@ -157,9 +163,10 @@ window.StudioEvidence = (() => {
    return true;
   });
  }
+ const eligible=e=>!["отрицание","литература","не подтверждено","маркировка"].includes(e.status);
  const unique = xs=>[...new Set(xs)];
  function keywords(entities) {
-  const ids=new Set(entities.filter(e=>e.status!=="отрицание").map(e=>e.label));
+  const ids=new Set(entities.filter(eligible).map(e=>e.label));
   return rules.filter(r=>ids.has(r.label)&&r.en&&targets.includes(r.kind)).sort((a,b)=>targets.indexOf(a.kind)-targets.indexOf(b.kind)).map(r=>r.en).slice(0,3);
  }
  const doi = s=>String(s||"").trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,"").match(/^10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i)?.[0].toLowerCase()||"";
@@ -177,7 +184,7 @@ window.StudioEvidence = (() => {
  }
  function review(text,records) {
   const entities=extract(text);
-  const items=entities.filter(x=>targets.includes(x.kind)&&x.status!=="отрицание"&&x.label!=="Сурик (вид не указан)");
+  const items=entities.filter(x=>targets.includes(x.kind)&&eligible(x)&&x.label!=="Сурик (вид не указан)");
   const terms=unique(items.map(x=>x.label));
   const tests=rules.filter(r=>terms.includes(r.label));
   const evidence=[];
@@ -200,7 +207,7 @@ window.StudioEvidence = (() => {
      for(const candidate of body.matchAll(test.re)){
       const sample=body.slice(Math.max(0,candidate.index-120),candidate.index+candidate[0].length+160);
       const fragment=context(sample,Math.min(120,candidate.index),Math.min(120,candidate.index)+candidate[0].length);
-      if(classify(fragment,test.kind)==="отрицание")continue;
+      if(!eligible({status:classify(fragment,test.kind)}))continue;
       // Preserve the original quotation and page offsets despite hyphenation and line breaks.
       const windowText=norm(sample.replace(/[\u00ad-]\s*\n/g,""));
       const n=words.filter(w=>windowText.includes(w)).length;
@@ -219,7 +226,7 @@ window.StudioEvidence = (() => {
      const page=Number.isSafeInteger(row.page)&&row.page>0&&row.page<=record.pageCount&&record.textPages?.includes(row)&&!row.abstract?row.page:null;
      const type=row.abstract?"Аннотация":page?"PDF · стр. "+page:"Текст без привязки к странице";
      const score=nearby.length*3+Math.max(0,overlap-1)*3+(page?3:0)+(row.abstract?-2:0)+(record.title.matchAll(test.re).next().value?2:0);
-     evidence.push({record,term:test.label,nearby,quote,page,type,score,confidence:nearby.length>1&&page?"умеренная":"низкая"});
+     evidence.push({record,term:test.label,nearby,quote,page,type,score,confirmation:"не подтверждено автоматически"});
     }
    }
   }
@@ -249,7 +256,7 @@ window.StudioEvidence = (() => {
   for(const {entry,hit,limit} of report.findings){
    lines.push(entry.label+" · "+entry.status+" · паспорт «"+entry.fragment+"»");
    if(hit)lines.push("["+ (report.refs.indexOf(hit.record)+1)+"] "+hit.type+" «"+hit.quote+"»",
-     "Совпадение по терминам · "+hit.nearby.join(", ")+". Уверенность — "+hit.confidence+".");
+     "Совпадение по терминам · "+hit.nearby.join(", ")+" · "+hit.confirmation+".");
    else lines.push("В доступных текстах совпадений по этому термину не найдено.");
    lines.push("Ограничение · материалы объекта и условия обработки могут отличаться от описанных в публикации.","Рекомендация · "+limit);
   }
@@ -260,7 +267,7 @@ window.StudioEvidence = (() => {
   if(!text.trim())throw Error("Нет доступного текста для индекса");
   const entities=extract(text);
   const sections=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>/^(?:\d+[.)](?!\d)\s*|сохранност|исследован|программ|журнал|результат|источники|литератур)/iu.test(x)&&x.length<140);
-  return {name,sha256,stage,terms:unique(entities.filter(e=>e.status!=="отрицание").map(e=>e.label)),sections:unique(sections).slice(0,50),
+  return {name,sha256,stage,terms:unique(entities.filter(eligible).map(e=>e.label)),sections:unique(sections).slice(0,50),
    operations:entities.filter(e=>e.kind==="operation").map(e=>e.label+" · "+e.status),
    studies:entities.filter(e=>e.kind==="method").slice(0,25).map(e=>e.fragment),
    references:unique(text.match(/10\.\d{4,9}\/[^\s,]+|https?:\/\/\S+|(?:^|\n)\s*\[\d+\][^\n]+/g)||[]).slice(0,50)};

@@ -22,6 +22,11 @@
   return false;
  });
  window.STUDIO_RU_LINKS=[...pending,...L.links];
+ for(const p of new Set([...STUDIO_OPEN_PDF_CATALOG,...STUDIO_RU_LINKS,...STUDIO_DOMESTIC])){
+  const status=/не подтвержд|не удалось подтверд/i.test(p.note||"")?"Требует уточнения":p.sha256&&p.file?"Частично подтверждено":"Не проверено";
+  p.verification=status;
+  p.reviewHistory=[{status,date:p.lastChecked||null,sources:[p.sourceUrl,p.doi].filter(Boolean),scope:"Метаданные и доступность"}];
+ }
  let promise,ready=!L.items.length;
  L.attach=pages=>{
   for(const p of L.items){

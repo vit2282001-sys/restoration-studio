@@ -12,7 +12,7 @@ if [[ "${CI:-}" == "true" && "${GITHUB_ACTIONS:-}" == "true" ]]; then
   rm -f "$stage-check.log"
 fi
 ln -s /Applications "$stage/Applications"
-out="$PWD/build/Restoration-Studio-2.7.0-$(uname -m).dmg"
+out="$PWD/build/Restoration-Studio-2.7.0-${STUDIO_ARCH:-$(uname -m)}.dmg"
 hdiutil create -ov -format UDZO -srcfolder "$stage" -volname "Restoration Studio" "$out"
 hdiutil verify "$out"
 echo "$out"

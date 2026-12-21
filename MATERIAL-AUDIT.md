@@ -118,3 +118,7 @@
 | twill-canvas | Холст саржевого переплетения | сортировка, период | [flax ](https://doi.org/10.1186/s40494-017-0136-3), [fibID Microscopy](https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/identification-natural-fibres.html) | Проверено по источникам |
 | double-ground | Двухслойный грунт (система gesso grosso / sottile) | сортировка, ограничения | [weave Gesso](https://www.getty.edu/publications/conserving-canvas/glossary/), [gild PDF, с. 17–19, 29](https://media.getty.edu/Text/e325c385-40a1-5bdc-af28-13009d6b011d.pdf#page=19) | Проверено по источникам |
 | chalk-clay-ground | Мелово-глинистый грунт | сортировка, период | [quartz ](https://www.getty.edu/publications/conserving-canvas/viii-posters/45/), [absorb ](https://pissarro.discovernewfields.org/inspiration-collaboration-and-evolution-the-painting-techniques-of-camille-pissarro-and-his-sons/) | Проверено по источникам |
+
+## Границы сверки
+
+Повторная структурная проверка 109 карточек не подтверждает каждый механизм старения, риск или региональную дату. Отдельные поля хронологии без собственного свидетельства оставлены пустыми.

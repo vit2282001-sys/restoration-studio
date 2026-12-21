@@ -22,6 +22,8 @@ jobs:
         run: bash check-macos.command
       - name: Build and verify macOS bundle
         run: bash build-dmg.command
+      - name: Cross-build Intel DMG and verify signature
+        run: CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
       - uses: actions/upload-artifact@v4
         with:
           name: Restoration-Studio-2.7.0-macOS
@@ -79,3 +81,4 @@ jobs:
       - run: python QA/persistence.py
       - run: python QA/network.py
       - run: python QA/research.py
+      - run: python QA/laboratory.py

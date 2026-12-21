@@ -18,7 +18,7 @@ for(const r of db.records){
  for(const ref of r.bibliography)assert.match(db.sources[ref.key].url,/^https:\/\//);
  assert(!r.verification.startsWith("Рецензировано")||r.review?.specialist&&r.review.date&&r.review.reference);
 }
-assert.equal(STUDIO_RESEARCH_METHODS.length,27);
+assert.equal(STUDIO_RESEARCH_METHODS.length,29);
 for(const m of STUDIO_RESEARCH_METHODS)assert(db.verificationStates.includes(m.verification)&&m.sources.length);
 assert.match(actual.get("funori").latinName,/Gloiopeltis/);
 assert.match(actual.get("manganese-blue").formula,/BaSO₄/);

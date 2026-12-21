@@ -533,7 +533,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     private func export(_ id: String, _ p: [String: Any]) throws {
         let filename = try str(p, "filename"), text = try str(p, "text")
         let bytes: Data
-        if p["docx"] as? Bool == true {
+        if p["binary"] as? Bool == true {
+            guard let data = Data(base64Encoded: text) else { throw StudioError.message("Повреждённое вложение.") }
+            bytes = data
+        } else if p["docx"] as? Bool == true {
             guard filename.hasSuffix(".docx"), let data = Data(base64Encoded: text),
                   data.starts(with: [0x50, 0x4b, 0x03, 0x04]) else {
                 throw StudioError.message("Не удалось сформировать DOCX.")

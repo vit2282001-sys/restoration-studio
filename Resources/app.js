@@ -27,7 +27,7 @@ async function browserCall(action,p){
  if(action==="save"){localStorage.setItem("restoration-studio-community-v1",JSON.stringify(p.state));return true;}
  if(action==="copy"){await navigator.clipboard.writeText(p.text);return true;}
 
- if(action==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([p.docx?Uint8Array.from(atob(p.text),x=>x.charCodeAt(0)):p.text],{type:p.docx?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));a.download=p.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true;}
+ if(action==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([(p.docx||p.binary)?Uint8Array.from(atob(p.text),x=>x.charCodeAt(0)):p.text],{type:p.binary?"application/octet-stream":p.docx?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));a.download=p.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true;}
  if(action==="importBackup")return new Promise((resolve,reject)=>{let i=document.createElement("input");i.type="file";i.accept=action==="importBackup"?".json":".txt,.md";i.onchange=async()=>{try{resolve(i.files?.[0]?{name:i.files[0].name,text:await i.files[0].text()}:null)}catch(e){reject(e)}};i.oncancel=()=>resolve(null);i.click();});
  throw new Error(L("Эта функция доступна в собранном приложении macOS."));
 }
@@ -129,13 +129,14 @@ function renderSource(d){
 }
 function renderDoc(d){
  const checkCount=d.checks.filter(c=>c.done).length;
- const tabs={form:say("Шаблон","Template"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
+ const tabs={laboratory:say("Исследования","Studies"),form:say("Шаблон","Template"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
  let body="";
  if(tab==="form")body=draftPanel(d);
  if(tab==="issues")body=issueList([d]);
  if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
  let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
  body+='</div>';}
+ if(tab==="laboratory")body='<section class="panel"><h3>Результаты исследований</h3><form id="lab-form"><p>Метод или вид документа</p><input required name="title" maxlength="160"><p>Точка отбора, слой</p><input name="location"><p>Прибор, режим и условия измерения</p><input name="instrument"><p>Заключение и автор</p><textarea name="comment"></textarea><p>Спектр, карта, фотография или протокол</p><input type="file" name="attachment"><button class="btn primary">Сохранить</button></form><p>Вложения хранятся на устройстве отдельно от экспорта паспорта.</p><div id="lab-list"></div></section>';
  if(tab==="source")body=renderSource(d);
  if(tab==="audit"){body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+ (d.audit.length?d.audit.map(a=>'<div class="audit"><b>'+esc(new Date(a.time).toLocaleString((language==="en"?"en-GB":"ru-RU")))+'</b><br>'+esc(a.action)+'</div>').join(""):L('<div class="empty">Пользовательские изменения ещё не внесены.</div>'))+'</div>';}
  return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(say("Шаблон Word","Word template"),"tab","btn secondary",'data-id="form"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
@@ -150,7 +151,8 @@ function settings(){return header(L("Приложение"),L("Настройк�
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
-function render(){$("#sidebar").innerHTML=renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;$("#main").classList?.toggle?.("reference-main",["materials","methods","library"].includes(view));
+function render(){$("#sidebar").innerHTML=renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+ if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",["materials","methods","library"].includes(view));
  if(!native&&document.querySelectorAll){
 
   if(view==="settings"){
@@ -257,6 +259,39 @@ function toggleCheck(c,d){
 function report(){let out=L("# Контроль готовности реставрационных паспортов\n\nДата экспорта: ")+new Date().toLocaleDateString((language==="en"?"en-GB":"ru-RU"))+L("\n\n| Паспорт | Реставрация | Документ | Проверено | Открыто |\n| --- | --- | --- | --- | --- |\n");const pipe=s=>String(s||"").replace(/[|\n]/g," ");for(let d of state.documents){out+="| "+[d.title,physical[d.physical][0],stages[d.stage][0],d.checks.filter(c=>c.done).length+"/"+d.checks.length,openIssues(d).length].map(pipe).join(" | ")+" |\n";}for(let d of state.documents){out+="\n## "+d.title+"\n\n"+d.statusEvidence+L("\n\nИсточник: ")+d.sourceName+L("\n\n### Этапы\n")+d.milestones.map(m=>"- "+m.label+" — "+milestones[m.status][0]+": "+m.evidence).join("\n")+L("\n\n### Замечания\n")+d.issues.map(i=>"- **"+issueStatuses[i.status][0]+" / "+i.category+" / "+priorities[i.priority][0]+": "+i.title+L("**\n  - Основание: ")+i.evidence+L("\n  - Действие: ")+i.action+(i.resolution?L("\n  - Подтверждение: ")+i.resolution:"")).join("\n")+L("\n\n### Предподписной чек-лист\n")+d.checks.map(c=>"- ["+(c.done?"x":" ")+"] "+c.text+(c.evidence?" — "+c.evidence:"")).join("\n")+"\n\nРабочая запись: "+(d.notes||"—")+"\n";}return out;}
 async function exportFile(filename,text){if(await call("export",{filename,text}))toast(L("Экспорт сохранён."));}
 
+function labEncode(buffer){
+ const bytes=new Uint8Array(buffer);let s="";
+ for(let n=0;n<bytes.length;n+=8192)s+=String.fromCharCode(...bytes.subarray(n,n+8192));
+ return btoa(s)
+}
+const labKey=d=>"lab:"+d.id;
+async function addLab(d,data){
+ const db=window.StudioResearchStore,key=labKey(d);
+ const file=data.attachment;
+ const entry={...data,time:new Date().toISOString()};
+ if(!file?.name)delete entry.attachment;
+ else entry.attachment={name:file.name,bytes:await file.arrayBuffer()};
+ await db.put(key,[entry,...(await db.get(key)||[])]);
+ audit(d,"Исследование · "+data.title);persist()
+}
+async function showLabs(d){
+ const form=$("#lab-form"),list=$("#lab-list");
+ form.onsubmit=async e=>{
+  e.preventDefault();form.querySelector("button").disabled=true;
+  try{await addLab(d,Object.fromEntries(new FormData(form)));if(form.isConnected)render()}
+  catch(err){toast(err.message);form.querySelector("button").disabled=false}
+ };
+ for(const row of await window.StudioResearchStore.get(labKey(d))||[]){
+  const p=document.createElement("p");
+  p.textContent=[row.time,row.title,row.location,row.instrument,row.fragment,row.status,row.source,row.page&&"стр. "+row.page,row.quote,row.limits,row.comment].filter(Boolean).join(" · ");
+  if(row.attachment){
+   const b=document.createElement("button");b.className="btn";b.textContent="Сохранить копию · "+row.attachment.name;
+   b.onclick=async()=>{try{await call("export",{filename:row.attachment.name.replace(/[\\/]/g,"_"),binary:true,text:labEncode(row.attachment.bytes)})}catch(e){toast(e.message)}};
+   p.append(b)
+  }
+  list.append(p)
+ }
+}
 async function doAction(a,el){
  if(a.startsWith("ri-"))return window.StudioWorkspace.handle(a.slice(3),el);
  if(a==="browseDesk"){session().draft="";return askDesk()}
