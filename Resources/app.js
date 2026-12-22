@@ -147,7 +147,7 @@ function renderDoc(d){
 }
 function renderReference(section="home"){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы, исследования и библиотека","Materials, research and library"))+'" src="reference.html#'+language+'/'+theme+'/'+platform+'/'+section+'" loading="eager"></iframe>'; }
 let activeProfile="2.7.0 Preview";
-function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+(native||window.studioDesktop?"<p>Профиль · "+esc(activeProfile)+"</p>":"")+preferencesPanel()+(native?'<div class="panel"><h3>'+say("Полная копия профиля macOS","Full macOS profile backup")+'</h3><p>'+say("Выберите папку назначения. Копия содержит личные данные и связанные оригиналы без шифрования. Восстанавливайте только собственные копии в новый профиль. Для переноса требуется macOS 14 или новее.","Choose a destination folder. Private data and linked originals are stored unencrypted. Restore only trusted copies into a new profile. Requires macOS 14 or later.")+'</p><div class="flex">'+button(say("Создать копию","Back up"),"profileBackup","btn primary")+button(say("Восстановить отдельно","Restore separately"),"profileRestore","btn")+button(say("Открыть профиль","Open profile"),"profileOpen","btn")+'</div></div>':"")+(window.StudioWorkspace?.settingsBlock()||"")+
+function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+(native||/Electron/.test(globalThis.navigator?.userAgent)?"<p>Профиль · "+esc(activeProfile)+"</p>":"")+preferencesPanel()+(native?'<div class="panel"><h3>'+say("Полная копия профиля macOS","Full macOS profile backup")+'</h3><p>'+say("Выберите папку назначения. Копия содержит личные данные и связанные оригиналы без шифрования. Восстанавливайте только собственные копии в новый профиль. Для переноса требуется macOS 14 или новее.","Choose a destination folder. Private data and linked originals are stored unencrypted. Restore only trusted copies into a new profile. Requires macOS 14 or later.")+'</p><div class="flex">'+button(say("Создать копию","Back up"),"profileBackup","btn primary")+button(say("Восстановить отдельно","Restore separately"),"profileRestore","btn")+button(say("Открыть профиль","Open profile"),"profileOpen","btn")+'</div></div>':"")+(window.StudioWorkspace?.settingsBlock()||"")+
  '<section class="panel" id="wordTemplateSettings"><div class="section-title"><h3>'+say("Шаблон Word","Word template")+'</h3></div><p class="muted">'+(formFile?say("Настроенный бланк автоматически применяется при экспорте паспорта.","The saved form is used automatically when exporting a report."):say("Настройте DOCX один раз. Файл и сопоставление полей сохраняются на этом устройстве.","Choose a DOCX once. The file and field mapping are saved on this device."))+'</p><div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn secondary")+button(say("Заменить шаблон","Replace template"),"configureTemplate","btn")+button(say("Удалить шаблон","Remove template"),"forgetForm","btn danger"):button(say("Настроить шаблон Word","Set up Word template"),"configureTemplate","btn primary"))+'</div></section>'+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
@@ -285,6 +285,10 @@ async function showLabs(d){
  for(const row of await window.StudioResearchStore.get(labKey(d))||[]){
   const p=document.createElement("p");
   p.textContent=[row.time,row.title,row.location,row.instrument,row.fragment,row.status,row.source,row.page&&"стр. "+row.page,row.quote,row.limits,row.comment].filter(Boolean).join(" · ");
+  if(row.publicationKey){
+   const open=document.createElement("button");open.className="btn";open.textContent="К публикации";
+   open.onclick=async()=>{await StudioResearchStore.put("desk",{...await StudioResearchStore.get("desk"),path:[],filter:"",returnKey:row.publicationKey,returnPage:row.page,offset:0,scroll:0});nav("library")};p.append(open)
+  }
   if(row.attachment){
    const b=document.createElement("button");b.className="btn";b.textContent="Сохранить копию · "+row.attachment.name;
    b.onclick=async()=>{try{await call("export",{filename:row.attachment.name.replace(/[\\/]/g,"_"),binary:true,text:labEncode(row.attachment.bytes)})}catch(e){toast(e.message)}};
@@ -413,11 +417,16 @@ async function restoreProjects(bytes){
  await call("save",{state:next});state=next;render()
 }
 if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
+ if(e.source&&e.source===$("#referenceFrame")?.contentWindow&&e.data?.kind==="bibliography"&&["ris","bib"].includes(e.data.format)&&typeof e.data.text==="string")return exportFile("Restoration-Studio."+e.data.format,e.data.text);
  if(e.source!==$("#referenceFrame")?.contentWindow||e.data?.kind!=="link-study"||typeof e.data.citation!=="string")return;
  if(!state.documents.length)return toast("Сначала создайте паспорт");
- modal("Сохранить в исследованиях",e.data.citation.slice(0,150),selectField("Паспорт","doc",Object.fromEntries(state.documents.map(d=>[d.id,d.title])),"")+area("Заметка","comment",""),async f=>{
+ modal("Сохранить в исследованиях",e.data.citation.slice(0,150),selectField("Паспорт","doc",Object.fromEntries(state.documents.map(d=>[d.id,d.title])),"")+selectField("Связь","relation",Object.fromEntries(["Произведение","Паспорт","Материал","Проба","Метод","Мероприятие","Заключение"].map(x=>[x,x])),"Паспорт")+field("Страница PDF","page",String(e.data.page||""),"number")+area("Комментарий и обозначение объекта","comment",""),async f=>{
   const d=getDoc(f.doc);if(!d)throw Error("Выберите паспорт");
-  await addLab(d,{title:"Публикация",source:e.data.citation.slice(0,4000),comment:f.comment,page:Number(e.data.page)||null,quote:String(e.data.quote||"").slice(0,4000)});toast("Публикация прикреплена")
+  const key=String(e.data.key||"").slice(0,10000),page=Number(f.page)||null;
+  if(page&&(!Number.isSafeInteger(page)||page<1))throw Error("Проверьте страницу");
+  await addLab(d,{title:"Публикация · "+f.relation,publicationKey:key,source:e.data.citation.slice(0,4000),comment:f.comment,page,quote:String(e.data.quote||"").slice(0,4000)});
+  if(key)await StudioResearchStore.put("libraryLinks",[...(await StudioResearchStore.get("libraryLinks")||[]),{key,page,doc:d.id,title:d.title,type:f.relation,comment:f.comment}]);
+  toast("Публикация прикреплена")
  })
 });
 

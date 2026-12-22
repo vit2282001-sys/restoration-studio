@@ -24,7 +24,11 @@ with sync_playwright() as pw:
  p.click('#dirAll')
  expect(p.locator('.open-candidate')).to_have_count(5)
  p.click('#closeOpenLibrary')
- p.evaluate("""async()=>{await updateDirectory({...directory,revision:directory.revision+1})}""")
+ p.evaluate("""async()=>{const data={...directory,revision:directory.revision+1};
+ const checksum=await pdfHash(new Blob([JSON.stringify(data)]));
+ try {await updateDirectory({...data,revision:data.revision+1,checksum}); throw Error('accepted corruption')}
+ catch(e){if(!e.message.includes('SHA-256')) throw e}
+ await updateDirectory({...data,checksum})}""")
  p.reload();p.click('#directoryOpen');expect(p.locator('#dirUndo')).to_be_visible()
  p.click('#dirUndo');expect(p.locator('#dirUndo')).to_be_hidden()
  assert p.evaluate("directory.revision")==data['revision']

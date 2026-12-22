@@ -32,8 +32,12 @@
  function duplicate(items,item,hash){
   return items.find(x=>item.id&&(x.id===item.id||x.sourceId===item.id)||item.doi&&x.doi&&String(x.doi).toLowerCase().replace(/^https?:\/\/doi\.org\//,'')===String(item.doi).toLowerCase().replace(/^https?:\/\/doi\.org\//,'')||hash&&x.sha256===hash);
  }
- function createQueue(items){return {items:items.slice(),index:0,paused:false,running:false,controller:null,bytes:0,done:[],errors:[]};}
+ function createQueue(items){return {items:items.slice(),index:0,paused:false,running:false,controller:null,cancelled:new Set(),bytes:0,done:[],errors:[]};}
  function pause(queue){queue.paused=true;queue.controller?.abort();}
+ function cancel(queue,ids){
+  for(const id of ids)queue.cancelled.add(id);
+  if(queue.cancelled.has(queue.items[queue.index]?.id))queue.controller?.abort()
+ }
  async function run(queue,worker){
   if(queue.running)return queue;
   queue.paused=false;queue.running=true;
@@ -54,11 +58,12 @@
    }
    while(queue.index<queue.items.length&&!queue.paused){
     const index=queue.index,item=queue.items[index],controller=new AbortController();queue.controller=controller;
-    if(window.StudioResearchStore)await StudioResearchStore.put("pendingPDF",queue.items.slice(index).map(x=>x.id));
+    if(store)await store.put("pendingPDF",queue.journal.filter(x=>!queue.cancelled.has(x.id)&&!["complete","cancelled"].includes(x.status)).map(x=>x.id));
     const entry=queue.journal?.find(x=>x.id===item.id),before=queue.bytes;
     queue.stage=async status=>{
      if(entry){entry.status=status;entry.received=queue.bytes-before;await persist()}
     };
+    if(queue.cancelled.has(item.id)){await queue.stage("cancelled");queue.index++;continue}
     if(entry){entry.attempts++;entry.lastAttempt=new Date().toISOString();entry.error=null;await queue.stage("downloading")}
     try{
      const result=await worker(item,controller.signal,queue);
@@ -67,6 +72,7 @@
      queue.done.push({item,result});queue.index=index+1
     }
     catch(error){
+     if(queue.cancelled.has(item.id)){await queue.stage("cancelled");queue.index++;continue}
      if(queue.paused&&error?.name==="AbortError"){await queue.stage("paused");break}
      if(entry)entry.error=String(error?.message||error);
      await queue.stage(/429|503|offline|network/i.test(entry?.error)?"unavailable":"failed");
@@ -74,11 +80,64 @@
     }finally{if(queue.controller===controller)queue.controller=null}
    }
    if(window.StudioResearchStore&&queue.index===queue.items.length){
-    const ids=queue.journal.filter(x=>x.status!=="complete").map(x=>x.id);
+    const ids=queue.journal.filter(x=>!["complete","cancelled"].includes(x.status)).map(x=>x.id);
     if(ids.length)await store.put("pendingPDF",ids);else await store.remove("pendingPDF")
    }
   }finally{queue.running=false;queue.controller=null}
   return queue;
  }
- window.StudioOpenLibrary={categories,queryFor,licenseFrom,pdfUrl,validPdf,duplicate,createQueue,pause,run};
+ async function receive(url,id,signal,onBytes){
+  const store=window.StudioResearchStore,key="partialPDF:"+id,max=100*1024*1024;
+  let part=await store.get(key);
+  if(part?.url!==url||!/^"[^"]+"$/.test(part?.tag)||!(part?.bytes instanceof Uint8Array)||part.bytes.length>=max)part=null;
+  const headers={Accept:"application/pdf"};
+  const reset=async()=>{
+   part=null;delete headers.Range;delete headers["If-Range"];await store.remove(key)
+  };
+  function resume(){
+   headers.Range="bytes="+part.bytes.length+"-";headers["If-Range"]=part.tag
+  }
+  if(part)resume();
+  return window.StudioScholar.request(url,async r=>{
+   const tag=r.headers.get("etag"),type=r.headers.get("content-type");
+   if(type&&!/application\/pdf|application\/octet-stream/i.test(type))throw Error("Источник не вернул PDF");
+   let total=Number(r.headers.get("content-length"))||0;
+   if(r.status===206){
+    const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("content-range")||"");
+    if(!part||tag!==part.tag||!m||+m[1]!==part.bytes.length||+m[2]+1!==+m[3]||+m[1]>+m[2]){
+     await reset();throw Error("Изменился диапазон PDF")
+    }
+    total=+m[3]
+   }else await reset();
+   if(total>max)throw Error("PDF exceeds the 100 MB managed-download limit");
+   const chunks=part?[part.bytes]:[];
+   let size=part?.bytes.length||0;
+   const reader=r.body?.getReader();
+   try{
+    while(true){
+     const {done,value}=reader?await reader.read():{value:new Uint8Array(await r.arrayBuffer())};
+     if(done)break;
+     size+=value.length;
+     if(size>max){await reader?.cancel();throw Error("PDF exceeds the 100 MB managed-download limit")}
+     chunks.push(value);onBytes(value.length);if(!reader)break
+    }
+    if(total&&size!==total&&!r.headers.has("content-encoding"))throw Error("Неполный PDF")
+   }catch(e){
+    if(size>0&&size<total&&total<=max&&/^"[^"]+"$/.test(tag)&&!r.headers.has("content-encoding")&&(r.status===206||r.headers.get("accept-ranges")==="bytes")){
+     part={url,tag,bytes:new Uint8Array(await new Blob(chunks).arrayBuffer())};
+     await store.put(key,part);resume()
+    }
+    throw e
+   }
+   await reset();
+   return new Uint8Array(await new Blob(chunks).arrayBuffer())
+  },{signal,timeout:45000,headers,fetcher:async(u,opt)=>{
+   try{
+    const r=await fetch(u,opt);
+    if(!part||r.status!==416)return r
+   }catch(e){if(!part||opt.signal.aborted)throw e}
+   await reset();throw Error("Повторное получение PDF с начала")
+  }})
+ }
+ window.StudioOpenLibrary={receive,categories,queryFor,licenseFrom,pdfUrl,validPdf,duplicate,createQueue,pause,cancel,run};
 })();

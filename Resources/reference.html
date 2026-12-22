@@ -72,6 +72,22 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 .directory-row{display:grid;grid-template-columns:1fr 2fr 1.4fr 1fr;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
 .directory-row small{opacity:.78}.directory-row a{overflow-wrap:anywhere}
 @media(max-width:670px){.directory-row{grid-template-columns:1fr 1fr}}
+</style><style>
+.desk-mode #pdfTools:not(.expanded)>:is(span.sub:not(#pdfStatus),#pdfGroup,#pdfTopic,#pdfManifest,#pdfRestore,#publisherList,details,#pdfImport,#openLibraryDownload,#domesticDownload),.desk-mode #localInfo,.desk-mode #library h1{display:none!important}
+.desk-mode #pdfTools{margin:5px 0!important}
+.desk-mode #library .desk-layout{height:clamp(410px,calc(100vh - 212px),1200px);gap:7px}
+.desk-mode #library .desk-layout :is(.d-tree,.d-mid,.d-info){padding:8px;border-radius:6px}
+.desk-mode #library .d-tree button,.library-actions button{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;padding:5px 6px;white-space:normal}
+.desk-mode #library .d-tree button:hover,.library-actions button:hover,.d-tree .chosen{background:var(--accent2)!important}
+.d-tree input{width:100%;box-sizing:border-box}.d-tree summary{cursor:pointer}
+.desk-mode #library .desk-tools .btn{font-size:11px;padding:4px 6px}
+.desk-mode #library .d-row{padding:7px;gap:1px;min-width:0;overflow-wrap:anywhere}
+.d-row strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.desk-mode #library .d-row span,.desk-mode #library .d-row small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;font-size:11px}
+.tabular .d-row{grid-template-columns:1.7fr 1fr 1fr;align-items:center}
+.library-actions{max-height:70vh;width:min(390px,85vw);padding:18px;overflow:auto}
+.desk-mode #library .d-info h3{font-size:15px}
+@media(max-width:720px){.desk-mode #library .desk-layout{height:auto}}
 </style></head>
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>
