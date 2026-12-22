@@ -85,3 +85,4 @@ jobs:
       - run: python QA/laboratory.py
       - run: python QA/unified.py
       - run: python QA/directory.py
+      - run: python QA/library-desk.py

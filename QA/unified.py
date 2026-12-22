@@ -18,11 +18,16 @@ with sync_playwright() as pw,TemporaryDirectory() as td:
    f.locator('.d-row').first.wait_for()
    print("rows",f.locator('.d-row').count())
    p.screenshot(path='build/qa-270/14-desk.png')
+   title=f.locator('.d-row.chosen').inner_text()
    f.get_by_text("К паспорту",exact=True).first.click()
    p.wait_for_selector('#fld_doc')
    assert p.locator('#fld_doc option').count()==1
    p.evaluate('document.querySelector("#modalForm").requestSubmit()')
    p.wait_for_timeout(500)
+   p.evaluate("nav(state.documents[0].id);tab='laboratory';render()")
+   p.get_by_text("К публикации",exact=True).click()
+   f.locator(".d-row.chosen").wait_for()
+   assert f.locator(".d-row.chosen").inner_text()==title
    data=p.evaluate('async()=>Array.from(await projectArchive(true))')
   else:
    result=p.evaluate("""async a=>{await restoreProjects(new Uint8Array(a));const rows=await StudioResearchStore.get(labKey(state.documents[0]));return [rows.length, new TextDecoder().decode(rows.at(-1).attachment.bytes)]}""",data)
