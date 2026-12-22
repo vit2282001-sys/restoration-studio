@@ -49,3 +49,7 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 2. Для двух DMG, Source.zip, Windows-x64.zip, Portable.exe и x64.exe сверить `shasum -a 256 -c SHA256SUMS` из каталога пакетов на Mac. Для приложения выполнить `codesign --verify --deep --strict "Restoration Studio.app"`. Отдельно проверить доверенную подпись, запуск и восстановление на целевых ОС.
 3. Сравнить семь файлов черновика, README, About и CHANGELOG с результатами. После изменения документации старый архив исходников уже не содержит последний комплект документов. Не выдавать его за новый SHA.
 4. Изменять GitHub только по заданию. Обычный push ветки без force, повторная проверка CI, затем обновление черновика. Не создавать релизный тег ради теста, он запускает сборку. Слияние и стабильная публикация — отдельные решения. Сохранять прежние выпуски.
+
+## Дополнительные проверки 2.7.0
+
+Из корня выполнить python3 -B QA/test_snapshot.py. Команды python3 QA/profile_snapshot.py save SOURCE ARCHIVE и restore ARCHIVE DESTINATION принимают каталог закрытой копии и новые пути. В нативной сборке запустить --test-reference --test-workspace на macOS 14+. Для снимка отдельно запустить --test-reference --test-migration --test-desk с STUDIO_QA_PROFILE на восстановленном каталоге, содержащем Library-v1. Результат build/desk-native.png хранить локально.
