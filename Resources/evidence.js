@@ -118,6 +118,7 @@ window.StudioEvidence = (() => {
   const join=/,\s*|\s+(?:и|and)\s+/iu;
   const localLeft=left.split(join).pop(),localRight=right.split(join)[0];
   if(/(?:установить|проверить|выяснить|уточнить|определить),\s*(?:есть|использ|был|содерж|примен|присутств)/iu.test(left)&&plan.test(left))return (left+text.slice(start,end)+localRight).trim();
+  if(/(?:нет оснований|не установлено|неизвестно|неясно|нет данных|не подтверждено)[^,]{0,55},\s*(?:что|был|провод|выполн|есть|обнаруж)/iu.test(left))return (left+text.slice(start,end)+localRight).trim();
   const center=(localLeft+text.slice(start,end)+localRight).toLowerCase().replace(/ё/g,"е");
   if(predicate(center)){
    const prefix=left.slice(0,left.length-localLeft.length).replace(/ё/g,"е");
@@ -129,7 +130,8 @@ window.StudioEvidence = (() => {
  function classify(fragment,kind){
   const s=fragment.toLowerCase().replace(/ё/g,"е");
   const task=kind==="method"||kind==="operation";
-  if(/в литературе|по литературным данным|в публикаци|в библиограф|согласно литератур/.test(s))return "литература";
+  if(/нет оснований|не установлено,|неизвестно,|неясно,|нет данных|не подтверждено,|не отказал|не отмен|был[оаи]? ли|проводил[аои]?сь ли/.test(s))return "требует проверки";
+  if(/в источнике описан|в литературе|по литературным данным|в публикаци|в библиограф|согласно литератур/.test(s))return "литература";
   if(/не (?:был[аио]? )?(?:подтверд|выяв|обнаруж|провод|выполн|проведен)/.test(s)&&kind!=="method")return "отрицание";
   if(task&&/отказались|отказался|отказалась|отказано|отменен[аоы]?(?:\s|$)|отменили/.test(s))return "отрицание";
   if(task&&/проб[аыуеой]{1,2}\s+(?:пробн\S* )?(?:расчист|укреп|очист|удал|тонир|восполн)/.test(s)&&!negative.test(s)&&!plan.test(s))return "проба";
@@ -156,7 +158,7 @@ window.StudioEvidence = (() => {
     const status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
     const layer=[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
     if(label==="Пигменты"&&rules.some(r=>r.kind==="pigment"&&r.label!==label&&[...text.slice(end,end+50).matchAll(r.re)].some(m=>/^\s*$/u.test(text.slice(end,end+m.index)))))continue;
-    const period=/ранее|прежн|предыдущ|прошл[а-я]+ реставрац/iu.test(fragment)?"историческое упоминание":"период не установлен";
+    const period=/в (?:1[5-9][0-9]{2}) году|ранее|прежн|предыдущ|прошл[а-я]+ реставрац/iu.test(fragment)?"историческое упоминание":"период не установлен";
     found.push({kind,end,period,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
    }
   }
@@ -168,7 +170,7 @@ window.StudioEvidence = (() => {
    return true;
   });
  }
- const eligible=e=>!["отрицание","литература","не подтверждено","маркировка"].includes(e.status);
+ const eligible=e=>!["требует проверки","отрицание","литература","не подтверждено","маркировка"].includes(e.status);
  const unique = xs=>[...new Set(xs)];
  function keywords(entities) {
   const ids=new Set(entities.filter(eligible).map(e=>e.label));

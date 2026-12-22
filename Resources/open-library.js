@@ -42,9 +42,10 @@
   try{
    if(store){
     const previous=await store.get("downloadJournal")||[];
-    const ids=new Set(queue.items.map(x=>x.id));
+    const remaining=queue.items.slice(queue.index);
+    const ids=new Set(remaining.map(x=>x.id));
     queue.journal=previous.filter(x=>!ids.has(x.id));
-    for(const x of queue.items){
+    for(const x of remaining){
      const old=previous.find(y=>y.id===x.id);
      queue.journal.push({id:x.id,source:x.publisher||"Europe PMC",url:x.pdfUrl,size:x.size??null,
       expectedHash:x.sha256||null,attempts:old?.attempts||0,status:"waiting",received:0,partial:false,temp:null})

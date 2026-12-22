@@ -140,6 +140,42 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
         if testingReference && !testStarted {
             testStarted = true
+            if CommandLine.arguments.contains("--test-workspace") && !CommandLine.arguments.contains("--test-migration") {
+                let test = """
+                if (state.documents.length || STUDIO_OPEN_PDF_CATALOG.some(p=>p.managed)) throw Error('profile');
+                state.documents.push({id:'qa',title:'Test',physical:'unknown',stage:'draft',checks:[],issues:[],milestones:[],audit:[]});
+                await StudioResearchStore.put('lab:qa',[{citation:'source',attachment:{bytes:new Uint8Array([7,8]).buffer}}]);
+                await StudioResearchStore.put('note:qa:2','memo');
+                await StudioResearchStore.put('saved',[{id:'qa'}]);
+                const pdf={id:'qa',blob:new Blob(['%PDF-test']),textPages:[{page:2,text:'sample'}]};
+                const ui={id:'pdf-ui-state',history:{qa:{page:2}},bookmarks:{qa:[2]}};
+                await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs',[[pdf.id,pdf],[ui.id,ui]]);
+                const archive=await projectArchive(true);
+                state.documents=[];
+                for(const key of ['lab:qa','note:qa:2','saved'])await StudioResearchStore.remove(key);
+                const db=await StudioResearchStore.pdfDatabase();
+                await new Promise((ok,fail)=>{
+                 const tx=db.transaction('pdfs','readwrite');
+                 tx.objectStore('pdfs').clear();tx.oncomplete=ok;tx.onabort=fail
+                });
+                db.close();
+                await restoreProjects(archive);
+                const rows=new Map(await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs'));
+                const lab=(await StudioResearchStore.get('lab:qa'))[0];
+                const restored=rows.get(ui.id);
+                if(state.documents[0].id!=='qa'||lab.citation!=='source'||new Uint8Array(lab.attachment.bytes)[1]!==8||
+                   (await StudioResearchStore.notes('qa'))[0].text!=='memo'||(await StudioResearchStore.get('saved'))[0].id!=='qa'||
+                   restored.history.qa.page!==2||restored.bookmarks.qa[0]!==2||rows.get('qa').textPages[0].text!=='sample'||
+                   (await rows.get('qa').blob.text())!=='%PDF-test')throw Error('roundtrip');
+                return 'workspace OK';
+                """
+                web.callAsyncJavaScript(test, arguments: [:], in: nil, in: .page) { result in
+                    print(result)
+                    if case .success(let value) = result, value as? String == "workspace OK" { exit(0) }
+                    exit(10)
+                }
+                return
+            }
             verifyReference()
         }
     }
@@ -166,6 +202,11 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         }
         let config = WKWebViewConfiguration()
         if testingReference { config.websiteDataStore = .nonPersistent() }
+        if testingReference && CommandLine.arguments.contains("--test-workspace") {
+            if #available(macOS 14.0, *) {
+                config.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID())
+            } else { print("Workspace test requires isolated WebKit storage on macOS 14+"); exit(11) }
+        }
         config.userContentController.add(self, name: "restoration")
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         web = WKWebView(frame: .zero, configuration: config)
