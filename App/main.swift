@@ -379,6 +379,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     }
     private var selectedPDFs: [String:URL] = [:]
     private var archiveOutput: (temp:URL, target:URL, handle:FileHandle, size:UInt64)?
+    private var profileLock:Int32 = -1
     private var resources: URL!
     private var appData: URL {
         get throws {
@@ -388,7 +389,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             }
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                      appropriateFor: nil, create: true)
-                    .appendingPathComponent("RestorationStudioCommunity", isDirectory: true)
+                    .appendingPathComponent("RestorationStudioPreview270", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return folder.appendingPathComponent("state.json")
         }
@@ -411,6 +412,20 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 config.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID())
             } else { print("Workspace test requires isolated WebKit storage on macOS 14+"); exit(11) }
         }
+        if !testingReference {
+            do {
+                let stateFile=try appData
+                let lock=stateFile.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".studio-"+(profileID?.uuidString ?? "preview270")+".lock")
+                profileLock=Darwin.open(lock.path,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0o600)
+                guard profileLock>=0,flock(profileLock,LOCK_EX|LOCK_NB)==0 else {
+                    throw StudioError.message("Профиль уже открыт или недоступен. Закройте другой экземпляр.")
+                }
+                if FileManager.default.fileExists(atPath:stateFile.path) {
+                    let json=try JSONSerialization.jsonObject(with:ProfileFiles.small(stateFile)) as? [String:Any]
+                    guard json?["schema"] as? Int==1 else {throw StudioError.message("Несовместимый формат данных. Изменения заблокированы.")}
+                }
+            } catch {NSAlert(error:error).runModal();exit(13)}
+        }
         config.userContentController.add(self, name: "restoration")
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         web = WKWebView(frame: .zero, configuration: config)
@@ -421,7 +436,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         applyTheme()
-        window.title = appName + (profileID.map{" · Копия "+$0.uuidString.prefix(8)} ?? "")
+        window.title = appName + " · Preview" + (profileID.map{" · Копия "+$0.uuidString.prefix(8)} ?? "")
         window.minSize = NSSize(width: 780, height: 560)
         window.contentView = web
         window.center()
@@ -538,6 +553,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
+            case "activeProfile":reply(id,.success(profileID.map{"Копия "+$0.uuidString.prefix(8)} ?? "Тестовый 2.7.0 Preview"))
             case "profileBackup","profileRestore","profileOpen":
                 guard message.frameInfo.isMainFrame, frameURL.lastPathComponent=="index.html", !testingReference else {throw ProfileFiles.invalid}
                 if action=="profileOpen" {try chooseProfile();reply(id,.success(""))}

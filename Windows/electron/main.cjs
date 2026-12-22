@@ -2,6 +2,8 @@ const { ipcMain, app, BrowserWindow, shell, Menu, dialog } = require('electron')
 const path = require('node:path');
 const fs = require('node:fs');
 
+app.setPath("userData",path.join(app.getPath("appData"),"RestorationStudioPreview270"));
+if(!app.requestSingleInstanceLock())app.exit(0);
 const devResources = path.resolve(__dirname, '..', '..', 'Resources');
 const RESOURCES = !app.isPackaged && fs.existsSync(path.join(devResources,"index.html")) ? devResources : path.join(app.getAppPath(), 'Resources');
 let mainWindow;

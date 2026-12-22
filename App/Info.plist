@@ -4,7 +4,7 @@
 <key>CFBundleName</key><string>Restoration Studio</string>
 <key>CFBundleDisplayName</key><string>Restoration Studio</string>
 <key>CFBundleExecutable</key><string>RestorationStudio</string>
-<key>CFBundleIdentifier</key><string>com.restoration.studio.community</string>
+<key>CFBundleIdentifier</key><string>com.restoration.studio.preview270</string>
 <key>CFBundleVersion</key><string>18</string>
 <key>CFBundleShortVersionString</key><string>2.7.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
