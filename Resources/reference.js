@@ -919,6 +919,14 @@ async function deskRender(out,list,state,token){
 
 
 $("#deskToggle").onclick=()=>localScope($("#pdfScope").value==="desk"?"all":"desk");
+const noteList=deskButton(say("Все заметки","All notes"),async()=>{
+ const doc=activePdfRecord,rows=await StudioResearchStore.notes(doc.id);
+ if(doc!==activePdfRecord)return;
+ const box=$("#pdfTextHits");box.replaceChildren();
+ if(!rows.length)box.append(node("small",say("Нет заметок","No notes")));
+ for(const row of rows)box.append(deskButton("PDF "+row.page+" · "+row.text,()=>showPdfPage(row.page)))
+});
+$("#readerNote").after(noteList,deskButton(say("Библиография","Citation"),()=>navigator.clipboard.writeText(StudioEvidence.citation(activePdfRecord))));
 $("#readerNote").onclick=async()=>{
  const k="note:"+activePdfRecord.id+":"+$("#pdfPage").value;
  const value=prompt("Заметка к странице",await StudioResearchStore.get(k)||"");
@@ -926,7 +934,9 @@ $("#readerNote").onclick=async()=>{
 };
 $("#readerLink").onclick=()=>{
  const page=Number($("#pdfPage").value);
- const quote=prompt("Проверенная цитата со страницы "+page,"");
+ const indexed=activePdfRecord.textPages?.find(x=>x.page===page);
+ if(indexed?.ocr&&!confirm("Текст OCR. Вы сверили цитату с изображением страницы PDF "+page+"?"))return;
+ const quote=prompt("Проверенная цитата со страницы PDF "+page,"");
  if(quote!==null)parent.postMessage({kind:"link-study",citation:StudioEvidence.citation(activePdfRecord),page,quote},"*")
 };
 async function renderPdfLibrary(){
