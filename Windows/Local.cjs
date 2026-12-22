@@ -2,7 +2,7 @@
 // the pinned PDF.js runtime and the packaged open-access PDFs are exposed.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const resourceRoot=path.resolve(__dirname,'..','Resources');
-const names=['domestic.js','local-reader.js','research-store.js','research-workspace.js','scholar.js','evidence.js','index.html','style.css','activity.js','app.js','locale.js','portable.js','seed.js','assistant.js','reference.html','reference.js','catalog.js','open-pdf-catalog.js','pdf-library.js','materials-reference.js','material-ui.js','materials-import.js','pdf-search.js','open-library.js','research-methods.js','lexicon.js','search-core.js','completion.js'];
+const names=['library-manifest.js','domestic.js','local-reader.js','research-store.js','research-workspace.js','scholar.js','evidence.js','index.html','style.css','activity.js','app.js','locale.js','portable.js','seed.js','assistant.js','reference.html','reference.js','catalog.js','open-pdf-catalog.js','pdf-library.js','materials-reference.js','material-ui.js','materials-import.js','pdf-search.js','open-library.js','research-methods.js','lexicon.js','search-core.js','completion.js'];
 const files=new Map(names.map(name=>['/'+name,path.join(resourceRoot,name)]));
 const host='127.0.0.1',port=18746;
 function asset(pathname){

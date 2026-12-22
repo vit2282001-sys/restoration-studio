@@ -124,6 +124,8 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             verifyReference()
         }
     }
+    private var selectedPDFs: [String:URL] = [:]
+    private var archiveOutput: (temp:URL, target:URL, handle:FileHandle, size:UInt64)?
     private var resources: URL!
     private var appData: URL {
         get throws {
@@ -196,7 +198,15 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.canChooseFiles = !parameters.allowsDirectories
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.beginSheetModal(for: window) { answer in completionHandler(answer == .OK ? panel.urls : nil) }
+        panel.beginSheetModal(for: window) { answer in
+            self.selectedPDFs.removeAll()
+            if answer == .OK {
+                for url in panel.urls where url.pathExtension.lowercased() == "pdf" {
+                    self.selectedPDFs[url.lastPathComponent] = url
+                }
+            }
+            completionHandler(answer == .OK ? panel.urls : nil)
+        }
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
@@ -358,6 +368,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         self.reply(id,.success(text))
                     } catch { self.reply(id,.failure(error)) }
                 }
+            case "indexSelected":
+                let name = try str(payload,"name")
+                guard let url = selectedPDFs.removeValue(forKey:name) else { throw StudioError.message("Повторно выберите PDF для индексации.") }
+                indexSelected(id,url)
             case "indexPDF": try indexPDF(id)
             case "chooseForm":
                 let panel = NSOpenPanel()
@@ -469,6 +483,36 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 NSPasteboard.general.clearContents()
                 guard NSPasteboard.general.setString(text, forType: .string) else { throw StudioError.message("Не удалось скопировать запрос.") }
                 reply(id, .success(true))
+            case "archiveStart":
+                guard message.frameInfo.isMainFrame, archiveOutput == nil,
+                      let size = payload["size"] as? NSNumber, size.uint64Value <= UInt32.max else {
+                    throw StudioError.message("Архив уже создаётся или слишком велик.")
+                }
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Restoration-Studio.zip"
+                guard panel.runModal() == .OK, let target = panel.url else { reply(id,.success(false));return }
+                let temp = target.deletingLastPathComponent().appendingPathComponent(".studio-" + UUID().uuidString)
+                try Data().write(to:temp,options:.withoutOverwriting)
+                archiveOutput = (temp,target,try FileHandle(forWritingTo:temp),size.uint64Value)
+                reply(id,.success(true))
+            case "archivePart","archiveFinish","archiveCancel":
+                guard message.frameInfo.isMainFrame, let out = archiveOutput else { throw StudioError.message("Архив не открыт") }
+                if action == "archivePart" {
+                    guard let part = payload["chunk"] as? String, let data = Data(base64Encoded:part),
+                          try out.handle.offset() + UInt64(data.count) <= out.size else { throw StudioError.message("Ошибка блока ZIP") }
+                    try out.handle.write(contentsOf:data)
+                } else {
+                    defer { archiveOutput = nil; try? FileManager.default.removeItem(at:out.temp) }
+                    try out.handle.close()
+                    if action == "archiveFinish" {
+                        let attrs = try FileManager.default.attributesOfItem(atPath:out.temp.path)
+                        guard (attrs[.size] as? NSNumber)?.uint64Value == out.size else { throw StudioError.message("Неполная резервная копия") }
+                        if FileManager.default.fileExists(atPath:out.target.path) {
+                            _ = try FileManager.default.replaceItemAt(out.target,withItemAt:out.temp)
+                        } else { try FileManager.default.moveItem(at:out.temp,to:out.target) }
+                    }
+                }
+                reply(id,.success(true))
             case "export": try export(id, payload)
             case "importBackup": openFile(id, source: false)
             case "importSource": openFile(id, source: true)
@@ -502,6 +546,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         panel.allowedFileTypes = ["pdf"]
         panel.title = englishUI ? "Select a PDF to index" : "Выберите PDF для полнотекстового индекса"
         guard panel.runModal() == .OK, let url = panel.url else { reply(id, .success(NSNull())); return }
+        indexSelected(id,url)
+    }
+    private func indexSelected(_ id:String,_ url:URL) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0

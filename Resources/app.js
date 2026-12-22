@@ -305,7 +305,7 @@ function zipJoin(parts){
  for(const p of parts){out.set(p,offset);offset+=p.length}
  return out;
 }
-function zipPack(entries){
+function zipPack(entries,blob=false){
  const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;
  for(const entry of entries){
   const name=enc.encode(entry.name),data=entry.data instanceof Uint8Array?entry.data:new Uint8Array(entry.data);
@@ -324,11 +324,12 @@ function zipPack(entries){
   cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);
   ch.set(name,46);centrals.push(ch);offset+=lh.length+data.length;
  }
- const central=zipJoin(centrals),local=zipJoin(locals),end=new Uint8Array(22),v=new DataView(end.buffer);
+ const central=zipJoin(centrals),local={length:offset},end=new Uint8Array(22),v=new DataView(end.buffer);
  v.setUint32(0,0x06054b50,true);v.setUint16(4,0,true);v.setUint16(6,0,true);
  v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);
  v.setUint32(12,central.length,true);v.setUint32(16,local.length,true);v.setUint16(20,0,true);
- return zipJoin([local,central,end]);
+ if(entries.length>65535||offset+central.length+22>0xffffffff)throw Error("Архив превышает предел ZIP32");
+ return blob?new Blob([...locals,central,end],{type:"application/zip"}):zipJoin([...locals,central,end]);
 }
 function zipUnpack(bytes){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),dec=new TextDecoder();
@@ -343,7 +344,7 @@ function zipUnpack(bytes){
   if(method!==0)throw Error("zip-compression");
   if(view.getUint32(localOffset,true)!==0x04034b50)throw Error("zip-local");
   const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true);
-  const dataStart=localOffset+30+localName+localExtra,data=bytes.slice(dataStart,dataStart+size);
+  const dataStart=localOffset+30+localName+localExtra,data=bytes.subarray(dataStart,dataStart+size);
   if(data.length!==size||zipCrc32(data)!==crc)throw Error("zip-checksum");
   files.set(name,data);p+=46+nameLen+extraLen+commentLen;
  }
@@ -358,7 +359,7 @@ async function storeRows(db,name,rows){
   tx.oncomplete=()=>ok(keys.result.map((k,i)=>[k,vals.result[i]]));tx.onabort=()=>fail(tx.error)
  })}finally{db.close()}
 }
-async function projectArchive(full){
+async function projectArchive(full,blob=false){
  const records=await storeRows(await portableDatabase(),"settings");
  const entries=[];
  const content={schema:"studio.workspace.1",projects:JSON.parse(JSON.stringify(state,portableField)),records,full};
@@ -367,6 +368,7 @@ async function projectArchive(full){
   entries.push({name:key,data:row.attachment.bytes});row.attachment.bytes=key
  }
  if(full){
+  content.bundled=STUDIO_OPEN_PDF_CATALOG.filter(p=>!p.managed).map(p=>[p.id,p.sha256]);
   content.articles=await storeRows(await StudioResearchStore.pdfDatabase(),"articles");
   const rows=await storeRows(await StudioResearchStore.pdfDatabase(),"pdfs");
   for(const p of STUDIO_OPEN_PDF_CATALOG.filter(p=>p.managed)){
@@ -380,7 +382,7 @@ async function projectArchive(full){
   content.pdf=rows
  }
  entries.push({name:"workspace.json",data:new TextEncoder().encode(JSON.stringify(content))});
- return zipPack(entries)
+ return zipPack(entries,blob)
 }
 async function restoreProjects(bytes){
  const files=zipUnpack(bytes),get=k=>{if(!files.has(k))throw Error("Неполная копия");return files.get(k)};
@@ -390,8 +392,9 @@ async function restoreProjects(bytes){
  const existing=new Map(await storeRows(await portableDatabase(),"settings"));
  const settings=data.records.filter(([k])=>!existing.has(k));
  if(data.records.some(([k])=>String(k).startsWith("research:lab:")&&existing.has(k)))throw Error("Конфликт исследований");
- for(const [k,rows] of settings)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment)row.attachment.bytes=get(row.attachment.bytes).buffer;
+ for(const [k,rows] of settings)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment)row.attachment.bytes=get(row.attachment.bytes).slice().buffer;
  if(data.full){
+  for(const [id,hash] of data.bundled||[])if(!STUDIO_OPEN_PDF_CATALOG.some(p=>p.id===id&&p.sha256===hash))throw Error("Несовместимый встроенный каталог PDF");
   const used=await storeRows(await StudioResearchStore.pdfDatabase(),"pdfs");
   if(used.length||(await storeRows(await StudioResearchStore.pdfDatabase(),"articles")).length)throw Error("Для полной копии требуется пустая PDF-библиотека");
   for(const [id,p] of data.pdf){
@@ -462,8 +465,16 @@ async function doAction(a,el){
 
  case "exportReport":await exportFile(L("Реставрационные_паспорта.md"),report());break;
  case "projectsZip":case "fullZip":{
-  const bytes=await projectArchive(a==="fullZip");
-  await call("export",{filename:a+".zip",binary:true,text:labEncode(bytes.buffer)});break
+  const archive=await projectArchive(a==="fullZip",true);
+  if(!native){
+   const link=document.createElement("a");link.download=a+".zip";link.href=URL.createObjectURL(archive);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);break
+  }
+  if(!await rawCall("archiveStart",{size:archive.size}))break;
+  try{
+   for(let pos=0;pos<archive.size;pos+=2097152)await rawCall("archivePart",{chunk:labEncode(await archive.slice(pos,pos+2097152).arrayBuffer())});
+   await rawCall("archiveFinish");toast("Копия сохранена")
+  }catch(e){await rawCall("archiveCancel");throw e}
+  break
  }
  case "restoreZip":{
   const input=document.createElement("input");input.type="file";input.accept=".zip";
