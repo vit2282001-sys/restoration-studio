@@ -179,11 +179,210 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             verifyReference()
         }
     }
+    @MainActor private func profileJS(_ view: WKWebView, _ code:String, arguments:[String:Any]) async throws -> Any {
+        try await withCheckedThrowingContinuation { continuation in
+            view.callAsyncJavaScript(code,arguments:arguments,in:nil,in:.page) { result in
+                continuation.resume(with:result)
+            }
+        }
+    }
+    func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
+        if profileJob != nil {stopProfileJob();return .terminateCancel}
+        return .terminateNow
+    }
+    private var profileJob: Task<Void,Never>?
+    private var profileWeb: WKWebView?
+    private let profileID: UUID? = {
+        let args=CommandLine.arguments
+        guard let i=args.firstIndex(of:"--profile"), i+1<args.count else {return nil}
+        return UUID(uuidString:args[i+1])
+    }()
+    private var profileDefaults: UserDefaults {
+        guard let id=profileID else {return UserDefaults.standard}
+        return UserDefaults(suiteName:"studio.restore."+id.uuidString)!
+    }
+    private var profiles: URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("RestorationStudioProfiles",isDirectory:true)
+    }
+    private func profileDirectory(_ uuid: UUID) -> URL {
+        profiles.appendingPathComponent(uuid.uuidString,isDirectory:true)
+    }
+    private func openProfile(_ uuid: UUID) {
+        let config=NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance=true
+        config.arguments=["--profile",uuid.uuidString]
+        NSWorkspace.shared.openApplication(at:Bundle.main.bundleURL,configuration:config) { _,error in
+            if let error=error {DispatchQueue.main.async{NSAlert(error:error).runModal()}}
+        }
+    }
+    private func chooseProfile() throws {
+        let fm=FileManager.default
+        let dirs=(try? fm.contentsOfDirectory(at:profiles,includingPropertiesForKeys:nil)) ?? []
+        let ids=dirs.compactMap{UUID(uuidString:$0.lastPathComponent)}.filter{
+            $0 != profileID && fm.fileExists(atPath:profileDirectory($0).appendingPathComponent("ready").path)
+        }
+        guard !ids.isEmpty else {throw StudioError.message("Нет других восстановленных профилей.")}
+        let popup=NSPopUpButton(frame:NSRect(x:0,y:0,width:340,height:28))
+        for id in ids {
+            let file=profileDirectory(id).appendingPathComponent("ready")
+            let date=(try? String(contentsOf:file,encoding:.utf8)) ?? ""
+            popup.addItem(withTitle:date+" · "+id.uuidString.prefix(8))
+        }
+        let alert=NSAlert()
+        alert.messageText="Открыть восстановленный профиль"
+        alert.accessoryView=popup
+        alert.addButton(withTitle:"Открыть");alert.addButton(withTitle:"Отмена")
+        if alert.runModal() == .alertFirstButtonReturn {openProfile(ids[popup.indexOfSelectedItem])}
+    }
+    @objc private func stopProfileJob(){profileJob?.cancel()}
+    private func startProfileJob(_ id:String,saving:Bool) throws {
+        guard #available(macOS 14.0,*) else {throw StudioError.message("Для изолированного хранилища требуется macOS 14 или новее.")}
+        guard profileJob==nil else {throw StudioError.message("Копирование уже выполняется.")}
+        let panel=NSOpenPanel()
+        panel.canChooseFiles=false;panel.canChooseDirectories=true;panel.canCreateDirectories=saving
+        panel.title=saving ? "Куда сохранить полную копию?" : "Выберите папку копии Studio с manifest.json"
+        panel.prompt=saving ? "Создать копию" : "Восстановить отдельно"
+        guard panel.runModal() == .OK, let selected=panel.url else {reply(id,.success(""));return}
+        let source=try appData.deletingLastPathComponent()
+        let fm=FileManager.default,uuid=UUID()
+        let parent=saving ? selected : profiles
+        if !saving {
+            _=try ProfileFiles.manifest(selected)
+            try fm.createDirectory(at:profiles,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        }
+        let from=(saving ? source : selected).resolvingSymlinksInPath().standardizedFileURL.path+"/"
+        guard !(parent.resolvingSymlinksInPath().standardizedFileURL.path+"/").hasPrefix(from) else {throw ProfileFiles.invalid}
+        let output=saving ? parent.appendingPathComponent(".studio-"+uuid.uuidString) : profileDirectory(uuid)
+        let target=parent.appendingPathComponent("Studio-"+ISO8601DateFormatter().string(from:Date()).replacingOccurrences(of:":",with:"-")+"-"+uuid.uuidString.prefix(8))
+        try ProfileFiles.space(parent,0)
+        try fm.createDirectory(at:output,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        let sheet=NSPanel(contentRect:NSRect(x:0,y:0,width:450,height:128),styleMask:[.titled],backing:.buffered,defer:false)
+        sheet.title=saving ? "Создание резервной копии" : "Восстановление в новый профиль"
+        let label=NSTextField(labelWithString:"Подготовка…")
+        label.frame=NSRect(x:20,y:87,width:410,height:22)
+        let bar=NSProgressIndicator(frame:NSRect(x:20,y:60,width:410,height:16))
+        bar.isIndeterminate=true;bar.startAnimation(nil)
+        let cancel=NSButton(title:"Отменить",target:self,action:#selector(stopProfileJob))
+        cancel.frame=NSRect(x:300,y:14,width:135,height:32)
+        for view in [label,bar,cancel] as [NSView] {sheet.contentView?.addSubview(view)}
+        window.beginSheet(sheet)
+        let prefs=["language":englishUI ? "en":"ru","theme":profileDefaults.string(forKey:"theme") ?? "system"]
+        profileJob=Task { @MainActor in
+            var success=false, failure:Error?
+            let frames=output.appendingPathComponent("web.frames")
+            do {
+                if saving {try await writeFrames(frames,label)}
+                let copy=Task.detached(priority:.userInitiated){
+                    try ProfileFiles.copyTree(saving ? source:selected,output,saving:saving,prefs:prefs) { message in
+                        DispatchQueue.main.async {label.stringValue=message}
+                    }
+                }
+                let meta=try await withTaskCancellationHandler(operation:{try await copy.value},onCancel:{copy.cancel()})
+                try Task.checkCancellation()
+                if saving {try fm.moveItem(at:output,to:target)}
+                else {
+                    let data=try ProfileFiles.small(output.appendingPathComponent("data/state.json"))
+                    guard let json=String(data:data,encoding:.utf8) else {throw ProfileFiles.invalid}
+                    _=try await profileJS(self.web,"validate(JSON.parse(json));return true",arguments:["json":json])
+                    try await readFrames(frames,uuid,label)
+                    try Task.checkCancellation()
+                    try fm.removeItem(at:frames)
+                    let defaults=UserDefaults(suiteName:"studio.restore."+uuid.uuidString)!
+                    for k in ["theme","language"] {defaults.set(meta.preferences[k],forKey:k)}
+                    try Date().formatted().write(to:output.appendingPathComponent("ready"),atomically:true,encoding:.utf8)
+                }
+                success=true
+            } catch {failure=error}
+            let usedStore=self.profileWeb != nil
+            self.profileWeb=nil
+            if !success {
+                try? fm.removeItem(at:output)
+                if !saving {
+                    UserDefaults.standard.removePersistentDomain(forName:"studio.restore."+uuid.uuidString)
+                    if usedStore {
+                        // Defer removal until the view and outstanding callbacks release the store.
+                        await withCheckedContinuation { (done:CheckedContinuation<Void,Never>) in
+                            DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
+                                WKWebsiteDataStore.remove(forIdentifier:uuid){error in
+                                    if let error=error {NSLog("Profile cleanup failed: %@",error.localizedDescription)}
+                                    done.resume()
+                                }
+                            }
+                        }
+                    }
+                } else {_ = try? await self.profileJS(self.web,"await ProfileStream.close();return true",arguments:[:])}
+            }
+            self.window.endSheet(sheet);self.profileJob=nil
+            if success {
+                let alert=NSAlert()
+                alert.messageText=saving ? "Копия проверена" : "Профиль восстановлен и проверен"
+                alert.informativeText=saving ? target.path : "Исходный профиль не изменён. Повторно открыть копию можно из настроек."
+                alert.addButton(withTitle:saving ? "Готово":"Открыть копию")
+                if !saving {alert.addButton(withTitle:"Позже")}
+                if alert.runModal() == .alertFirstButtonReturn && !saving {self.openProfile(uuid)}
+                self.reply(id,.success("Готово"))
+            } else if failure is CancellationError {
+                self.reply(id,.success("Операция отменена"))
+            } else {
+                let error=failure ?? ProfileFiles.invalid
+                NSAlert(error:error).runModal()
+                self.reply(id,.failure(error))
+            }
+        }
+    }
+    @MainActor private func writeFrames(_ url:URL,_ label:NSTextField) async throws {
+        try Data().write(to:url,options:.withoutOverwriting)
+        let file=try FileHandle(forWritingTo:url)
+        defer {try? file.close()}
+        _=try await profileJS(web,"ProfileStream.start();return true",arguments:[:])
+        var written=0
+        while true {
+            try Task.checkCancellation()
+            guard let line=try await profileJS(web,"return await ProfileStream.next()",arguments:[:]) as? String else {throw ProfileFiles.invalid}
+            if line.isEmpty {break}
+            let bytes=Data(line.utf8)
+            guard bytes.count<=1048576 else {throw ProfileFiles.invalid}
+            try ProfileFiles.space(url.deletingLastPathComponent(),Int64(bytes.count+4))
+            var n=UInt32(bytes.count).bigEndian
+            try file.write(contentsOf:Data(bytes:&n,count:4))
+            try file.write(contentsOf:bytes)
+            written+=bytes.count+4
+            label.stringValue="Записи и вложения · "+ByteCountFormatter.string(fromByteCount:Int64(written),countStyle:.file)
+        }
+        try file.synchronize()
+    }
+    @available(macOS 14.0,*)
+    @MainActor private func readFrames(_ url:URL,_ uuid:UUID,_ label:NSTextField) async throws {
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore=WKWebsiteDataStore(forIdentifier:uuid)
+        let view=WKWebView(frame:NSRect(x:0,y:0,width:400,height:400),configuration:config)
+        self.profileWeb=view
+        view.loadFileURL(resources.appendingPathComponent("profile-import.html"),allowingReadAccessTo:resources)
+        for _ in 0..<250 {
+            try await Task.sleep(nanoseconds:40000000)
+            if !view.isLoading && view.url?.lastPathComponent=="profile-import.html" {break}
+        }
+        let file=try FileHandle(forReadingFrom:url)
+        defer {try? file.close()}
+        let size=try file.seekToEnd()
+        try file.seek(toOffset:0)
+        try ProfileFiles.space(profiles,Int64(size))
+        while let header=try file.read(upToCount:4),!header.isEmpty {
+            try Task.checkCancellation()
+            let n=header.reduce(0){$0*256+Int($1)}
+            guard header.count==4,n>0,n<=1048576,let bytes=try file.read(upToCount:n),bytes.count==n,
+                  let frame=String(data:bytes,encoding:.utf8) else {throw ProfileFiles.invalid}
+            _=try await profileJS(view,"await ProfileStream.accept(frame);return true",arguments:["frame":frame])
+            label.stringValue="Восстановление записей · \(try file.offset()*100/size)%"
+        }
+        guard try await profileJS(view,"return ProfileStream.complete()",arguments:[:]) as? Bool == true else {throw ProfileFiles.invalid}
+    }
     private var selectedPDFs: [String:URL] = [:]
     private var archiveOutput: (temp:URL, target:URL, handle:FileHandle, size:UInt64)?
     private var resources: URL!
     private var appData: URL {
         get throws {
+            if let id=profileID {return profileDirectory(id).appendingPathComponent("data/state.json")}
             if testingReference, let path = ProcessInfo.processInfo.environment["STUDIO_QA_PROFILE"] {
                 return URL(fileURLWithPath:path,isDirectory:true).appendingPathComponent("state.json")
             }
@@ -201,6 +400,11 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(8) }
         }
         let config = WKWebViewConfiguration()
+        if let id=profileID {
+            guard #available(macOS 14.0,*), !testingReference,
+                FileManager.default.fileExists(atPath:profileDirectory(id).appendingPathComponent("ready").path) else {exit(12)}
+            config.websiteDataStore=WKWebsiteDataStore(forIdentifier:id)
+        }
         if testingReference { config.websiteDataStore = .nonPersistent() }
         if testingReference && CommandLine.arguments.contains("--test-workspace") {
             if #available(macOS 14.0, *) {
@@ -217,7 +421,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         applyTheme()
-        window.title = appName
+        window.title = appName + (profileID.map{" · Копия "+$0.uuidString.prefix(8)} ?? "")
         window.minSize = NSSize(width: 780, height: 560)
         window.contentView = web
         window.center()
@@ -228,9 +432,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         web.loadFileURL(resourceURL.appendingPathComponent("index.html"), allowingReadAccessTo: resourceURL)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    private var englishUI: Bool { UserDefaults.standard.string(forKey: "language") == "en" }
+    private var englishUI: Bool { profileDefaults.string(forKey: "language") == "en" }
     private func applyTheme() {
-        switch UserDefaults.standard.string(forKey: "theme") {
+        switch profileDefaults.string(forKey: "theme") {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: NSApp.appearance = nil
@@ -334,6 +538,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
+            case "profileBackup","profileRestore","profileOpen":
+                guard message.frameInfo.isMainFrame, frameURL.lastPathComponent=="index.html", !testingReference else {throw ProfileFiles.invalid}
+                if action=="profileOpen" {try chooseProfile();reply(id,.success(""))}
+                else {try startProfileJob(id,saving:action=="profileBackup")}
             case "libraryCatalog", "libraryFile":
                 let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
                 if (testingReference && !CommandLine.arguments.contains("--test-migration")) || !FileManager.default.fileExists(atPath:root.path) {
@@ -516,7 +724,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 }
                 reply(id, .success(true))
             case "preferences":
-                let defaults = UserDefaults.standard
+                let defaults = profileDefaults
                 if let language = payload["language"] as? String, ["ru","en"].contains(language),
                    let theme = payload["theme"] as? String, ["light","dark","system"].contains(theme) {
                     defaults.set(language, forKey: "language")

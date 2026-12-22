@@ -78,6 +78,7 @@ jobs:
       - run: python Tests/standalone_pack.py
       - run: python QA/pack.py
       - run: git diff --exit-code -- Restoration-Reference-2.7.0-Windows.html
+      - run: python QA/profile-stream.py
       - run: python QA/persistence.py
       - run: python QA/network.py
       - run: python QA/research.py

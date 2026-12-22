@@ -15,7 +15,7 @@ let sourceChunk=null, sourceBusy=false;
 const pending=new Map();
 window.nativeReply=(id,reply)=>{const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.timer);if(reply.ok)p.resolve(reply.value);else p.reject(new Error(reply.error||L("Ошибка приложения")));};
 function rawCall(action,payload={}){
- if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="onlineReview"?600000:["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
+ if(native){return new Promise((resolve,reject)=>{let id=uid();let timer=setTimeout(()=>{pending.delete(id);reject(new Error(L("Превышено время ожидания")));},action==="profileBackup"||action==="profileRestore"?86400000:action==="onlineReview"?600000:["importSource","refreshSource"].includes(action)?1800000:120000);pending.set(id,{resolve,reject,timer});window.webkit.messageHandlers.restoration.postMessage({id,action,payload});});}
  return browserCall(action,payload);
 }
 async function browserCall(action,p){
@@ -146,7 +146,7 @@ function renderDoc(d){
  '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
 function renderReference(section="home"){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы, исследования и библиотека","Materials, research and library"))+'" src="reference.html#'+language+'/'+theme+'/'+platform+'/'+section+'" loading="eager"></iframe>'; }
-function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+(window.StudioWorkspace?.settingsBlock()||"")+
+function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+preferencesPanel()+(native?'<div class="panel"><h3>'+say("Полная копия профиля macOS","Full macOS profile backup")+'</h3><p>'+say("Выберите папку назначения. Копия содержит личные данные и связанные оригиналы без шифрования. Восстанавливайте только собственные копии в новый профиль. Для переноса требуется macOS 14 или новее.","Choose a destination folder. Private data and linked originals are stored unencrypted. Restore only trusted copies into a new profile. Requires macOS 14 or later.")+'</p><div class="flex">'+button(say("Создать копию","Back up"),"profileBackup","btn primary")+button(say("Восстановить отдельно","Restore separately"),"profileRestore","btn")+button(say("Открыть профиль","Open profile"),"profileOpen","btn")+'</div></div>':"")+(window.StudioWorkspace?.settingsBlock()||"")+
  '<section class="panel" id="wordTemplateSettings"><div class="section-title"><h3>'+say("Шаблон Word","Word template")+'</h3></div><p class="muted">'+(formFile?say("Настроенный бланк автоматически применяется при экспорте паспорта.","The saved form is used automatically when exporting a report."):say("Настройте DOCX один раз. Файл и сопоставление полей сохраняются на этом устройстве.","Choose a DOCX once. The file and field mapping are saved on this device."))+'</p><div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Сопоставить поля","Map fields"),"mapForm","btn secondary")+button(say("Заменить шаблон","Replace template"),"configureTemplate","btn")+button(say("Удалить шаблон","Remove template"),"forgetForm","btn danger"):button(say("Настроить шаблон Word","Set up Word template"),"configureTemplate","btn primary"))+'</div></section>'+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
@@ -459,6 +459,13 @@ async function doAction(a,el){
  case "readChunk":case "jumpChunk":{let archiveID=d.sourceArchiveID;let index=a==="jumpChunk"?Number($("#chunkNumber").value)-1:Number(el.dataset.index);if(!Number.isInteger(index)||index<0||(a==="jumpChunk"&&index>=(chunkFor(d)?.count??0)))throw new Error(L("Укажите существующий номер части."));let part=await call("readExtract",{archiveID,index});if(d.sourceArchiveID!==archiveID)break;sourceChunk={...part,docId:d.id,archiveID};if(view===d.id&&tab==="source")render();break;}
  case "askChunk":{let part=chunkFor(d);if(!part)throw new Error(L("Выберите часть текста."));selectReport(d.id,{...part});break;}
  case "exportExtract":if(await call("exportExtract",{archiveID:d.sourceArchiveID,filename:(d.sourceName||L("Паспорт")).replace(/\.[^.]+$/,"")+L("_полный_текст.txt")}))toast(L("Полный текст экспортирован."));break;
+ case "profileBackup":case "profileRestore":case "profileOpen":{
+  if(!ready||sourceBusy||assistantBusy||edBusy)throw Error("Дождитесь завершения текущей операции");
+  await saveQueue;if(saveFault)throw Error("Сначала сохраните изменения");
+  const message=await rawCall(a);
+  if(message)toast(message);
+  break
+ }
  case "openDataFolder":await call("openDataFolder");break;
 
  case "askDoc":selectReport(d.id);break;

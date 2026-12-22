@@ -53,3 +53,5 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 ## Дополнительные проверки 2.7.0
 
 Из корня выполнить python3 -B QA/test_snapshot.py. Команды python3 QA/profile_snapshot.py save SOURCE ARCHIVE и restore ARCHIVE DESTINATION принимают каталог закрытой копии и новые пути. В нативной сборке запустить --test-reference --test-workspace на macOS 14+. Для снимка отдельно запустить --test-reference --test-migration --test-desk с STUDIO_QA_PROFILE на восстановленном каталоге, содержащем Library-v1. Результат build/desk-native.png хранить локально.
+
+Блок A добавляет App/ProfileFiles.swift в сборку приложения, Tests/profile-files.swift в check-macos.command и QA/profile-stream.py в Chromium. Ветку проверять с python3 QA/pack.py и git diff --exit-code по standalone. Функция полной папки относится к нативному окну, для проверки нужен macOS 14+. Не распространять изолированные QA-сборки с изменёнными путями.

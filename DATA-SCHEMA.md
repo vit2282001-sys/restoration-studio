@@ -24,3 +24,9 @@
 3. Проверить повтор миграции, отказ записи, недостаток места и перезапуск. Общей транзакции реестра и двух IndexedDB пока нет. Не заменять старый профиль до сверки и проверенного отката.
 
 research:downloadJournal в settings содержит массив записей id, source, url, size, expectedHash, hash, attempts, lastAttempt, received, status, error, partial, temp. Размер может быть null. Полученный хеш отделён от ожидаемого. partial=false и temp=null означают повтор с начала. research:pendingPDF сохранён для совместимости. Заметки выбираются курсором по префиксу research:note:<id>: с числовым окончанием.
+
+## Папка профиля macOS · версия 1
+
+manifest.json хранит version, files (размер и SHA-256), folders, originals (ID документа → относительное имя копии), preferences (theme, language). SHA256 содержит хеш самого манифеста. data включает state.json, Library-v1, Extracts, шаблон и прочие файлы профиля, Linked-* для доступных внешних оригиналов и StudioBundled с PDF поставки и текстовой копией встроенного указателя. Для чтения используется встроенный каталог установленной сборки. Восстановление требует совместимых файлов.
+
+web.frames содержит последовательные блоки UTF-8 JSON с длиной UInt32 big endian. Команды row, json, bin, commit, end переносят settings, articles, pdfs, включая записи с Blob и ArrayBuffer. Блок бинарных данных — до 384 КиБ до кодирования. После восстановления web.frames удаляется из нового профиля, исходная копия сохраняется. На диске используется ~/Library/Application Support/RestorationStudioProfiles/<UUID>/data, отдельные UserDefaults и WKWebsiteDataStore того же UUID. Создание ready завершает восстановление. Профиль без ready не появляется в выборе.
