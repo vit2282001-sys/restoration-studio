@@ -12,7 +12,19 @@ enum StudioError: LocalizedError {
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
 }
 
-private final class FixedSource: NSObject, URLSessionTaskDelegate {
+private final class FixedSource: NSObject, URLSessionDownloadDelegate {
+    private let maximumBytes: Int64
+    init(maximumBytes: Int) { self.maximumBytes = Int64(maximumBytes) }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        if totalBytesWritten > maximumBytes || totalBytesExpectedToWrite > maximumBytes {
+            downloadTask.cancel()
+        }
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {}
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -611,7 +623,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 }
                 let config = URLSessionConfiguration.ephemeral
                 config.timeoutIntervalForResource = key.hasSuffix(".pdf") ? 120 : 45
-                let session = URLSession(configuration: config, delegate: FixedSource(), delegateQueue: nil)
+                let session = URLSession(configuration: config, delegate: FixedSource(maximumBytes: maxBytes), delegateQueue: nil)
                 session.downloadTask(with: url) { location, response, error in
                     defer { session.finishTasksAndInvalidate() }
                     do {

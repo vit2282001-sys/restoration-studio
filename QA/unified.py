@@ -22,8 +22,11 @@ with sync_playwright() as pw,TemporaryDirectory() as td:
    f.get_by_text("К паспорту",exact=True).first.click()
    p.wait_for_selector('#fld_doc')
    assert p.locator('#fld_doc option').count()==1
+   target=p.locator('#fld_target option').filter(has_text='Исследование · XRF')
+   p.select_option('#fld_target',target.get_attribute('value'))
    p.evaluate('document.querySelector("#modalForm").requestSubmit()')
    p.wait_for_timeout(500)
+   assert p.evaluate("StudioResearchStore.get(labKey(state.documents[0])).then(rows=>rows[0].publicationTarget.id===rows[1].id)")
    p.evaluate("nav(state.documents[0].id);tab='laboratory';render()")
    p.get_by_text("К публикации",exact=True).click()
    f.locator(".d-row.chosen").wait_for()
