@@ -65,9 +65,14 @@ struct ProfileFiles {
         var hash=SHA256(), count:Int64=0
         while true {
             try Task.checkCancellation()
-            guard let data=try input.read(upToCount:1048576), !data.isEmpty else {break}
-            hash.update(data:data);count+=Int64(data.count)
-            try out?.write(contentsOf:data)
+            // FileHandle bridges through NSData. Drain each chunk on the worker thread.
+            let more=try autoreleasepool { () throws -> Bool in
+                guard let data=try input.read(upToCount:1048576), !data.isEmpty else {return false}
+                hash.update(data:data);count+=Int64(data.count)
+                try out?.write(contentsOf:data)
+                return true
+            }
+            if !more {break}
         }
         try out?.synchronize()
         guard Int64(attrs.fileSize ?? -1)==count, attrs.contentModificationDate == (try URL(fileURLWithPath:source.path).resourceValues(forKeys:[.contentModificationDateKey])).contentModificationDate else {throw invalid}
