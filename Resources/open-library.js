@@ -37,17 +37,45 @@
  async function run(queue,worker){
   if(queue.running)return queue;
   queue.paused=false;queue.running=true;
+  const store=window.StudioResearchStore;
+  const persist=async()=>{if(store)await store.put("downloadJournal",queue.journal)};
   try{
+   if(store){
+    const previous=await store.get("downloadJournal")||[];
+    const ids=new Set(queue.items.map(x=>x.id));
+    queue.journal=previous.filter(x=>!ids.has(x.id));
+    for(const x of queue.items){
+     const old=previous.find(y=>y.id===x.id);
+     queue.journal.push({id:x.id,source:x.publisher||"Europe PMC",url:x.pdfUrl,size:x.size??null,
+      expectedHash:x.sha256||null,attempts:old?.attempts||0,status:"waiting",received:0,partial:false,temp:null})
+    }
+    await persist()
+   }
    while(queue.index<queue.items.length&&!queue.paused){
     const index=queue.index,item=queue.items[index],controller=new AbortController();queue.controller=controller;
     if(window.StudioResearchStore)await StudioResearchStore.put("pendingPDF",queue.items.slice(index).map(x=>x.id));
-    try{const result=await worker(item,controller.signal,queue);queue.done.push({item,result});queue.index=index+1}
+    const entry=queue.journal?.find(x=>x.id===item.id),before=queue.bytes;
+    queue.stage=async status=>{
+     if(entry){entry.status=status;entry.received=queue.bytes-before;await persist()}
+    };
+    if(entry){entry.attempts++;entry.lastAttempt=new Date().toISOString();entry.error=null;await queue.stage("downloading")}
+    try{
+     const result=await worker(item,controller.signal,queue);
+     if(entry)entry.hash=result?.record?.sha256||null;
+     await queue.stage("complete");
+     queue.done.push({item,result});queue.index=index+1
+    }
     catch(error){
-     if(queue.paused&&error?.name==="AbortError")break;
+     if(queue.paused&&error?.name==="AbortError"){await queue.stage("paused");break}
+     if(entry)entry.error=String(error?.message||error);
+     await queue.stage(/429|503|offline|network/i.test(entry?.error)?"unavailable":"failed");
      queue.errors.push({item,error:String(error?.message||error)});queue.index=index+1;
     }finally{if(queue.controller===controller)queue.controller=null}
    }
-   if(window.StudioResearchStore&&queue.index===queue.items.length)await StudioResearchStore.remove("pendingPDF");
+   if(window.StudioResearchStore&&queue.index===queue.items.length){
+    const ids=queue.journal.filter(x=>x.status!=="complete").map(x=>x.id);
+    if(ids.length)await store.put("pendingPDF",ids);else await store.remove("pendingPDF")
+   }
   }finally{queue.running=false;queue.controller=null}
   return queue;
  }

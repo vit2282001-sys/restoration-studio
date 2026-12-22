@@ -92,6 +92,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
         await StudioResearchStore.put('qa', 'ok');
         if (await StudioResearchStore.get('qa') !== 'ok') return 'index-unavailable';
+        if (\(CommandLine.arguments.contains("--test-desk") ? "true" : "false")) {
+          q.value="";
+          document.querySelector("#pdfScope").value="desk";
+          await renderPdfLibrary();
+          const desk=document.querySelector('.desk-layout');
+          if(!desk?.querySelector('.desk-line input'))return 'desk-unavailable';
+          desk.scrollIntoView({block:'center'});
+        }
         return 'ok';
         """
         web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
@@ -108,6 +116,17 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     exit(7)
                 }
                 print("Embedded reference OK (single app window)")
+                if CommandLine.arguments.contains("--test-desk") {
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.6) {
+                        self.web.takeSnapshot(with:nil) { image,_ in
+                            guard let data=image?.tiffRepresentation,
+                                  let png=NSBitmapImageRep(data:data)?.representation(using:.png,properties:[:]) else {exit(9)}
+                            do {try png.write(to:URL(fileURLWithPath:"build/desk-native.png"));exit(0)}
+                            catch {print(error);exit(9)}
+                        }
+                    }
+                    return
+                }
                 exit(0)
             }
             if state != self.lastReferenceTestState {

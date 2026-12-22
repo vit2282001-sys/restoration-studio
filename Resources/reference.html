@@ -53,8 +53,8 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 .desk-layout aside,.d-mid{border:1px solid var(--line);border-radius:11px;padding:12px;overflow:auto;min-width:0}
 .desk-layout aside{width:21%;min-width:145px;max-width:31%;resize:horizontal;line-height:1.55;overflow-wrap:anywhere}
 .desk-layout .d-info{width:28%}
-.d-mid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:6px}
-.d-mid select{min-width:0;width:100%;font-size:12px}
+.d-mid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr);gap:6px}
+.desk-tools{grid-column:span 2;display:flex;gap:4px;flex-wrap:wrap}.desk-line{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center}.desk-line input{width:auto}.d-mid select{min-width:0;width:100%;font-size:12px}
 .d-list{grid-column:span 2;overflow:auto}
 .d-row{display:grid;text-align:left;background:none;color:inherit;width:100%;border:0;border-bottom:1px solid var(--line);padding:11px;gap:4px;cursor:pointer;font:inherit;line-height:1.4}
 .d-row span,.desk-layout small{opacity:.8;display:block;font-size:12px}
