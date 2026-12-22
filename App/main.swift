@@ -12,7 +12,19 @@ enum StudioError: LocalizedError {
     var errorDescription: String? { if case let .message(s) = self { return s }; return "Ошибка" }
 }
 
-private final class FixedSource: NSObject, URLSessionTaskDelegate {
+private final class FixedSource: NSObject, URLSessionDownloadDelegate {
+    private let maximumBytes: Int64
+    init(maximumBytes: Int) { self.maximumBytes = Int64(maximumBytes) }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        if totalBytesWritten > maximumBytes || totalBytesExpectedToWrite > maximumBytes {
+            downloadTask.cancel()
+        }
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {}
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -58,6 +70,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         q.dispatchEvent(new Event('input'));
         const card = document.querySelector('#results .material-card');
         if (!card) return 'material-search-empty';
+        if (!card.querySelector('.science-status')) return 'audit-status-unavailable';
         if (!card.querySelector('.material-swatch')) return 'pigment-swatch-unavailable';
         card.click();
         if (document.querySelector('#reader')?.open !== true) return 'details-unavailable';
@@ -70,13 +83,35 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#reader').close();
         document.querySelector('#pdfs').click();
         if (!document.querySelector('#openLibraryDownload') || !document.querySelector('#domesticDownload')) return 'open-library-unavailable';
+        document.querySelector("#pdfScope").value = "all";
         await renderPdfLibrary();
-        if (document.querySelectorAll('.pdf-card').length !== 22) return 'pdf-library-count';
+        if (STUDIO_OPEN_PDF_CATALOG.length !== 22 + StudioLocal.items.length + STUDIO_OPEN_PDF_CATALOG.filter(p=>p.managed).length || document.querySelectorAll('.pdf-card').length !== Math.min(24, STUDIO_OPEN_PDF_CATALOG.length)) return 'pdf-library-count';
         if (!document.querySelector('.pdf-cover img')) return 'preview-unavailable';
+        await StudioLocal.ensure();
+        if (!StudioLocal.items.every(x=>x.textPages.length===x.indexedPageCount)) return 'local-index';
+        const first=STUDIO_OPEN_PDF_CATALOG[0];
+        await pdfOpen({...first,bundled:true});
+        if (!document.querySelector('#pdfViewer').open || !document.querySelector('#pdfFrame').src.includes(first.filename)) return 'local-pdf';
+        document.querySelector('#pdfDismiss').click();
+        if (\(CommandLine.arguments.contains("--test-migration") ? "true" : "false")) {
+          const userItems=STUDIO_OPEN_PDF_CATALOG.filter(x=>x.managed);
+          if(userItems.length!==162)return 'migration-count';
+          await pdfOpen({...userItems[0],bundled:true});
+          if(!document.querySelector('#pdfFrame').src.startsWith('blob:'))return 'migration-read';
+          document.querySelector('#pdfDismiss').click();
+        }
         const review = StudioEvidence.review('Raman, киноварь', STUDIO_OPEN_PDF_CATALOG);
         if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
         await StudioResearchStore.put('qa', 'ok');
         if (await StudioResearchStore.get('qa') !== 'ok') return 'index-unavailable';
+        if (\(CommandLine.arguments.contains("--test-desk") ? "true" : "false")) {
+          q.value="";
+          document.querySelector("#pdfScope").value="desk";
+          await renderPdfLibrary();
+          const desk=document.querySelector('.desk-layout');
+          if(!desk?.querySelector('.desk-line input'))return 'desk-unavailable';
+          desk.scrollIntoView({block:'center'});
+        }
         return 'ok';
         """
         web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
@@ -93,6 +128,17 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     exit(7)
                 }
                 print("Embedded reference OK (single app window)")
+                if CommandLine.arguments.contains("--test-desk") {
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.6) {
+                        self.web.takeSnapshot(with:nil) { image,_ in
+                            guard let data=image?.tiffRepresentation,
+                                  let png=NSBitmapImageRep(data:data)?.representation(using:.png,properties:[:]) else {exit(9)}
+                            do {try png.write(to:URL(fileURLWithPath:"build/desk-native.png"));exit(0)}
+                            catch {print(error);exit(9)}
+                        }
+                    }
+                    return
+                }
                 exit(0)
             }
             if state != self.lastReferenceTestState {
@@ -106,15 +152,259 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
         if testingReference && !testStarted {
             testStarted = true
+            if CommandLine.arguments.contains("--test-workspace") && !CommandLine.arguments.contains("--test-migration") {
+                let test = """
+                if (state.documents.length || STUDIO_OPEN_PDF_CATALOG.some(p=>p.managed)) throw Error('profile');
+                state.documents.push({id:'qa',title:'Test',physical:'unknown',stage:'draft',checks:[],issues:[],milestones:[],audit:[]});
+                await StudioResearchStore.put('lab:qa',[{citation:'source',attachment:{bytes:new Uint8Array([7,8]).buffer}}]);
+                await StudioResearchStore.put('note:qa:2','memo');
+                await StudioResearchStore.put('saved',[{id:'qa'}]);
+                const pdf={id:'qa',blob:new Blob(['%PDF-test']),textPages:[{page:2,text:'sample'}]};
+                const ui={id:'pdf-ui-state',history:{qa:{page:2}},bookmarks:{qa:[2]}};
+                await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs',[[pdf.id,pdf],[ui.id,ui]]);
+                const archive=await projectArchive(true);
+                state.documents=[];
+                for(const key of ['lab:qa','note:qa:2','saved'])await StudioResearchStore.remove(key);
+                const db=await StudioResearchStore.pdfDatabase();
+                await new Promise((ok,fail)=>{
+                 const tx=db.transaction('pdfs','readwrite');
+                 tx.objectStore('pdfs').clear();tx.oncomplete=ok;tx.onabort=fail
+                });
+                db.close();
+                await restoreProjects(archive);
+                const rows=new Map(await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs'));
+                const lab=(await StudioResearchStore.get('lab:qa'))[0];
+                const restored=rows.get(ui.id);
+                if(state.documents[0].id!=='qa'||lab.citation!=='source'||new Uint8Array(lab.attachment.bytes)[1]!==8||
+                   (await StudioResearchStore.notes('qa'))[0].text!=='memo'||(await StudioResearchStore.get('saved'))[0].id!=='qa'||
+                   restored.history.qa.page!==2||restored.bookmarks.qa[0]!==2||rows.get('qa').textPages[0].text!=='sample'||
+                   (await rows.get('qa').blob.text())!=='%PDF-test')throw Error('roundtrip');
+                return 'workspace OK';
+                """
+                web.callAsyncJavaScript(test, arguments: [:], in: nil, in: .page) { result in
+                    print(result)
+                    if case .success(let value) = result, value as? String == "workspace OK" { exit(0) }
+                    exit(10)
+                }
+                return
+            }
             verifyReference()
         }
     }
+    @MainActor private func profileJS(_ view: WKWebView, _ code:String, arguments:[String:Any]) async throws -> Any {
+        try await withCheckedThrowingContinuation { continuation in
+            view.callAsyncJavaScript(code,arguments:arguments,in:nil,in:.page) { result in
+                continuation.resume(with:result)
+            }
+        }
+    }
+    func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
+        if profileJob != nil {stopProfileJob();return .terminateCancel}
+        return .terminateNow
+    }
+    private var profileJob: Task<Void,Never>?
+    private var profileWeb: WKWebView?
+    private let profileID: UUID? = {
+        let args=CommandLine.arguments
+        guard let i=args.firstIndex(of:"--profile"), i+1<args.count else {return nil}
+        return UUID(uuidString:args[i+1])
+    }()
+    private var isWorkingInstallation: Bool {
+        Bundle.main.bundleIdentifier == "com.restoration.studio.community"
+    }
+    private var profileDefaults: UserDefaults {
+        guard let id=profileID else {return UserDefaults.standard}
+        return UserDefaults(suiteName:"studio.restore."+id.uuidString)!
+    }
+    private var profiles: URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("RestorationStudioProfiles",isDirectory:true)
+    }
+    private func profileDirectory(_ uuid: UUID) -> URL {
+        profiles.appendingPathComponent(uuid.uuidString,isDirectory:true)
+    }
+    private func openProfile(_ uuid: UUID) {
+        let config=NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance=true
+        config.arguments=["--profile",uuid.uuidString]
+        NSWorkspace.shared.openApplication(at:Bundle.main.bundleURL,configuration:config) { _,error in
+            if let error=error {DispatchQueue.main.async{NSAlert(error:error).runModal()}}
+        }
+    }
+    private func chooseProfile() throws {
+        let fm=FileManager.default
+        let dirs=(try? fm.contentsOfDirectory(at:profiles,includingPropertiesForKeys:nil)) ?? []
+        let ids=dirs.compactMap{UUID(uuidString:$0.lastPathComponent)}.filter{
+            $0 != profileID && fm.fileExists(atPath:profileDirectory($0).appendingPathComponent("ready").path)
+        }
+        guard !ids.isEmpty else {throw StudioError.message("Нет других восстановленных профилей.")}
+        let popup=NSPopUpButton(frame:NSRect(x:0,y:0,width:340,height:28))
+        for id in ids {
+            let file=profileDirectory(id).appendingPathComponent("ready")
+            let date=(try? String(contentsOf:file,encoding:.utf8)) ?? ""
+            popup.addItem(withTitle:date+" · "+id.uuidString.prefix(8))
+        }
+        let alert=NSAlert()
+        alert.messageText="Открыть восстановленный профиль"
+        alert.accessoryView=popup
+        alert.addButton(withTitle:"Открыть");alert.addButton(withTitle:"Отмена")
+        if alert.runModal() == .alertFirstButtonReturn {openProfile(ids[popup.indexOfSelectedItem])}
+    }
+    @objc private func stopProfileJob(){profileJob?.cancel()}
+    private func startProfileJob(_ id:String,saving:Bool) throws {
+        guard #available(macOS 14.0,*) else {throw StudioError.message("Для изолированного хранилища требуется macOS 14 или новее.")}
+        guard profileJob==nil else {throw StudioError.message("Копирование уже выполняется.")}
+        let panel=NSOpenPanel()
+        panel.canChooseFiles=false;panel.canChooseDirectories=true;panel.canCreateDirectories=saving
+        panel.title=saving ? "Куда сохранить полную копию?" : "Выберите папку копии Studio с manifest.json"
+        panel.prompt=saving ? "Создать копию" : "Восстановить отдельно"
+        guard panel.runModal() == .OK, let selected=panel.url else {reply(id,.success(""));return}
+        let source=try appData.deletingLastPathComponent()
+        let fm=FileManager.default,uuid=UUID()
+        let parent=saving ? selected : profiles
+        if !saving {
+            _=try ProfileFiles.manifest(selected)
+            try fm.createDirectory(at:profiles,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        }
+        let from=(saving ? source : selected).resolvingSymlinksInPath().standardizedFileURL.path+"/"
+        guard !(parent.resolvingSymlinksInPath().standardizedFileURL.path+"/").hasPrefix(from) else {throw ProfileFiles.invalid}
+        let output=saving ? parent.appendingPathComponent(".studio-"+uuid.uuidString) : profileDirectory(uuid)
+        let target=parent.appendingPathComponent("Studio-"+ISO8601DateFormatter().string(from:Date()).replacingOccurrences(of:":",with:"-")+"-"+uuid.uuidString.prefix(8))
+        try ProfileFiles.space(parent,0)
+        try fm.createDirectory(at:output,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        let sheet=NSPanel(contentRect:NSRect(x:0,y:0,width:450,height:128),styleMask:[.titled],backing:.buffered,defer:false)
+        sheet.title=saving ? "Создание резервной копии" : "Восстановление в новый профиль"
+        let label=NSTextField(labelWithString:"Подготовка…")
+        label.frame=NSRect(x:20,y:87,width:410,height:22)
+        let bar=NSProgressIndicator(frame:NSRect(x:20,y:60,width:410,height:16))
+        bar.isIndeterminate=true;bar.startAnimation(nil)
+        let cancel=NSButton(title:"Отменить",target:self,action:#selector(stopProfileJob))
+        cancel.frame=NSRect(x:300,y:14,width:135,height:32)
+        for view in [label,bar,cancel] as [NSView] {sheet.contentView?.addSubview(view)}
+        window.beginSheet(sheet)
+        let prefs=["language":englishUI ? "en":"ru","theme":profileDefaults.string(forKey:"theme") ?? "system"]
+        profileJob=Task { @MainActor in
+            var success=false, failure:Error?
+            let frames=output.appendingPathComponent("web.frames")
+            do {
+                if saving {try await writeFrames(frames,label)}
+                let copy=Task.detached(priority:.userInitiated){
+                    try ProfileFiles.copyTree(saving ? source:selected,output,saving:saving,prefs:prefs) { message in
+                        DispatchQueue.main.async {label.stringValue=message}
+                    }
+                }
+                let meta=try await withTaskCancellationHandler(operation:{try await copy.value},onCancel:{copy.cancel()})
+                try Task.checkCancellation()
+                if saving {try fm.moveItem(at:output,to:target)}
+                else {
+                    let data=try ProfileFiles.small(output.appendingPathComponent("data/state.json"))
+                    guard let json=String(data:data,encoding:.utf8) else {throw ProfileFiles.invalid}
+                    _=try await profileJS(self.web,"validate(JSON.parse(json));return true",arguments:["json":json])
+                    try await readFrames(frames,uuid,label)
+                    try Task.checkCancellation()
+                    try fm.removeItem(at:frames)
+                    let defaults=UserDefaults(suiteName:"studio.restore."+uuid.uuidString)!
+                    for k in ["theme","language"] {defaults.set(meta.preferences[k],forKey:k)}
+                    try Date().formatted().write(to:output.appendingPathComponent("ready"),atomically:true,encoding:.utf8)
+                }
+                success=true
+            } catch {failure=error}
+            let usedStore=self.profileWeb != nil
+            self.profileWeb=nil
+            if !success {
+                try? fm.removeItem(at:output)
+                if !saving {
+                    UserDefaults.standard.removePersistentDomain(forName:"studio.restore."+uuid.uuidString)
+                    if usedStore {
+                        // Defer removal until the view and outstanding callbacks release the store.
+                        await withCheckedContinuation { (done:CheckedContinuation<Void,Never>) in
+                            DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
+                                WKWebsiteDataStore.remove(forIdentifier:uuid){error in
+                                    if let error=error {NSLog("Profile cleanup failed: %@",error.localizedDescription)}
+                                    done.resume()
+                                }
+                            }
+                        }
+                    }
+                } else {_ = try? await self.profileJS(self.web,"await ProfileStream.close();return true",arguments:[:])}
+            }
+            self.window.endSheet(sheet);self.profileJob=nil
+            if success {
+                let alert=NSAlert()
+                alert.messageText=saving ? "Копия проверена" : "Профиль восстановлен и проверен"
+                alert.informativeText=saving ? target.path : "Исходный профиль не изменён. Повторно открыть копию можно из настроек."
+                alert.addButton(withTitle:saving ? "Готово":"Открыть копию")
+                if !saving {alert.addButton(withTitle:"Позже")}
+                if alert.runModal() == .alertFirstButtonReturn && !saving {self.openProfile(uuid)}
+                self.reply(id,.success("Готово"))
+            } else if failure is CancellationError {
+                self.reply(id,.success("Операция отменена"))
+            } else {
+                let error=failure ?? ProfileFiles.invalid
+                NSAlert(error:error).runModal()
+                self.reply(id,.failure(error))
+            }
+        }
+    }
+    @MainActor private func writeFrames(_ url:URL,_ label:NSTextField) async throws {
+        try Data().write(to:url,options:.withoutOverwriting)
+        let file=try FileHandle(forWritingTo:url)
+        defer {try? file.close()}
+        _=try await profileJS(web,"ProfileStream.start();return true",arguments:[:])
+        var written=0
+        while true {
+            try Task.checkCancellation()
+            guard let line=try await profileJS(web,"return await ProfileStream.next()",arguments:[:]) as? String else {throw ProfileFiles.invalid}
+            if line.isEmpty {break}
+            let bytes=Data(line.utf8)
+            guard bytes.count<=1048576 else {throw ProfileFiles.invalid}
+            try ProfileFiles.space(url.deletingLastPathComponent(),Int64(bytes.count+4))
+            var n=UInt32(bytes.count).bigEndian
+            try file.write(contentsOf:Data(bytes:&n,count:4))
+            try file.write(contentsOf:bytes)
+            written+=bytes.count+4
+            label.stringValue="Записи и вложения · "+ByteCountFormatter.string(fromByteCount:Int64(written),countStyle:.file)
+        }
+        try file.synchronize()
+    }
+    @available(macOS 14.0,*)
+    @MainActor private func readFrames(_ url:URL,_ uuid:UUID,_ label:NSTextField) async throws {
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore=WKWebsiteDataStore(forIdentifier:uuid)
+        let view=WKWebView(frame:NSRect(x:0,y:0,width:400,height:400),configuration:config)
+        self.profileWeb=view
+        view.loadFileURL(resources.appendingPathComponent("profile-import.html"),allowingReadAccessTo:resources)
+        for _ in 0..<250 {
+            try await Task.sleep(nanoseconds:40000000)
+            if !view.isLoading && view.url?.lastPathComponent=="profile-import.html" {break}
+        }
+        let file=try FileHandle(forReadingFrom:url)
+        defer {try? file.close()}
+        let size=try file.seekToEnd()
+        try file.seek(toOffset:0)
+        try ProfileFiles.space(profiles,Int64(size))
+        while let header=try file.read(upToCount:4),!header.isEmpty {
+            try Task.checkCancellation()
+            let n=header.reduce(0){$0*256+Int($1)}
+            guard header.count==4,n>0,n<=1048576,let bytes=try file.read(upToCount:n),bytes.count==n,
+                  let frame=String(data:bytes,encoding:.utf8) else {throw ProfileFiles.invalid}
+            _=try await profileJS(view,"await ProfileStream.accept(frame);return true",arguments:["frame":frame])
+            label.stringValue="Восстановление записей · \(try file.offset()*100/size)%"
+        }
+        guard try await profileJS(view,"return ProfileStream.complete()",arguments:[:]) as? Bool == true else {throw ProfileFiles.invalid}
+    }
+    private var selectedPDFs: [String:URL] = [:]
+    private var archiveOutput: (temp:URL, target:URL, handle:FileHandle, size:UInt64)?
+    private var profileLock:Int32 = -1
     private var resources: URL!
     private var appData: URL {
         get throws {
+            if let id=profileID {return profileDirectory(id).appendingPathComponent("data/state.json")}
+            if testingReference, let path = ProcessInfo.processInfo.environment["STUDIO_QA_PROFILE"] {
+                return URL(fileURLWithPath:path,isDirectory:true).appendingPathComponent("state.json")
+            }
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                      appropriateFor: nil, create: true)
-                    .appendingPathComponent("RestorationStudioCommunity", isDirectory: true)
+                    .appendingPathComponent(isWorkingInstallation ? "RestorationStudioCommunity" : "RestorationStudioPreview270", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return folder.appendingPathComponent("state.json")
         }
@@ -126,7 +416,31 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(8) }
         }
         let config = WKWebViewConfiguration()
+        if let id=profileID {
+            guard #available(macOS 14.0,*), !testingReference,
+                FileManager.default.fileExists(atPath:profileDirectory(id).appendingPathComponent("ready").path) else {exit(12)}
+            config.websiteDataStore=WKWebsiteDataStore(forIdentifier:id)
+        }
         if testingReference { config.websiteDataStore = .nonPersistent() }
+        if testingReference && CommandLine.arguments.contains("--test-workspace") {
+            if #available(macOS 14.0, *) {
+                config.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID())
+            } else { print("Workspace test requires isolated WebKit storage on macOS 14+"); exit(11) }
+        }
+        if !testingReference {
+            do {
+                let stateFile=try appData
+                let lock=stateFile.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".studio-"+(profileID?.uuidString ?? (isWorkingInstallation ? "community" : "preview270"))+".lock")
+                profileLock=Darwin.open(lock.path,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0o600)
+                guard profileLock>=0,flock(profileLock,LOCK_EX|LOCK_NB)==0 else {
+                    throw StudioError.message("Профиль уже открыт или недоступен. Закройте другой экземпляр.")
+                }
+                if FileManager.default.fileExists(atPath:stateFile.path) {
+                    let json=try JSONSerialization.jsonObject(with:ProfileFiles.small(stateFile)) as? [String:Any]
+                    guard json?["schema"] as? Int==1 else {throw StudioError.message("Несовместимый формат данных. Изменения заблокированы.")}
+                }
+            } catch {NSAlert(error:error).runModal();exit(13)}
+        }
         config.userContentController.add(self, name: "restoration")
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         web = WKWebView(frame: .zero, configuration: config)
@@ -137,7 +451,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         applyTheme()
-        window.title = appName
+        window.title = appName + " · Preview" + (profileID.map{" · Копия "+$0.uuidString.prefix(8)} ?? "")
         window.minSize = NSSize(width: 780, height: 560)
         window.contentView = web
         window.center()
@@ -148,9 +462,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         web.loadFileURL(resourceURL.appendingPathComponent("index.html"), allowingReadAccessTo: resourceURL)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    private var englishUI: Bool { UserDefaults.standard.string(forKey: "language") == "en" }
+    private var englishUI: Bool { profileDefaults.string(forKey: "language") == "en" }
     private func applyTheme() {
-        switch UserDefaults.standard.string(forKey: "theme") {
+        switch profileDefaults.string(forKey: "theme") {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: NSApp.appearance = nil
@@ -181,7 +495,15 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.canChooseFiles = !parameters.allowsDirectories
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.beginSheetModal(for: window) { answer in completionHandler(answer == .OK ? panel.urls : nil) }
+        panel.beginSheetModal(for: window) { answer in
+            self.selectedPDFs.removeAll()
+            if answer == .OK {
+                for url in panel.urls where url.pathExtension.lowercased() == "pdf" {
+                    self.selectedPDFs[url.lastPathComponent] = url
+                }
+            }
+            completionHandler(answer == .OK ? panel.urls : nil)
+        }
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
@@ -246,9 +568,38 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
+            case "activeProfile":reply(id,.success(profileID.map{"Копия "+$0.uuidString.prefix(8)} ?? (isWorkingInstallation ? "Основной рабочий профиль" : "Тестовый 2.7.0 Preview")))
+            case "profileBackup","profileRestore","profileOpen":
+                guard message.frameInfo.isMainFrame, frameURL.lastPathComponent=="index.html", !testingReference else {throw ProfileFiles.invalid}
+                if action=="profileOpen" {try chooseProfile();reply(id,.success(""))}
+                else {try startProfileJob(id,saving:action=="profileBackup")}
+            case "libraryCatalog", "libraryFile":
+                let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
+                if (testingReference && !CommandLine.arguments.contains("--test-migration")) || !FileManager.default.fileExists(atPath:root.path) {
+                    reply(id,.success("")); return
+                }
+                let catalog = action == "libraryCatalog"
+                let hash = payload["hash"] as? String ?? ""
+                guard catalog || (hash.count == 64 && hash.allSatisfy({ $0.isHexDigit })) else {
+                    throw StudioError.message("Неверный идентификатор PDF")
+                }
+                let url = root.appendingPathComponent(catalog ? "catalog.json" : hash + ".pdf")
+                DispatchQueue.global(qos:.userInitiated).async {
+                    do {
+                        let data = try Data(contentsOf:url)
+                        if !catalog {
+                            let digest = SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined()
+                            guard digest == hash, data.starts(with:Data("%PDF-".utf8)) else {
+                                throw StudioError.message("Повреждён локальный PDF")
+                            }
+                        }
+                        self.reply(id,.success(catalog ? String(decoding:data,as:UTF8.self) : data.base64EncodedString()))
+                    } catch { self.reply(id,.failure(error)) }
+                }
             case "domesticPDF":
                 let key = try str(payload, "id")
                 let url: URL, maxBytes: Int
+                let expectedSHA: String?
                 if key.range(of: #"^PMC\d{1,10}\.(?:index|\d{1,4}\.(?:json|xml|pdf))$"#,options:.regularExpression) != nil {
                     let parts = key.split(separator:".").map(String.init)
                     let suffix = parts[1] == "index"
@@ -258,22 +609,27 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         throw StudioError.message("Ошибочный ID PMC.")
                     }
                     url = file
+                    expectedSHA = nil
                     maxBytes = (key.hasSuffix(".pdf") ? 32 : 8) * 1024 * 1024
                 } else {
                     let file = resources.appendingPathComponent("domestic.json")
                     guard let entries = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String:Any]],
                           let entry = entries.first(where: { $0["id"] as? String == key }),
                           let address = entry["publisherPdfUrl"] as? String, let fileURL = URL(string: address),
-                          fileURL.scheme == "https", fileURL.host == "www.eurasia-art.ru", fileURL.path.hasPrefix("/art/ru/article/download/"),
-                          let size = entry["size"] as? Int, size <= 12000000 else {
+                          fileURL.scheme == "https", fileURL.host == "www.eurasia-art.ru", fileURL.path.hasPrefix("/art/ru/article/download/") ||
+                            (key == "ru-900020" && fileURL.absoluteString == "https://www.eurasia-art.ru/art/ru/issue/download/20/18"),
+                          let size = entry["size"] as? Int, size > 0, size <= (key == "ru-900020" ? 28_000_000 : 12_000_000),
+                          let sha = entry["sha256"] as? String,
+                          sha.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
                         throw StudioError.message("Документ отсутствует в проверенном каталоге.")
                     }
                     url = fileURL
                     maxBytes = size
+                    expectedSHA = sha
                 }
                 let config = URLSessionConfiguration.ephemeral
-                config.timeoutIntervalForResource = key.hasSuffix(".pdf") ? 120 : 45
-                let session = URLSession(configuration: config, delegate: FixedSource(), delegateQueue: nil)
+                config.timeoutIntervalForResource = (key.hasSuffix(".pdf") || key == "ru-900020") ? 120 : 45
+                let session = URLSession(configuration: config, delegate: FixedSource(maximumBytes: maxBytes), delegateQueue: nil)
                 session.downloadTask(with: url) { location, response, error in
                     defer { session.finishTasksAndInvalidate() }
                     do {
@@ -283,7 +639,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                               let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0, size <= maxBytes else {
                             throw StudioError.message("Не получен проверенный PDF (HTTP \(status)).")
                         }
-                        self.reply(id, .success(try Data(contentsOf: location).base64EncodedString()))
+                        let data = try Data(contentsOf: location)
+                        if let expectedSHA {
+                            let actualSHA = SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined()
+                            guard actualSHA == expectedSHA else {
+                                throw StudioError.message("SHA-256 не совпадает")
+                            }
+                        }
+                        self.reply(id, .success(data.base64EncodedString()))
                     } catch { self.reply(id,.failure(error)) }
                 }.resume()
             case "archiveText":
@@ -320,6 +683,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         self.reply(id,.success(text))
                     } catch { self.reply(id,.failure(error)) }
                 }
+            case "indexSelected":
+                let name = try str(payload,"name")
+                guard let url = selectedPDFs.removeValue(forKey:name) else { throw StudioError.message("Повторно выберите PDF для индексации.") }
+                indexSelected(id,url)
             case "indexPDF": try indexPDF(id)
             case "chooseForm":
                 let panel = NSOpenPanel()
@@ -401,7 +768,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 }
                 reply(id, .success(true))
             case "preferences":
-                let defaults = UserDefaults.standard
+                let defaults = profileDefaults
                 if let language = payload["language"] as? String, ["ru","en"].contains(language),
                    let theme = payload["theme"] as? String, ["light","dark","system"].contains(theme) {
                     defaults.set(language, forKey: "language")
@@ -431,6 +798,36 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 NSPasteboard.general.clearContents()
                 guard NSPasteboard.general.setString(text, forType: .string) else { throw StudioError.message("Не удалось скопировать запрос.") }
                 reply(id, .success(true))
+            case "archiveStart":
+                guard message.frameInfo.isMainFrame, archiveOutput == nil,
+                      let size = payload["size"] as? NSNumber, size.uint64Value <= UInt32.max else {
+                    throw StudioError.message("Архив уже создаётся или слишком велик.")
+                }
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Restoration-Studio.zip"
+                guard panel.runModal() == .OK, let target = panel.url else { reply(id,.success(false));return }
+                let temp = target.deletingLastPathComponent().appendingPathComponent(".studio-" + UUID().uuidString)
+                try Data().write(to:temp,options:.withoutOverwriting)
+                archiveOutput = (temp,target,try FileHandle(forWritingTo:temp),size.uint64Value)
+                reply(id,.success(true))
+            case "archivePart","archiveFinish","archiveCancel":
+                guard message.frameInfo.isMainFrame, let out = archiveOutput else { throw StudioError.message("Архив не открыт") }
+                if action == "archivePart" {
+                    guard let part = payload["chunk"] as? String, let data = Data(base64Encoded:part),
+                          try out.handle.offset() + UInt64(data.count) <= out.size else { throw StudioError.message("Ошибка блока ZIP") }
+                    try out.handle.write(contentsOf:data)
+                } else {
+                    defer { archiveOutput = nil; try? FileManager.default.removeItem(at:out.temp) }
+                    try out.handle.close()
+                    if action == "archiveFinish" {
+                        let attrs = try FileManager.default.attributesOfItem(atPath:out.temp.path)
+                        guard (attrs[.size] as? NSNumber)?.uint64Value == out.size else { throw StudioError.message("Неполная резервная копия") }
+                        if FileManager.default.fileExists(atPath:out.target.path) {
+                            _ = try FileManager.default.replaceItemAt(out.target,withItemAt:out.temp)
+                        } else { try FileManager.default.moveItem(at:out.temp,to:out.target) }
+                    }
+                }
+                reply(id,.success(true))
             case "export": try export(id, payload)
             case "importBackup": openFile(id, source: false)
             case "importSource": openFile(id, source: true)
@@ -464,11 +861,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         panel.allowedFileTypes = ["pdf"]
         panel.title = englishUI ? "Select a PDF to index" : "Выберите PDF для полнотекстового индекса"
         guard panel.runModal() == .OK, let url = panel.url else { reply(id, .success(NSNull())); return }
+        indexSelected(id,url)
+    }
+    private func indexSelected(_ id:String,_ url:URL) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-                guard size > 0, size <= 250 * 1024 * 1024 else {
-                    throw StudioError.message("PDF должен быть не больше 250 МБ.")
+                guard size > 0, size <= 330 * 1024 * 1024 else {
+                    throw StudioError.message("Для индексации нужен PDF размером до 330 МБ.")
                 }
                 guard let document = PDFDocument(url: url), document.isLocked == false else {
                     throw StudioError.message("PDF повреждён или защищён паролем.")
@@ -479,6 +879,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 for index in 0..<document.pageCount {
                     guard let page = document.page(at: index) else { continue }
                     var text = page.string ?? ""
+                    var recognized = false
                     if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         let image = page.thumbnail(of: CGSize(width: 1600, height: 2200), for: .mediaBox)
                         if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
@@ -489,7 +890,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                             do {
                                 try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
                                 text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-                                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { ocrPages += 1 }
+                                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { ocrPages += 1; recognized = true }
                             } catch { /* Keep the page unindexed and continue with the remaining document. */ }
                         }
                     }
@@ -498,7 +899,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         throw StudioError.message("Извлечённый текст превышает 8 МБ. Разделите PDF на части.")
                     }
                     if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        pages.append(["page": index + 1, "text": text])
+                        pages.append(["page": index + 1, "text": text, "ocr": recognized])
                     }
                 }
                 guard !pages.isEmpty else {
@@ -525,7 +926,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     private func export(_ id: String, _ p: [String: Any]) throws {
         let filename = try str(p, "filename"), text = try str(p, "text")
         let bytes: Data
-        if p["docx"] as? Bool == true {
+        if p["binary"] as? Bool == true {
+            guard let data = Data(base64Encoded: text) else { throw StudioError.message("Повреждённое вложение.") }
+            bytes = data
+        } else if p["docx"] as? Bool == true {
             guard filename.hasSuffix(".docx"), let data = Data(base64Encoded: text),
                   data.starts(with: [0x50, 0x4b, 0x03, 0x04]) else {
                 throw StudioError.message("Не удалось сформировать DOCX.")

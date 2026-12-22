@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'Windows/electron/package.json'),'utf8'));
-assert.equal(pkg.version,'2.6.0');
+assert.equal(pkg.version,'2.7.0');
 assert.ok(pkg.devDependencies.electron&&pkg.devDependencies['electron-builder']);
 assert.ok(pkg.dependencies['pdfjs-dist']);
 assert.ok(pkg.scripts['dist:win'].includes('nsis')&&pkg.scripts['dist:win'].includes('portable'));

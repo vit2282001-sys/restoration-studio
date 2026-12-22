@@ -72,17 +72,47 @@ window.StudioScholar = (() => {
    doi,sourceUrl:safe(url)||(doi?"https://doi.org/"+doi:""),publisher:plain(publisher),abstract:plain(abstract),
    language:String(language||"").slice(0,2).toLowerCase(),provider,source:providers[provider],oa:!!oa,lastChecked:today()};
  }
+ // Same year and title alone do not identify a publication. Keep the date, author and
+ // issue in the fallback identity, even when an entire volume has just one landing page.
+ function publicationKey(p){
+  const doi=E.doi(p.doi);
+  if(doi)return doi;
+  const title=E.norm(p.title);
+  if(!title)return "";
+  const origin=p.sourceUrl||p.url||p.id||p.sha256||"";
+  return JSON.stringify([origin,title,E.norm(p.author),p.year||"",p.issue||"",p.printedPages||""]);
+ }
+ function inDigest(d,p){
+  const old=p.sourceUrl||p.id;
+  return d.keys.includes(publicationKey(p))||!!old&&d.keys.includes(p.domestic?old+"#"+E.norm(p.title):old);
+ }
  function dedupe(items){
-  const seen=new Set(),titles=new Set(),out=[];
-  for(const item of items){
-   const key=E.doi(item.doi)||item.sourceUrl||item.id;
-   const title=E.norm(item.title)+" "+(item.year||"");
-   if(!item.title||!key||seen.has(key)||titles.has(title))continue;
-   seen.add(key);titles.add(title);out.push(item);
+  const out=[],byKey=new Map(),byHash=new Map();
+  for(const p of items){
+   const k=publicationKey(p);
+   if(!p.title||!k)continue;
+   const hash=p.sha256||p.expectedSha256;
+   // A compilation may share one binary file across independently cited articles.
+   const byFile=hash?byHash.get(hash):undefined;
+   const candidate=out[byFile];
+   const sameWork=candidate&&E.norm(candidate.title)===E.norm(p.title)&&
+     !(E.doi(candidate.doi)&&E.doi(p.doi)&&E.doi(candidate.doi)!==E.doi(p.doi));
+   const index=byKey.get(k)??(sameWork?byFile:undefined);
+   if(index===undefined){byKey.set(k,out.length);if(hash)byHash.set(hash,out.length);out.push(p);continue}
+   const old=out[index];
+   const rich=x=>(x.file?8:0)+(x.localOnly?4:0)+(x.domestic?2:0)+(x.downloadUrl?1:0);
+   const [primary,other]=rich(old)>=rich(p)?[old,p]:[p,old];
+   const merged={...primary};
+   for(const [field,value] of Object.entries(other))if(!["__proto__","constructor","prototype"].includes(field)&&(merged[field]==null||merged[field]===""))merged[field]=value;
+   if(p.domestic||old.domestic||p.language==="ru"||old.language==="ru")merged.domestic=true;
+   merged.keywords=E.unique([old.keywords,p.keywords].flat().filter(Boolean));
+   merged.alternateSources=E.unique([old.alternateSources,p.alternateSources,p.sourceUrl,old.sourceUrl].flat().filter(Boolean));
+   out[index]=merged;
+   byKey.set(k,index);if(hash)byHash.set(hash,index);
   }
   return out;
  }
- const key=p=>E.doi(p.doi)||p.sourceUrl||p.id;
+ const key=publicationKey;
  function query(provider,terms,recent){
   const text=terms.length?"art conservation "+terms.join(" "):"painting conservation cultural heritage";
   const since=new Date(Date.now()-365*86400000).toISOString().slice(0,10);
@@ -130,11 +160,11 @@ window.StudioScholar = (() => {
  function rank(p,profile,projects=[],archive=[]){
   const body=[p.title,p.abstract,p.category,p.keywords].join(" "),words=E.norm(body);
   const entities=E.extract(body),terms=new Set(entities.map(x=>x.label));
-  const why=[],tags=new Set([p.language==="ru"||p.domestic?"ru":"world"]);
+  const why=[],tags=new Set([/^ru(?:s|[-_].*)?$/i.test(p.language)||p.domestic?"ru":"world"]);
   let score=0;
-  if(p.year>=new Date().getFullYear()-1){score++;tags.add("recent")}
+  if(p.year>=new Date().getFullYear()-1&&p.year<=new Date().getFullYear()){score++;tags.add("recent")}
   for(const e of entities){
-   if(["material","pigment","binder","treatment","operation"].includes(e.kind))tags.add("materials");
+   if(["material","pigment","binder","technique","treatment","operation"].includes(e.kind))tags.add("materials");
    if(e.kind==="method")tags.add("methods");
    if(["damage","condition"].includes(e.kind))tags.add("diagnosis");
   }
@@ -152,8 +182,8 @@ window.StudioScholar = (() => {
    if(profile.languages?.includes(p.language)){score++;why.push("Язык · "+p.language)}
    if(profile.sources?.includes(p.provider)){score++;why.push("Источник · "+p.source)}
   }
-  if(!why.length)why.push(tags.has("recent")?"Недавняя публикация по запросу мониторинга":"Общая подборка по реставрации");
+  if(!why.length)why.push(tags.has("recent")?"Публикация текущего или предыдущего года":"Общая подборка по реставрации");
   return {p,score,why,tags};
  }
- return {providers,credentials,request,search,unpaywall,rank,digest,today,map,key,dedupe};
+ return {providers,credentials,request,search,unpaywall,rank,digest,today,map,key,dedupe,inDigest};
 })();

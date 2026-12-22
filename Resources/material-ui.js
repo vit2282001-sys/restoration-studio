@@ -52,7 +52,7 @@
   return analysis.map(([id,ru,en,rx,summary])=>{
    const support=records.filter(r=>rx.test(String(r.methods||"")));
    if(!support.length)return null;
-   return {id:"analysis-"+id.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:ru,latinName:"",group:en,category:"analysis",summary,formula:"Метод исследования",origin:summary,period:"Метод не датирует объект сам по себе.",dating:"Результат оценивают в контексте слоёв и других данных.",methods:support.slice(0,8).map(r=>r.name).join(" · "),limits:"Метод применим только в пределах своей чувствительности и не заменяет контекстное исследование.",notes:support.length+" материальных карточек упоминают этот метод.",dateOrder:0,source:support[0].source,support,analysisName:id};
+   return {id:"analysis-"+id.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:ru,latinName:"",group:en,category:"analysis",summary,formula:"Метод исследования",origin:summary,period:"Метод не датирует объект сам по себе.",dating:"Результат оценивают в контексте слоёв и других данных.",methods:support.slice(0,8).map(r=>r.name).join(" · "),limits:"Метод применим только в пределах своей чувствительности и не заменяет контекстное исследование.",notes:support.length+" материальных карточек упоминают этот метод.",dateOrder:null,source:support[0].source,support,analysisName:id};
   }).filter(Boolean);
  }
  function technologyEntries(records){

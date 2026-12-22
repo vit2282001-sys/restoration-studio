@@ -19,6 +19,8 @@ DerivedData/
 .env*
 Extracts/
 node_modules/
+Resources/local-library/
+private-library/
 *.jpg
 *.jpeg
 *.png
@@ -33,3 +35,4 @@ node_modules/
 dist/
 
 !Resources/open-pdfs/previews/*.jpg
+!Tests/scientific-cases.json

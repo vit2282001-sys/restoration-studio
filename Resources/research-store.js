@@ -46,5 +46,22 @@ window.StudioResearchStore=(()=>{
   }finally{db.close()}
  }
  const get=name=>op(name,"get"),put=(name,value)=>op(name,"put",value);
- return {get,put,remove:name=>op(name,"delete"),pdfDatabase,texts};
+ async function notes(id){
+  const db=await portableDatabase(),prefix="research:note:"+id+":";
+  try{
+   return await new Promise((resolve,reject)=>{
+    const tx=db.transaction("settings"),rows=[];
+    const req=tx.objectStore("settings").openCursor(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+    req.onsuccess=()=>{
+     const cursor=req.result;if(!cursor)return;
+     const page=Number(cursor.key.slice(prefix.length));
+     if(Number.isSafeInteger(page)&&page>0&&cursor.value)rows.push({page,text:cursor.value});
+     cursor.continue()
+    };
+    tx.oncomplete=()=>resolve(rows.sort((a,b)=>a.page-b.page));
+    tx.onabort=()=>reject(tx.error)
+   })
+  }finally{db.close()}
+ }
+ return {get,put,notes,remove:name=>op(name,"delete"),pdfDatabase,texts};
 })();
