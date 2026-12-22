@@ -1,0 +1,51 @@
+# Сборка и проверка 2.7.0
+
+Работать из корня существующего клона. Для воспроизводимой проверки неизменённого кода использовать отдельную рабочую копию нужного SHA без пользовательских данных. Версию сверять в README, CHANGELOG, App/Info.plist (2.7.0, build 18), Windows/electron/package.json, интерфейсе, pack.py, именах артефактов и обоих workflow. Не менять идентификаторы хранилищ вслед за номером версии.
+
+## Общая проверка
+
+Команды для bash, Node 24, Python 3.12. Генератор записывает HTML, поэтому сначала проверить отсутствие местных правок файла. Для изменений ресурсов проверить и включить ожидаемый diff генерации, затем повторить проверку чистого состояния.
+
+```bash
+set -e
+git status -sb
+for testfile in Tests/*.cjs; do node "$testfile"; done
+python3 Tests/standalone_pack.py
+python3 QA/pack.py
+git diff --exit-code -- Restoration-Reference-2.7.0-Windows.html
+node QA/holdout.cjs
+node QA/context-check.cjs
+```
+
+На Windows использовать Python с явным UTF-8 для текстовых операций в скриптах и проверять одинаковые переводы строк. В PowerShell проверять код возврата каждого процесса. На Ubuntu 24.04 в отдельном Python-окружении повторить Chromium из [macos.yml](.github/workflows/macos.yml).
+
+```bash
+set -e
+python -m pip install playwright==1.60.0
+python -m playwright install --with-deps chromium --only-shell
+for scenario in persistence network research laboratory unified directory; do
+  python "QA/$scenario.py"
+done
+```
+
+`QA/publisher-live.py` требует сеть и PDF.js. `QA/full-library.py` обращается к локальным оригиналам. До запуска проверить пути, зависимости и изоляцию профилей. Не передавать личный комплект в CI. Измерения QA читать по [отчёту](VALIDATION-REPORT.md).
+
+## Платформы
+
+На Mac с инструментами Xcode проверить сценарии сборки, затем выполнить в чистой копии.
+
+```bash
+set -e
+bash check-macos.command
+CI=true GITHUB_ACTIONS=true bash build-dmg.command
+CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
+```
+
+Для Windows x64 смотреть [windows.yml](.github/workflows/windows.yml). В Windows/electron выполнить `npm install`, затем `npm run dist:win`. Установщик NSIS и portable искать в `dist/windows/` от корня. Отдельная упаковка `python QA/windows.py electron.zip pdf.tgz` требует входных файлов с ожидаемыми контрольными суммами. Успех задания windows основной проверки не заменяет отдельную сборку Electron.
+
+## Контроль выпуска
+
+1. Просмотреть полный diff и состав исходного ZIP, исключить частные данные и проверить права на каждый включённый PDF. Сверить SHA исходников с адресатом PR. Проверить три задания основной проверки и ручной Windows workflow на соответствующей ветке.
+2. Для двух DMG, Source.zip, Windows-x64.zip, Portable.exe и x64.exe сверить `shasum -a 256 -c SHA256SUMS` из каталога пакетов на Mac. Для приложения выполнить `codesign --verify --deep --strict "Restoration Studio.app"`. Отдельно проверить доверенную подпись, запуск и восстановление на целевых ОС.
+3. Сравнить семь файлов черновика, README, About и CHANGELOG с результатами. После изменения документации старый архив исходников уже не содержит последний комплект документов. Не выдавать его за новый SHA.
+4. Изменять GitHub только по заданию. Обычный push ветки без force, повторная проверка CI, затем обновление черновика. Не создавать релизный тег ради теста, он запускает сборку. Слияние и стабильная публикация — отдельные решения. Сохранять прежние выпуски.
