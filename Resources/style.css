@@ -74,7 +74,7 @@ input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}inp
 #openLibraryDialog{width:min(960px,94vw);max-width:94vw;max-height:90vh;overflow:auto}#openLibraryDialog h2{margin:5px 0 0;font:600 23px/1.3 Georgia,serif}.open-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px;margin:12px 0 17px}.open-categories label{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px}.open-catalog-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.open-candidate{padding:13px;gap:6px}.open-candidate .row{margin-top:5px!important;padding-top:3px!important}.open-candidate strong{font-size:13px;line-height:1.4}.open-candidate input{flex:none}.open-candidate p{margin:0}.open-candidate .sub{font-size:11px}@media(max-width:680px){.open-catalog-results{grid-template-columns:1fr}.open-categories{grid-template-columns:1fr}}
 .open-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin:12px 0}.open-source-card{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.open-source-card a{font-size:12px;font-weight:650;color:var(--accent)}.open-source-card small{font-size:10px;color:var(--muted)}
 /* Research workspace */
-#sidebar{gap:16px}#sidebar .nav{gap:2px}#sidebar .nav-row{padding-block:7px}#sidebar .side-docs{min-height:115px}
+#sidebar{gap:16px}#sidebar .nav{gap:2px}#sidebar .nav-row{padding-block:7px}
 .ri{max-width:1180px;margin:auto;overflow-wrap:anywhere}
 .ri-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 22px}
 .ri-head h2{font:500 clamp(26px,3vw,38px)/1.16 Georgia,serif;letter-spacing:-.025em;margin:9px 0}
@@ -118,3 +118,48 @@ input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}inp
 .science-status.level-2{color:#224c85;background:#dcebff}
 .science-header,.science-citation{display:flex;gap:7px;flex-direction:column;margin:10px 0;padding:10px 0;border-bottom:1px solid var(--line)}
 .science-link{font-weight:550;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;line-height:1.55}
+
+/* The two bounded scroll areas leave the passport header and settings in view. */
+#sidebar {
+ display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto; gap:10px; overflow:hidden;
+ padding:12px; min-height:0;
+}
+#sidebar .side-menu {
+ display:flex; flex-direction:column; gap:12px; overflow:auto;
+ min-height:0; scrollbar-gutter:stable;
+}
+#sidebar .side-menu > * { flex:none; }
+#sidebar:has(.side-docs.is-collapsed) { grid-template-rows:minmax(0,1fr) auto auto; }
+#sidebar .side-docs { display:flex; flex-direction:column; flex:1 1 125px; min-height:0; }
+#sidebar .side-docs.is-collapsed { flex:none; }
+.passport-header { display:flex; align-items:center; gap:4px; flex:none; }
+.passport-toggle,.passport-add {
+ color:inherit; border:0; border-radius:6px; background:transparent; min-height:28px;
+}
+.passport-toggle { flex:1; min-width:0; text-align:left; padding:4px 6px; font-weight:650; }
+.passport-toggle::before { content:"▾"; margin-right:5px; }
+.passport-toggle[aria-expanded="false"]::before { content:"▸"; }
+.passport-add { width:30px; flex:none; font-size:20px; line-height:1; background:#ffffff18; }
+.passport-toggle:hover,.passport-add:hover { background:#ffffff2b; }
+#passportBody { display:flex; flex-direction:column; min-height:0; gap:4px; flex:1; }
+#passportBody[hidden],#passportList [hidden] { display:none; }
+#passportSearch {
+ width:100%; flex:none; min-height:28px; padding:3px 7px; color:inherit;
+ background:#ffffff0d; border:1px solid #ffffff43; border-radius:6px;
+}
+#passportSearch::placeholder { color:#c5d7d0; }
+#passportList { min-height:0; overflow:auto; scrollbar-gutter:stable; }
+#sidebar #passportList .doc { flex:none; gap:6px; min-height:27px; padding:3px 6px; }
+#passportList .doc .name { min-width:0; white-space:nowrap; }
+#passportEmpty { margin:4px 6px; }
+#sidebar .sidebar-bottom { display:flex; flex:none; margin:0; padding-top:5px; }
+@media (max-width:710px) {
+ .shell { grid-template-rows:minmax(145px,42dvh) minmax(0,1fr); }
+ #sidebar { gap:4px; padding:4px 8px; }
+ #sidebar:not(:has(.side-docs.is-collapsed)) { grid-template-rows:minmax(0,1fr) minmax(0,2fr) auto; }
+ #sidebar .side-menu .nav { flex-wrap:wrap; }
+ #sidebar .side-docs .nav { flex-direction:column; }
+ #sidebar #passportList .doc { width:100%; }
+ #sidebar .sidebar-bottom { flex-direction:row; align-items:center; }
+ #sidebar .sidebar-bottom .saved { margin:0; }
+}

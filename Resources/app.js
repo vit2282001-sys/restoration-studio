@@ -73,11 +73,18 @@ function header(eyebrow,title,subtitle,actions=""){
  return '<header class="header"><div><h2>'+esc(title)+'</h2>'+(show&&subtitle?'<p>'+esc(subtitle)+'</p>':"")+'</div><div class="actions">'+actions+'</div></header>';
 }
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
+let passportQuery="", passportsCollapsed=false;
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);
  const section=(title,rows)=>L('<div class="nav-group"><span class="nav-label">'+title+'</span><nav class="nav">')+rows+'</nav></div>';
  const work=navRow("overview","▤",say("Главная панель","Dashboard"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("archive","▧",say("Архив паспортов","Project archive"))+navRow("profile","◎",say("Профиль","Profile"));
- return L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Restoration<br>Studio</h1><small>Research workspace</small></div></div>')+section(say("Рабочее пространство","Workspace"),work)+section(say("Материалы","Materials"),navRow("materials","◈",say("Каталог материалов","Materials catalogue")))+section(say("Научные исследования","Scientific research"),navRow("methods","⌕",say("Методы исследования","Research methods"))+navRow("review","≡",say("Научная рецензия","Scientific review"))+navRow("monitor","◷",say("Научный мониторинг","Research feed")))+section(say("Библиотека","Library"),navRow("library","▥",say("Публикации и PDF","Publications and PDFs")))+
- L('<div class="side-docs"><span class="nav-label">Паспорта объектов</span><nav class="nav">')+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+button(L("+ Новый паспорт"),"addDoc","nav-row")+'</nav></div>'+
+ return '<div class="side-menu">'+L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Restoration<br>Studio</h1><small>Research workspace</small></div></div>')+section(say("Рабочее пространство","Workspace"),work)+section(say("Материалы","Materials"),navRow("materials","◈",say("Каталог материалов","Materials catalogue")))+section(say("Научные исследования","Scientific research"),navRow("methods","⌕",say("Методы исследования","Research methods"))+navRow("review","≡",say("Научная рецензия","Scientific review"))+navRow("monitor","◷",say("Научный мониторинг","Research feed")))+section(say("Библиотека","Library"),navRow("library","▥",say("Публикации и PDF","Publications and PDFs")))+
+ '</div><section class="side-docs'+(passportsCollapsed?' is-collapsed':'')+'"><div class="passport-header">'+
+ '<button type="button" id="passportToggle" class="passport-toggle" aria-expanded="'+!passportsCollapsed+'" aria-controls="passportBody">'+esc(say("Паспорта объектов","Object passports"))+'</button>'+
+ '<button type="button" class="passport-add" data-action="addDoc" aria-label="'+esc(say("Добавить паспорт","Add passport"))+'" title="'+esc(say("Добавить паспорт","Add passport"))+'">+</button></div>'+
+ '<div id="passportBody"'+(passportsCollapsed?' hidden':'')+'>'+
+ '<input type="search" id="passportSearch" aria-label="'+esc(say("Поиск по паспортам","Search passports"))+'" placeholder="'+esc(say("Поиск по паспортам","Search passports"))+'" value="'+esc(passportQuery)+'">'+
+ '<nav id="passportList" class="nav" aria-label="'+esc(say("Список паспортов","Passport list"))+'">'+state.documents.map(d=>'<button class="nav-row doc '+(view===d.id?"active":"")+'" data-action="nav" data-id="'+esc(d.id)+'" title="'+esc(d.title)+'"><span class="dot '+(d.physical==="completed"?"completed":"")+'"></span><span class="name">'+esc(d.title)+'</span><span class="count">'+openIssues(d).length+'</span></button>').join("")+
+ '<p id="passportEmpty" role="status" hidden>'+esc(say("Паспорта не найдены","No passports found"))+'</p></nav></div></section>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
 function progressHTML(d){return '<div class="progress"><span style="width:'+progress(d)+'%"></span></div><span class="tiny muted">'+d.checks.filter(c=>c.done).length+' / '+d.checks.length+L(' проверок</span>');}
@@ -152,7 +159,34 @@ function settings(){return header(L("Приложение"),L("Настройк�
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
  L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
-function render(){$("#sidebar").innerHTML=renderSide();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+function refreshPassportFilter(){
+ const list=$("#passportList");
+ if(!list?.querySelectorAll)return;
+ const terms=passportQuery.toLocaleLowerCase().replace(/ё/g,"е").trim().split(/\s+/);
+ let matches=0;
+ for(const row of list.querySelectorAll(".doc")){
+  const title=row.title.toLocaleLowerCase().replace(/ё/g,"е");
+  row.hidden=!terms.every(term=>title.includes(term));
+  if(!row.hidden)matches++;
+ }
+ $("#passportEmpty").hidden=matches!==0;
+}
+function renderSidebar(){
+ const menuScroll=$(".side-menu")?.scrollTop||0,listScroll=$("#passportList")?.scrollTop||0;
+ $("#sidebar").innerHTML=renderSide();
+ refreshPassportFilter();
+ const menu=$(".side-menu"),list=$("#passportList"),search=$("#passportSearch"),toggle=$("#passportToggle");
+ if(menu)menu.scrollTop=menuScroll;
+ if(list)list.scrollTop=listScroll;
+ if(search)search.oninput=()=>{passportQuery=search.value;refreshPassportFilter();list.scrollTop=0};
+ if(toggle)toggle.onclick=()=>{
+  passportsCollapsed=!passportsCollapsed;
+  toggle.setAttribute("aria-expanded",String(!passportsCollapsed));
+  $("#passportBody").hidden=passportsCollapsed;
+  $(".side-docs").classList.toggle("is-collapsed",passportsCollapsed);
+ };
+}
+function render(){renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if(["materials","methods","library"].includes(view))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",["materials","methods","library"].includes(view));
  if(!native&&document.querySelectorAll){
 
