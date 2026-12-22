@@ -129,6 +129,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     private var resources: URL!
     private var appData: URL {
         get throws {
+            if testingReference, let path = ProcessInfo.processInfo.environment["STUDIO_QA_PROFILE"] {
+                return URL(fileURLWithPath:path,isDirectory:true).appendingPathComponent("state.json")
+            }
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                      appropriateFor: nil, create: true)
                     .appendingPathComponent("RestorationStudioCommunity", isDirectory: true)
