@@ -118,5 +118,39 @@
     "domestic": true,
     "filename": "ru-799.pdf",
     "fullTextStatus": "on-request"
+  },
+  {
+    "id": "ru-900020",
+    "title": "Искусство Евразии № 3 (14), 2019. Искусство Республики Тыва",
+    "year": 2019,
+    "issue": "3 (14)",
+    "language": "ru",
+    "publisher": "Искусство Евразии",
+    "category": "Полные выпуски",
+    "sourceUrl": "https://www.eurasia-art.ru/art/ru/issue/view/20",
+    "publisherPdfUrl": "https://www.eurasia-art.ru/art/ru/issue/download/20/18",
+    "domestic": true,
+    "size": 27905598,
+    "sha256": "bde7f56b122433e2ec4543a0695c67764cdbf08951309f0b5c07fe902cde7ef2",
+    "license": "CC BY-NC 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "pageCount": 372,
+    "contents": [
+      {
+        "title": "Скифский звериный стиль в традиционных формах тувинского народного искусства",
+        "pdfPage": 202,
+        "pageVerified": true
+      },
+      {
+        "title": "Scythian Animal Style in Traditional Forms of Folk Art of Tuvans",
+        "pdfPage": 209,
+        "pageVerified": true
+      }
+    ],
+    "keywords": [
+      "искусство Тывы",
+      "периодика"
+    ],
+    "lastChecked": "2026-12-22"
   }
 ]

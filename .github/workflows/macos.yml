@@ -87,3 +87,4 @@ jobs:
       - run: python QA/directory.py
       - run: python QA/library-desk.py
       - run: python QA/sidebar.py
+      - run: python QA/wording.py

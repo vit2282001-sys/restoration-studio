@@ -40,12 +40,12 @@ const d2=S.digest(d1,{items:[record],status:[],ok:true},"2026-10-11");
 assert.equal(d2.history.length,2);
 assert.equal(d2.history[0].keys.length,0);
 assert.deepEqual(S.digest(d1,{items:[record],status:[],ok:true},"2026-10-10").history[0].keys,[S.key(record)]);
-assert.equal(STUDIO_DOMESTIC.length,5);
+assert.equal(STUDIO_DOMESTIC.length,6);
 assert.deepEqual(STUDIO_DOMESTIC,JSON.parse(fs.readFileSync(path.join(root,"domestic.json"))));
 const all=[...STUDIO_OPEN_PDF_CATALOG,...STUDIO_DOMESTIC];
-assert.equal(new Set(all.map(x=>x.sha256)).size,27);
+assert.equal(new Set(all.map(x=>x.sha256)).size,28);
 for(const x of all){
- assert(x.author&&x.year&&x.language&&x.publisher&&x.keywords.length&&x.lastChecked&&x.licenseUrl);
+ assert((x.author||x.contents?.length)&&x.year&&x.language&&x.publisher&&x.keywords.length&&x.lastChecked&&x.licenseUrl);
  assert(/^https:/.test(E.source(x))&&/^https:/.test(x.publisherPdfUrl)&&/^[a-f0-9]{64}$/.test(x.sha256));
  assert(E.doi(x.doi)||x.id);
  if(x.fullTextStatus==="bundled"){

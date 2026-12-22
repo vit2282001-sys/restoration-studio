@@ -198,7 +198,7 @@ function render(){renderSidebar();let html;if(view==="overview")html=renderOverv
  }if(view==="assistant"){const log=$("#chatLog");if(log)log.scrollTop=log.scrollHeight;}}
 function nav(id){view=id;tab="issues";issueFilter="all";statusFilter="unresolved";render();$("#main").scrollTop=0;}
 function modal(title,desc,fields,submit){
- const dialog=$("#modal");$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3>'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('<div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
+ const dialog=$("#modal");dialog.wordingRun=null;$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3>'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('<div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
  $("#cancelModal").onclick=()=>dialog.close();
  $("#modalForm").onsubmit=async e=>{e.preventDefault();let fd=Object.fromEntries(new FormData(e.target).entries());try{if(await submit(fd)!==false)dialog.close();}catch(err){toast(err.message);}};
 }
@@ -985,30 +985,125 @@ function wordDraft(d){
  if(!formFile.choices.some(k=>k&&valueFor(d,k).trim()))throw Error("Нет заполненных соответствий. Сопоставьте поля бланка с данными картины.");
  return packWord(scanForm(formFile.parts,d,formFile.choices).output);
 }
-function editorialReview(d){
- const tips=[];
- for(const [k,label] of draftFields){
-  const text=valueFor(d,k).trim();if(!text)continue;
-  for(const item of edScan(text))tips.push([label,item.quote,item.replacement,item.reason]);
-  for(const [re,reason] of [
-   [/в плохом состоянии|сильно поврежд[её]н[а-я]*|местами|кое-где|многочисленные дефекты/iu,"Укажите конкретный дефект, слой, участок и измеримый размер или распространённость, если они зафиксированы."],
-   [/очевидно|несомненно|вызван[аоы]? |из-за |в результате воздействия/iu,"Отделите наблюдение от объяснения причины. Укажите источник вывода или обозначьте его как предположение."],
-   [/привести в порядок|подправить|подкрасить|замазать|починить/iu,"Назовите операцию и участок. Если речь о восполнении цвета в границах утраты, уточните, применим ли термин «тонирование»."],
-   [/восстановлен первоначальный вид|полностью восстановлен[аоы]?|как нов[а-я]+/iu,"Опишите наблюдаемые изменения и оставшиеся особенности. Утверждение об исходном виде требует обоснования."]
-  ]){const m=text.match(re);if(m)tips.push([label,m[0],"",reason])}
+function wordingFields(doc){
+ const sections=[];
+ for(const [ru,en,fields] of formSections){
+  for(const [key,fieldRu,fieldEn] of fields){
+   const label=say(fieldRu,fieldEn),section=say(ru,en);
+   if(Object.hasOwn(grids,key)){
+    records(doc,key).forEach((row,i)=>row.forEach((text,j)=>{
+     sections.push({key,section,label:label+" · "+(i+1)+" · "+grids[key][1][j],text,
+      selector:'[data-grid="'+key+'"][data-row="'+i+'"][data-col="'+j+'"]'});
+    }));
+   }else sections.push({key,section,label,text:valueFor(doc,key),selector:'[data-form="'+key+'"]'});
+  }
  }
- const plan=valueFor(d,"plan"),work=valueFor(d,"work");
- if(plan.trim()&&!valueFor(d,"rationale").trim())tips.push(["Программа",plan.slice(0,120),"","Добавьте связь между дефектом, целью и выбором метода."]);
- if(/планируется|предстоит|предполагается|будет выполнен/iu.test(work))tips.push(["Журнал",work.slice(0,120),"","Проверьте, не попала ли запланированная операция в журнал выполненных работ."]);
- if(plan.trim()&&plan.trim()===work.trim())tips.push(["Журнал","Текст совпадает с программой","","Сверьте с рабочими записями. Совпадение текста не подтверждает выполнение."]);
- return tips;
+ return sections;
 }
-function reviewPanel(d){
- const tips=editorialReview(d);
- modal("Проверка формулировок · "+tips.length,"Встроенные правила. Текст остаётся на устройстве. Статусы и исходные записи не меняются.",
- tips.map(([label,quote,to,reason])=>'<p><b>'+esc(label)+'</b><br>«'+esc(quote)+'»'+(to?' → «'+esc(to)+'»':'')+'<br>'+esc(reason)+'</p>').join("")||"<p>Совпадений с правилами нет. Требуется вычитка.</p>",()=>{});
- $("#cancelModal").hidden=true;$("#modalForm").querySelector('[type=submit]').textContent="Закрыть";
+
+function editorialReview(fields){
+ const tips=[], sections=new Set();
+ let characters=0;
+ const rules=[
+  [/в плохом состоянии|сильно поврежд[её]н[а-я]*|местами|кое-где|многочисленные дефекты/giu,
+   "Фрагмент не сообщает локализацию или масштаб повреждения.","[Дефект] на [слой и участок], размеры или распространённость [по наблюдениям]."],
+  [/очевидно|несомненно|вызван[аоы]? |из-за |в результате воздействия/giu,
+   "Проверьте основание причинного вывода.","Наблюдается [признак]. Возможная причина — [гипотеза], основание — [данные]."],
+  [/привести в порядок|подправить|подкрасить|замазать|починить/giu,
+   "Назовите профессиональную операцию и её границы.","Выполнено [название операции] на [участок и границы]."],
+  [/восстановлен первоначальный вид|полностью восстановлен[аоы]?|как нов[а-я]+/giu,
+   "Утверждение об исходном виде требует доказательств.","После работ отмечено [наблюдаемое изменение], сохраняются [особенности]."]
+ ];
+ const byKey=key=>fields.filter(f=>f.key===key&&f.text.trim());
+ const add=(field,quote,reason,replacement="",start=0)=>tips.push({field,quote,reason,replacement,start});
+ for(const field of fields){
+  if(!field.text.trim())continue;
+  sections.add(field.section);
+  characters+=field.text.length;
+  for(const item of edScan(field.text))tips.push({...item,field});
+  for(const [rule,reason,replacement] of rules){
+   for(const match of field.text.matchAll(rule))add(field,match[0],reason,replacement,match.index);
+  }
+ }
+ const [plan]=byKey("plan");
+ if(plan&&!byKey("rationale").length)add(plan,plan.text.slice(0,120),"Программа не связана с дефектом и целью.","Для [дефекта] предлагается [метод] с целью [цель]; выбор обоснован [данные].");
+ for(const work of byKey("work")){
+  if(/планируется|предстоит|предполагается|будет выполнен/iu.test(work.text))
+   add(work,work.text.slice(0,120),"Проверьте, не попала ли запланированная операция в журнал.","Запишите фактически выполненную операцию. План перенесите в программу.");
+  if(plan&&plan.text.trim()===work.text.trim())add(work,work.text.slice(0,120),"Текст совпадает с программой.","Уточните фактическое выполнение по рабочим записям.");
+ }
+ return {tips,sections:sections.size,characters};
 }
+
+async function reviewPanel(doc){
+ if(!doc)return;
+ const fields=wordingFields(doc),archiveID=doc.sourceArchiveID,source=doc.sourceText,form=doc.form;
+ const dialog=$("#modal");
+ const show=(title,desc,html="")=>{
+  modal(title,desc,html,()=>{});
+  $("#cancelModal").hidden=true;
+  $("#modalForm").querySelector('[type=submit]').textContent="Закрыть";
+ };
+ show("Проверка формулировок","Читаю содержательные поля и сохранённый текст оригинала.");
+ const run={};
+ dialog.wordingRun=run;
+ const active=()=>dialog.open&&dialog.wordingRun===run&&getDoc()===doc&&tab==="form"
+  &&doc.sourceArchiveID===archiveID&&doc.sourceText===source&&doc.form===form;
+ const addSource=(text,index)=>fields.push({section:"Источник паспорта",label:index===null?"Источник паспорта":"Источник · часть "+(index+1),text,index,selector:"#sourceEdit"});
+ let result;
+ try{
+  if(archiveFor(doc)){
+   let count=1;
+   for(let index=0;index<count;index++){
+    const part=await call("readExtract",{archiveID,index});
+    if(!active())return;
+    if(typeof part?.text!=="string"||!Number.isSafeInteger(part.count)||part.count<=index||unreadable(part.text))throw Error("Часть исходника недоступна");
+    count=part.count;
+    addSource(part.text,index);
+   }
+  }else if(source){
+   if(unreadable(source))throw Error("Повторно прочитайте оригинал");
+   addSource(source,null);
+  }
+  result=editorialReview(fields);
+ }catch(error){
+  if(active()){$("#modalBody h3").textContent="Ошибка анализа";$("#modalBody p").textContent=error.message;}
+  return;
+ }
+ if(!active())return;
+ const {tips,sections,characters}=result;
+ $("#modalBody h3").textContent=characters?"Проверка формулировок":"Нет текста для проверки";
+ $("#modalBody p").textContent="Разделов: "+sections+" · Символов: "+characters+" · Замечаний: "+tips.length;
+ const findings=document.createElement("div");
+ findings.innerHTML=tips.map((item,i)=>'<p><b>'+esc(item.field.label)+'</b><br>«'+esc(item.quote)+'»<br>'+esc(item.reason)+
+  '<br>Предложение: '+esc(item.replacement||"Уточните формулировку по исходным наблюдениям.")+
+  '<br><button type="button" class="btn small" data-wording-index="'+i+'">Перейти к фрагменту</button></p>').join("")+
+  (characters?'<p>Проверка охватывает встроенные правила. Научная корректность требует отдельной оценки.</p>':'');
+ findings.onclick=async event=>{
+  const button=event.target.closest("[data-wording-index]");
+  if(!button||!active())return;
+  const {field,quote,start}=tips[Number(button.dataset.wordingIndex)];
+  try{
+   if(Number.isInteger(field.index)){
+    const part=await call("readExtract",{archiveID,index:field.index});
+    if(!active())return;
+    sourceChunk={...part,docId:doc.id,archiveID};
+   }
+   dialog.close();
+   if(field.selector==="#sourceEdit"){tab="source";render();}
+   const input=$(field.selector),group=input?.closest("details");
+   if(group)group.open=true;
+   if(input){
+    input.focus();
+    input.scrollIntoView({block:"center"});
+    const offset=input.value.slice(start,start+quote.length)===quote?start:input.value.indexOf(quote);
+    if(offset>=0)input.setSelectionRange(offset,offset+quote.length);
+   }
+  }catch(error){toast(error.message);}
+ };
+ $("#modalBody").insertBefore(findings,$("#modalBody .modal-actions"));
+}
+
 function onlineDraft(d){
  const body=templateFields().map(([k,label])=>[label,valueFor(d,k)]).filter(x=>x[1].trim()).map(x=>x.join(" — ")).join("\n\n");
  modal("Анализ OpenAI","Будет отправлен только текст ниже. Удалите персональные и служебные сведения. Требуется отдельный оплачиваемый API. Файл Word и ключ в реестр не записываются.",area("Текст для проверки","content",body,true)+'<p class="note">После нажатия «Продолжить» Mac запросит ключ и подтверждение отправки.</p>',({content})=>{

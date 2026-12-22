@@ -33,7 +33,7 @@ assert.equal(S.dedupe([{...a,sha256:"abc"},{...b,sha256:"abc"}]).length,2);
 assert.equal(S.dedupe([{...a,domestic:false,sourceUrl:"https://example.org/one"},{...a,file:"one.pdf"}])[0].domestic,true);
 assert(S.inDigest({keys:[shared.sourceUrl+"#"+E.norm(shared.title)]},shared));
 assert(S.inDigest({keys:[S.key(shared)]},shared));
-assert.equal(S.dedupe([...STUDIO_OPEN_PDF_CATALOG,...STUDIO_RU_LINKS,...STUDIO_DOMESTIC]).filter(p=>p.domestic).length,124);
+assert.equal(S.dedupe([...STUDIO_OPEN_PDF_CATALOG,...STUDIO_RU_LINKS,...STUDIO_DOMESTIC]).filter(p=>p.domestic).length,125);
 for(const [s,status] of [
  ["Исследование методом XRF планируется.",["план"]],["Расчистка не завершена.",["отрицание"]],
  ["Не исключено наличие киновари.",["предположение"]],

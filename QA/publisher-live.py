@@ -13,7 +13,8 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
   p.goto('http://127.0.0.1:18746/reference.html#ru/system/web/library')
   p.click('#directoryOpen');p.click('#dirAll')
   p.wait_for_selector('#openLibraryResults input');print(p.locator('#openLibraryResults input').count(),flush=True)
-  for j in [0,2,3,4]:p.locator('#openLibraryResults input').nth(j).uncheck(timeout=3500)
+  for j in p.evaluate("openCandidates.map((x,i)=>x.id==='ru-396'?-1:i).filter(i=>i>=0)"):
+   p.locator('#openLibraryResults input').nth(j).uncheck(timeout=3500)
   assert p.locator("#openLibraryResults input:checked").count()==1
   for i in range(2):
    p.click('#startOpenDownload')
@@ -21,7 +22,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
     if p.evaluate('!!openQueue&&!openQueue.running'):break
     time.sleep(1)
    print(p.inner_text('#openLibraryStatus')[:250],flush=True)
-   assert p.evaluate("pdfAll().then(async rows=>rows.length===1 && rows[0].textPages.length>0 && await pdfHash(rows[0].blob)===STUDIO_DOMESTIC[1].sha256)")
+   assert p.evaluate("pdfAll().then(async rows=>rows.length===1 && rows[0].textPages.length>0 && await pdfHash(rows[0].blob)===STUDIO_DOMESTIC.find(x=>x.id==='ru-396').sha256)")
   p.reload();assert p.evaluate("pdfAll().then(rows=>rows.length===1)")
   b.close()
  finally:s.terminate();s.wait()

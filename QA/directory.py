@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  p.screenshot(path='build/qa-270/16-gos.png')
  p.click('#directoryOpen')
  p.click('#dirAll')
- expect(p.locator('.open-candidate')).to_have_count(5)
+ expect(p.locator('.open-candidate')).to_have_count(6)
  p.click('#closeOpenLibrary')
  p.evaluate("""async()=>{const data={...directory,revision:directory.revision+1};
  const checksum=await pdfHash(new Blob([JSON.stringify(data)]));

@@ -1998,7 +1998,7 @@ async function downloadOpenCandidate(item,signal,queue){
   publisherPdfUrl:item.pdfUrl,lastChecked:new Date().toISOString(),fullText:item.fullText||"",
   textSource:item.fullText?"PMC XML · без привязки к страницам":"",
   language:item.language||"",keywords:item.keywords||[],domestic:!!item.domestic,
-  fullTextStatus:"downloaded",pageCount:item.pageCount
+  fullTextStatus:"downloaded",pageCount:item.pageCount,contents:item.contents
  });
  if(window.studioPdfText){
   try{

@@ -599,6 +599,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             case "domesticPDF":
                 let key = try str(payload, "id")
                 let url: URL, maxBytes: Int
+                let expectedSHA: String?
                 if key.range(of: #"^PMC\d{1,10}\.(?:index|\d{1,4}\.(?:json|xml|pdf))$"#,options:.regularExpression) != nil {
                     let parts = key.split(separator:".").map(String.init)
                     let suffix = parts[1] == "index"
@@ -608,21 +609,26 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                         throw StudioError.message("Ошибочный ID PMC.")
                     }
                     url = file
+                    expectedSHA = nil
                     maxBytes = (key.hasSuffix(".pdf") ? 32 : 8) * 1024 * 1024
                 } else {
                     let file = resources.appendingPathComponent("domestic.json")
                     guard let entries = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String:Any]],
                           let entry = entries.first(where: { $0["id"] as? String == key }),
                           let address = entry["publisherPdfUrl"] as? String, let fileURL = URL(string: address),
-                          fileURL.scheme == "https", fileURL.host == "www.eurasia-art.ru", fileURL.path.hasPrefix("/art/ru/article/download/"),
-                          let size = entry["size"] as? Int, size <= 12000000 else {
+                          fileURL.scheme == "https", fileURL.host == "www.eurasia-art.ru", fileURL.path.hasPrefix("/art/ru/article/download/") ||
+                            (key == "ru-900020" && fileURL.absoluteString == "https://www.eurasia-art.ru/art/ru/issue/download/20/18"),
+                          let size = entry["size"] as? Int, size > 0, size <= (key == "ru-900020" ? 28_000_000 : 12_000_000),
+                          let sha = entry["sha256"] as? String,
+                          sha.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
                         throw StudioError.message("Документ отсутствует в проверенном каталоге.")
                     }
                     url = fileURL
                     maxBytes = size
+                    expectedSHA = sha
                 }
                 let config = URLSessionConfiguration.ephemeral
-                config.timeoutIntervalForResource = key.hasSuffix(".pdf") ? 120 : 45
+                config.timeoutIntervalForResource = (key.hasSuffix(".pdf") || key == "ru-900020") ? 120 : 45
                 let session = URLSession(configuration: config, delegate: FixedSource(maximumBytes: maxBytes), delegateQueue: nil)
                 session.downloadTask(with: url) { location, response, error in
                     defer { session.finishTasksAndInvalidate() }
@@ -633,7 +639,14 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                               let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0, size <= maxBytes else {
                             throw StudioError.message("Не получен проверенный PDF (HTTP \(status)).")
                         }
-                        self.reply(id, .success(try Data(contentsOf: location).base64EncodedString()))
+                        let data = try Data(contentsOf: location)
+                        if let expectedSHA {
+                            let actualSHA = SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined()
+                            guard actualSHA == expectedSHA else {
+                                throw StudioError.message("SHA-256 не совпадает")
+                            }
+                        }
+                        self.reply(id, .success(data.base64EncodedString()))
                     } catch { self.reply(id,.failure(error)) }
                 }.resume()
             case "archiveText":
