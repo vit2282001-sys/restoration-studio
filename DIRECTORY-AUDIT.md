@@ -88,3 +88,35 @@
 |Россия|[РГХПУ имени С.Г. Строганова — кафедра реставрации монументально-декоративной живописи](https://rghpu.ru/185/)|200|
 |Россия|[Санкт-Петербургский государственный институт культуры — кафедра реставрации и экспертизы объектов культуры](https://spbgik.ru/departments/kafedra-restavratsii-i-ekspertizy-obektov-kultury/)|403|
 |Россия|[Российский государственный гидрометеорологический университет — кафедра декоративно-прикладного искусства и реставрации живописи](https://www.rshu.ru/)|200|
+
+## Повторная сетевая проверка 22.12.2026
+
+GET без авторизации, только HTTPS, до четырёх перенаправлений, 15 секунд на адрес. Семь из 22 ответили 200. Проверялся транспорт, содержание и права остаются открытым вопросом. Последние три строки — отдельная проверка DOI.
+
+```text
+https://europepmc.org/ 403 curl=0
+https://doaj.org/ 403 curl=0
+https://unesdoc.unesco.org/ 403 curl=0
+https://repository.si.edu/ 403 curl=0
+https://cameo.mfa.org/ 403 curl=0
+https://www.metmuseum.org/met-publications 429 curl=0
+https://www.nationalgallery.org.uk/research/research-resources/technical-bulletin 301 curl=47
+https://www.britishmuseum.org/research/publications 403 curl=0
+https://gallica.bnf.fr/ 403 curl=0
+https://opificiodellepietredure.cultura.gov.it/ 200 curl=0
+https://ipce.cultura.gob.es/ 200 curl=0
+https://www.cultureelerfgoed.nl/publicaties 200 curl=0
+https://www.scielo.br/ 403 curl=0
+https://www.nlc.cn/ 200 curl=0
+https://mediateca.inah.gob.mx/ 301 curl=28
+https://open.uct.ac.za/ 000 curl=60
+https://www.diva-portal.org/ 200 curl=0
+https://finna.fi/ 403 curl=0
+https://www.nlb.by/ 000 curl=28
+https://www.nbuv.gov.ua/ 200 curl=0
+https://www.bcin.ca/ 000 curl=35
+https://spbgik.ru/departments/kafedra-restavratsii-i-ekspertizy-obektov-kultury/ 200 curl=0
+https://api.crossref.org/works/10.18688/aa2515-10-58 404 curl=0
+https://api.crossref.org/works/10.18688/aa2515-1-1 404 curl=0
+https://api.crossref.org/works/10.18688/aa2515-10-60 404 curl=0
+```

@@ -608,14 +608,58 @@ function localScope(scope){
 $("#pdfScope").addEventListener("change",resetPdfFacets,true);
 $("#publisherList").onclick=()=>localScope("sources");
 $("#publisherImport").onclick=()=>$("#fromPublisher").click();
-$("#fromPublisher").onchange=async e=>{
+async function* publisherFiles(inputs){
+ for(const input of inputs){
+  if(!/\.zip$/i.test(input.name)){
+   if(/\.pdf$/i.test(input.name))yield input;
+   continue
+  }
+  // Read only the central directory and one matching PDF at a time. Never extract paths.
+  const read=async(offset,n)=>{
+   if(offset<0||offset+n>input.size)throw Error("ZIP: границы файла");
+   return new DataView(await input.slice(offset,offset+n).arrayBuffer())
+  };
+  const n=Math.min(input.size,65557),tail=await read(input.size-n,n);
+  let end=n-22;
+  while(end>=0&&tail.getUint32(end,true)!==0x06054b50)end--;
+  if(end<0)throw Error("ZIP: нет оглавления");
+  let pos=tail.getUint32(end+16,true);
+  const count=tail.getUint16(end+10,true);
+  if(count>10000||pos===0xffffffff)throw Error("Распакуйте ZIP64 и выберите папку");
+  for(let i=0;i<count;i++){
+   const c=await read(pos,46);
+   if(c.getUint32(0,true)!==0x02014b50)throw Error("ZIP: оглавление");
+   const len=c.getUint16(28,true),size=c.getUint32(24,true),packed=c.getUint32(20,true);
+   const name=new TextDecoder().decode(await read(pos+46,len)).split(/[\\/]/).pop();
+   pos+=46+len+c.getUint16(30,true)+c.getUint16(32,true);
+   if(!/\.pdf$/i.test(name)||!size||size>330*1024*1024||!directory.publications.some(x=>x.expectedSize===size))continue;
+   const offset=c.getUint32(42,true),local=await read(offset,30),method=c.getUint16(10,true);
+   if(local.getUint32(0,true)!==0x04034b50||c.getUint16(8,true)&1||![0,8].includes(method))throw Error("ZIP: неподдерживаемый формат");
+   const start=offset+30+local.getUint16(26,true)+local.getUint16(28,true);
+   if(start+packed>input.size||packed>340*1024*1024)throw Error("ZIP: размер");
+   let stream=input.slice(start,start+packed).stream();
+   if(method===8)stream=stream.pipeThrough(new DecompressionStream("deflate-raw"));
+   const reader=stream.getReader(),bytes=new Uint8Array(size);
+   let used=0;
+   while(true){
+    const {done,value}=await reader.read();if(done)break;
+    if(used+value.length>size){await reader.cancel();throw Error("ZIP: превышен размер")}
+    bytes.set(value,used);used+=value.length
+   }
+   if(used!==size||zipCrc32(bytes)!==c.getUint32(16,true))throw Error("ZIP: CRC");
+   yield new File([bytes],name,{type:"application/pdf"})
+  }
+ }
+}
+$("#publisherFolder").onchange=$("#fromPublisher").onchange=async e=>{
  const input=e.target,files=[...input.files];input.value="";
  if(!files.length)return;
  let added=0,existing=0;const issues=[],status=$("#pdfStatus");
  $("#publisherImport").disabled=true;
  try{
-  for(const [i,file] of files.entries()){
-   status.textContent="Проверка "+(i+1)+" из "+files.length;
+  let checked=0;
+  for await(const file of publisherFiles(files)){
+   status.textContent="Проверка PDF · "+(++checked);
    try{
     if(file.size>330*1024*1024||!file.size||!(await file.slice(0,512).text()).includes("%PDF-"))throw Error("не распознан PDF");
     const sha256=await pdfHash(file),p=localCollection.byHash(sha256);
@@ -634,7 +678,8 @@ $("#fromPublisher").onchange=async e=>{
    }catch(err){issues.push(file.name+" — "+err.message)}
   }
   status.textContent="Добавлено "+added+" · уже есть "+existing+(issues.length?" · ошибок "+issues.length+". "+issues.join(" / "):"");
- }finally{$("#publisherImport").disabled=false;renderPdfLibrary()}
+ }catch(err){status.textContent="Импорт остановлен · "+err.message+" · добавлено "+added}
+ finally{$("#publisherImport").disabled=false;renderPdfLibrary()}
 };
 let pdfRenderToken=0;
 $("#pdfScope").onchange=$("#pdfView").onchange=()=>renderPdfLibrary();
@@ -776,7 +821,7 @@ async function deskRender(out,list,state,token){
  };
  const pending=directory.publications.filter(p=>p.expectedSha256&&!STUDIO_OPEN_PDF_CATALOG.some(x=>x.sha256===p.expectedSha256)&&!list.some(x=>x.blob&&x.sha256===p.expectedSha256));
  tree.append(node("h3","Источники"),deskButton("Все источники · "+list.length,()=>{prefs.filter="";prefs.path=[];prefs.scroll=0;draw();save()}));
- if(pending.length)tree.append(deskButton("Импорт ГосНИИР",()=>$("#fromPublisher").click()),node("small","Сопоставление по SHA-256 · до "+pending.length+" изданий"));
+ if(pending.length)tree.append(deskButton("PDF / ZIP ГосНИИР",()=>$("#fromPublisher").click()),deskButton("Папка",()=>$("#publisherFolder").click()),node("small","Сопоставление по SHA-256 · до "+pending.length+" изданий"));
  const selected=new Set(),journal=await store.get("downloadJournal")||[];
  if(token!==pdfRenderToken)return;
  const statuses=new Map(journal.map(x=>[x.id,x]));

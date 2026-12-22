@@ -84,7 +84,7 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
  <select id="pdfTopic" aria-label="Раздел"></select>
  <select id="pdfView" aria-label="Вид библиотеки"><option value="visual">С обложками</option><option value="compact">Краткий список</option></select>
  <button class="btn primary small" id="domesticDownload">Отечественная библиотека</button>
- <button class="btn small" id="publisherList">У издателей</button><input id="fromPublisher" type="file" accept=".pdf,application/pdf" multiple hidden><button class="btn small" id="publisherImport" hidden>Добавить скачанные PDF ГосНИИР</button><details><summary>Данные личного PDF</summary><div class="row"><input id="pdfTitle" type="text" placeholder="Название документа">
+ <button class="btn small" id="publisherList">У издателей</button><input id="publisherFolder" type="file" webkitdirectory multiple hidden><input id="fromPublisher" type="file" accept=".pdf,.zip,application/pdf,application/zip" multiple hidden><button class="btn small" id="publisherImport" hidden>Добавить скачанные PDF ГосНИИР</button><details><summary>Данные личного PDF</summary><div class="row"><input id="pdfTitle" type="text" placeholder="Название документа">
  <input id="pdfAuthor" type="text" placeholder="Автор">
  <input id="pdfYear" type="number" min="1" max="2100" placeholder="Год">
  <input id="pdfPublisher" type="text" placeholder="Издательство / источник">
