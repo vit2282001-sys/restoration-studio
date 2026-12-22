@@ -16,6 +16,9 @@ trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Restoration Studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp App/Info.plist "$app/Contents/Info.plist"
+if [[ "${STUDIO_WORKING_INSTALLATION:-0}" == 1 ]]; then
+  /usr/libexec/PlistBuddy -c "Set CFBundleIdentifier com.restoration.studio.community" "$app/Contents/Info.plist"
+fi
 ditto Resources "$app/Contents/Resources"
 if [[ -f Resources/icon.png ]]; then
   mkdir "$tmp/AppIcon.iconset"

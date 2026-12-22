@@ -197,6 +197,9 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         guard let i=args.firstIndex(of:"--profile"), i+1<args.count else {return nil}
         return UUID(uuidString:args[i+1])
     }()
+    private var isWorkingInstallation: Bool {
+        Bundle.main.bundleIdentifier == "com.restoration.studio.community"
+    }
     private var profileDefaults: UserDefaults {
         guard let id=profileID else {return UserDefaults.standard}
         return UserDefaults(suiteName:"studio.restore."+id.uuidString)!
@@ -389,7 +392,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
             }
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                      appropriateFor: nil, create: true)
-                    .appendingPathComponent("RestorationStudioPreview270", isDirectory: true)
+                    .appendingPathComponent(isWorkingInstallation ? "RestorationStudioCommunity" : "RestorationStudioPreview270", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return folder.appendingPathComponent("state.json")
         }
@@ -415,7 +418,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         if !testingReference {
             do {
                 let stateFile=try appData
-                let lock=stateFile.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".studio-"+(profileID?.uuidString ?? "preview270")+".lock")
+                let lock=stateFile.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".studio-"+(profileID?.uuidString ?? (isWorkingInstallation ? "community" : "preview270"))+".lock")
                 profileLock=Darwin.open(lock.path,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0o600)
                 guard profileLock>=0,flock(profileLock,LOCK_EX|LOCK_NB)==0 else {
                     throw StudioError.message("Профиль уже открыт или недоступен. Закройте другой экземпляр.")
@@ -553,7 +556,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         requestFrames[id] = message.frameInfo
         do {
             switch action {
-            case "activeProfile":reply(id,.success(profileID.map{"Копия "+$0.uuidString.prefix(8)} ?? "Тестовый 2.7.0 Preview"))
+            case "activeProfile":reply(id,.success(profileID.map{"Копия "+$0.uuidString.prefix(8)} ?? (isWorkingInstallation ? "Основной рабочий профиль" : "Тестовый 2.7.0 Preview")))
             case "profileBackup","profileRestore","profileOpen":
                 guard message.frameInfo.isMainFrame, frameURL.lastPathComponent=="index.html", !testingReference else {throw ProfileFiles.invalid}
                 if action=="profileOpen" {try chooseProfile();reply(id,.success(""))}
