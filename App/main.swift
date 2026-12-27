@@ -14,7 +14,13 @@ enum StudioError: LocalizedError {
 
 private final class FixedSource: NSObject, URLSessionDownloadDelegate {
     private let maximumBytes: Int64
-    init(maximumBytes: Int) { self.maximumBytes = Int64(maximumBytes) }
+    private let retryURL: URL?
+    private var retried = false
+
+    init(maximumBytes: Int, retryURL: URL?) {
+        self.maximumBytes = Int64(maximumBytes)
+        self.retryURL = retryURL
+    }
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
@@ -27,7 +33,14 @@ private final class FixedSource: NSObject, URLSessionDownloadDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
+        guard !retried, response.statusCode == 302, let retryURL,
+              response.url == retryURL, request.url == retryURL,
+              request.httpMethod == "GET" else {
+            completionHandler(nil)
+            return
+        }
+        retried = true
+        completionHandler(request)
     }
 }
 
@@ -629,7 +642,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 }
                 let config = URLSessionConfiguration.ephemeral
                 config.timeoutIntervalForResource = (key.hasSuffix(".pdf") || key == "ru-900020") ? 120 : 45
-                let session = URLSession(configuration: config, delegate: FixedSource(maximumBytes: maxBytes), delegateQueue: nil)
+                let session = URLSession(configuration: config, delegate: FixedSource(maximumBytes: maxBytes, retryURL: expectedSHA == nil ? nil : url), delegateQueue: nil)
                 session.downloadTask(with: url) { location, response, error in
                     defer { session.finishTasksAndInvalidate() }
                     do {
