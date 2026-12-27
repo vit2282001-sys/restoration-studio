@@ -108,7 +108,18 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#pdfDismiss').click();
         if (\(CommandLine.arguments.contains("--test-migration") ? "true" : "false")) {
           const userItems=STUDIO_OPEN_PDF_CATALOG.filter(x=>x.managed);
-          if(userItems.length!==162)return 'migration-count';
+          if(userItems.length!==\(Int(ProcessInfo.processInfo.environment["STUDIO_QA_COUNT"] ?? "") ?? 162))return 'migration-count';
+          if (\(CommandLine.arguments.contains("--test-fond") ? "true" : "false")) {
+            const source=userItems.find(p=>p.originalFormat==="ppt"&&p.indexedPageCount);
+            if(!source)return 'missing-presentation';
+            const panel=pdfCard({...source,bundled:true},null,{}).querySelector(".science-notes");
+            panel.open=true;
+            await panel.ontoggle();
+            if(!panel.querySelector("select")||!panel.querySelector("button"))return 'missing-notes';
+            await panel.querySelector("button").onclick();
+            if(!document.querySelector('#pdfFrame').src.startsWith('blob:'))return 'missing-slide';
+            document.querySelector('#pdfDismiss').click();
+          }
           await pdfOpen({...userItems[0],bundled:true});
           if(!document.querySelector('#pdfFrame').src.startsWith('blob:'))return 'migration-read';
           document.querySelector('#pdfDismiss').click();
@@ -586,6 +597,24 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 guard message.frameInfo.isMainFrame, frameURL.lastPathComponent=="index.html", !testingReference else {throw ProfileFiles.invalid}
                 if action=="profileOpen" {try chooseProfile();reply(id,.success(""))}
                 else {try startProfileJob(id,saving:action=="profileBackup")}
+            case "scienceNotes", "revealSource":
+                guard frameURL.lastPathComponent == "reference.html",
+                      !testingReference || ProcessInfo.processInfo.environment["STUDIO_QA_PROFILE"] != nil,
+                      let hash = payload["hash"] as? String, hash.utf8.count == 64,
+                      hash.allSatisfy({ $0.isHexDigit }) else { throw ProfileFiles.invalid }
+                let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
+                if action == "scienceNotes" {
+                    let file = root.appendingPathComponent("Notes").appendingPathComponent(hash + ".json")
+                    guard FileManager.default.fileExists(atPath:file.path) else { reply(id,.success("[]")); return }
+                    reply(id,.success(try String(contentsOf:file, encoding:.utf8)))
+                } else {
+                    let ext = try str(payload,"ext")
+                    guard ["doc","docx","odt","ppt","pptx","epub"].contains(ext) else { throw ProfileFiles.invalid }
+                    let file = root.appendingPathComponent("Originals").appendingPathComponent(hash + "." + ext)
+                    guard FileManager.default.fileExists(atPath:file.path) else { throw ProfileFiles.invalid }
+                    NSWorkspace.shared.activateFileViewerSelecting([file])
+                    reply(id,.success(""))
+                }
             case "libraryCatalog", "libraryFile":
                 let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
                 if (testingReference && !CommandLine.arguments.contains("--test-migration")) || !FileManager.default.fileExists(atPath:root.path) {

@@ -534,6 +534,44 @@ $("#pdfTextFile").onchange=async()=>{
   await pdfPut(pdfTextTarget);$("#pdfStatus").textContent=say("Текстовый слой добавлен: ","Text layer imported: ")+pdfTextTarget.textPages.length;pdfTextTarget=null;$("#pdfTextFile").value="";renderPdfLibrary();
  }catch(e){$("#pdfStatus").textContent=e.message||say("Не удалось прочитать TXT.","Could not read TXT.")}
 };
+function appendScienceNotes(card,rec){
+ if(!window.webkit?.messageHandlers?.restoration||!rec.sha256)return;
+ if(rec.originalHash){
+  const reveal=node("button","Показать оригинал · "+rec.originalFormat.toUpperCase(),"btn small");
+  reveal.onclick=async()=>{
+   try{await nativeRequest("revealSource",{hash:rec.originalHash,ext:rec.originalFormat})}
+   catch(e){reveal.textContent=e.message}
+  };
+  card.append(reveal);
+ }
+ const box=node("details","","local-contents science-notes"),body=node("div","");
+ box.append(node("summary","Научные фрагменты · требуют проверки"),body);
+ box.ontoggle=async()=>{
+  if(!box.open||body.childNodes.length)return;
+  body.textContent="Загрузка…";
+  try{
+   const rows=JSON.parse(await nativeRequest("scienceNotes",{hash:rec.sha256}));
+   if(!rows.length){body.textContent="Нет извлечённых фрагментов";return}
+   const filter=node("select",""),list=node("div","");
+   filter.append(new Option("Все категории · "+rows.length,""));
+   for(const tag of new Set(rows.flatMap(r=>r.categories)))filter.append(new Option(tag,tag));
+   filter.onchange=()=>{
+    list.replaceChildren();
+    for(const r of rows){
+     if(filter.value&&!r.categories.includes(filter.value))continue;
+     const go=node("button",r.locator,"btn small");
+     go.onclick=()=>pdfOpen(rec,r.page);
+     const context=node("details","");
+     context.append(node("summary","Контекст и понятия"),node("p",r.concepts.join(" · ")),
+       node("p",[r.context[0],r.text,r.context[1]].filter(Boolean).join(" ")));
+     list.append(go,node("p",[...r.categories,r.period,r.ocr?"OCR · сверить с изображением":"",r.compare?"Проверить расхождение с "+r.compare:""].filter(Boolean).join(" · "),"pdf-meta"),node("p",r.text),context);
+    }
+   };
+   body.replaceChildren(filter,list);filter.onchange();
+  }catch(e){body.textContent=e.message}
+ };
+ card.append(box);
+}
 function pdfCard(rec,hit,state){
  const card=node("article","","pdf-card"),icon=node("div","PDF","pdf-icon"),status=node("span",rec.localOnly?say("На этом Mac","On this Mac"):rec.bundled?say("В комплекте","Bundled"):rec.blob?say("На устройстве","On device"):say("Файл отсутствует","File missing"),"tag");
  if($("#pdfView").value==="visual"&&(rec.bundled||rec.blob)){
@@ -554,6 +592,7 @@ function pdfCard(rec,hit,state){
  if(rec.license)card.append(node("p",rec.license,"pdf-license"));
  if(rec.licenseUrl&&/^https:\/\/creativecommons.org\//.test(rec.licenseUrl)){const a=external(node("a","Условия лицензии ↗","pdf-meta"));a.href=rec.licenseUrl;card.append(a)}
  appendContents(card,rec,hit);
+ appendScienceNotes(card,rec);
  if(rec.sourceUrl){const a=external(node("a",say("Страница публикации ↗","Article page ↗"),"pdf-meta"));a.href=rec.sourceUrl;card.append(a)}
  if(rec.publisherPdfUrl&&rec.publisherPdfUrl!==rec.sourceUrl){const a=external(node("a",say("PDF издателя ↗","Publisher PDF ↗"),"pdf-meta"));a.href=rec.publisherPdfUrl;card.append(a)}
  if(rec.doi)card.append(node("span","DOI "+rec.doi,"pdf-meta"));
