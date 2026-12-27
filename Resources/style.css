@@ -163,3 +163,14 @@ input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}inp
  #sidebar .sidebar-bottom { flex-direction:row; align-items:center; }
  #sidebar .sidebar-bottom .saved { margin:0; }
 }
+
+#treatmentTools{margin:10px 0;flex-wrap:wrap}
+#treatmentTools select{max-width:100%;flex:1 1 190px;min-width:0}
+#results .research-method-card{min-height:0;padding:13px 15px;gap:6px}
+#results .treatment-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--surface);color:inherit;font:inherit;font-size:13px;line-height:1.45;border:1px solid var(--line);border-radius:12px}
+.treatment-card strong{font-size:16px}
+.treatment-card small{margin-top:auto}
+.method-more,.method-ref{padding:10px 0;border-top:1px solid var(--line)}
+.method-more summary{cursor:pointer;font-weight:600}
+.method-more button,.method-ref button{margin:6px 6px 6px 0}
+.method-text{white-space:pre-wrap;max-height:42vh;overflow:auto;overflow-wrap:anywhere}

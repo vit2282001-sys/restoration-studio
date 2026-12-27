@@ -124,6 +124,28 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
           if(!document.querySelector('#pdfFrame').src.startsWith('blob:'))return 'migration-read';
           document.querySelector('#pdfDismiss').click();
         }
+        if (\(CommandLine.arguments.contains("--test-treatments") ? "true" : "false")) {
+          document.querySelector('#research').click();
+          if([...document.querySelectorAll('.research-method-card')].some(c=>!c.textContent.includes('Неразрушающий характер')))return 'unlabelled-method';
+          document.querySelector('#treatments').click();
+          if(document.querySelectorAll('.treatment-card').length!==StudioTreatments.rows.length)return 'catalog-count';
+          const group=document.querySelector('#treatmentGroup');
+          group.value=StudioTreatments.groups[4];
+          q.value='АК-243';
+          group.dispatchEvent(new Event('change'));
+          const lining=document.querySelector('[data-treatment="lining"]');
+          if(!lining||document.querySelectorAll('.treatment-card').length!==1)return 'treatment-search';
+          lining.click();
+          await new Promise(resolve=>setTimeout(resolve,80));
+          const link=document.querySelector('#reading .method-page');
+          if(!link||link.dataset.page!=='52')return 'missing-reference';
+          await link.onclick();
+          if(!document.querySelector('#pdfFrame').src.endsWith('#page=52')||document.querySelector('#pdfPage').value!=='52')return 'wrong-page';
+          document.querySelector('#pdfDismiss').click();
+          document.querySelector('#reader').close();
+          q.value='';
+          document.querySelector('#pdfs').click();
+        }
         const review = StudioEvidence.review('Raman, киноварь', STUDIO_OPEN_PDF_CATALOG);
         if (!review.findings.some(r=>r.hit?.page===17)) return 'review-unavailable';
         await StudioResearchStore.put('qa', 'ok');
