@@ -225,6 +225,15 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                    (await StudioResearchStore.notes('qa'))[0].text!=='memo'||(await StudioResearchStore.get('saved'))[0].id!=='qa'||
                    restored.history.qa.page!==2||restored.bookmarks.qa[0]!==2||rows.get('qa').textPages[0].text!=='sample'||
                    (await rows.get('qa').blob.text())!=='%PDF-test')throw Error('roundtrip');
+                if(\(CommandLine.arguments.contains("--test-word") ? "true" : "false")){
+                    const data=await rawCall('standardBlank');
+                    const template=await decodeTemplate({name:'QA',data});
+                    if(!template.fixed)throw Error('template');
+                    formFile=template;
+                    const draft=wordDraft({title:'QA',form:{workRows:[['Test','2026']]}});
+                    const pdf=await rawCall('wordPDF',{text:encodedWord(draft)});
+                    if(!pdf.startsWith('JVBER'))throw Error('PDF');
+                }
                 return 'workspace OK';
                 """
                 web.callAsyncJavaScript(test, arguments: [:], in: nil, in: .page) { result in
@@ -801,6 +810,55 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     if obj["status"] as? String != "completed" { text.append("Ответ неполный.") }
                     self?.reply(id,.success(text.isEmpty ? "Нет текста ответа." : text.joined(separator:"\n")))
                 }.resume()
+            case "standardBlank", "formsRead", "formsWrite", "wordPDF":
+                guard message.frameInfo.isMainFrame, frameURL.lastPathComponent == "index.html" else { throw ProfileFiles.invalid }
+                let fm = FileManager.default
+                if action == "standardBlank" {
+                    let file = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/RestorationStudioForms/standard.docx")
+                    guard fm.fileExists(atPath: file.path) else { reply(id,.success(NSNull())); return }
+                    let data = try Data(contentsOf: file)
+                    guard SHA256.hash(data: data).map({String(format:"%02x",$0)}).joined() == "b9de603558ee5302d12c8e6de9786325c4dd3ada7a5f4b519837c5b784f5bf71" else { reply(id,.success(NSNull())); return }
+                    reply(id,.success(data.base64EncodedString()))
+                    return
+                }
+                if action == "wordPDF" {
+                    guard let data = Data(base64Encoded: try str(payload,"text")), data.count <= 52000000,
+                          data.starts(with:[80,75,3,4]) else { throw ProfileFiles.invalid }
+                    let preview = payload["preview"] as? Bool == true
+                    DispatchQueue.global(qos:.userInitiated).async {
+                        do {
+                            let pdf = try Self.convertWord(data)
+                            DispatchQueue.main.async {
+                                if preview {
+                                    guard let document = PDFDocument(data:pdf) else {self.reply(id,.failure(ProfileFiles.invalid));return}
+                                    let view = PDFView(frame:NSRect(x:0,y:0,width:780,height:810))
+                                    view.document = document
+                                    view.autoScales = true
+                                    let panel = NSWindow(contentRect:view.frame,styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
+                                    panel.isReleasedWhenClosed = false
+                                    panel.title = "Просмотр паспорта"
+                                    panel.contentView = view
+                                    panel.center()
+                                    self.wordPreview?.close()
+                                    self.wordPreview = panel
+                                    panel.makeKeyAndOrderFront(nil)
+                                }
+                                self.reply(id,.success(preview ? "" : pdf.base64EncodedString()))
+                            }
+                        } catch { self.reply(id,.failure(error)) }
+                    }
+                    return
+                }
+                if testingReference { reply(id,.success(NSNull()));return }
+                let index = try appData.deletingLastPathComponent().appendingPathComponent("word-forms.json")
+                if action == "formsWrite" {
+                    guard payload["items"] is [[String:Any]], payload["active"] is String else {throw ProfileFiles.invalid}
+                    let data = try JSONSerialization.data(withJSONObject:payload)
+                    try data.write(to:index,options:.atomic)
+                    reply(id,.success(true))
+                } else if fm.fileExists(atPath:index.path) {
+                    reply(id,.success(try JSONSerialization.jsonObject(with: Data(contentsOf:index))))
+                } else { reply(id,.success(NSNull())) }
             case "templateLoad":
                 if testingReference { reply(id, .success(NSNull())); return }
                 let stateURL = try appData
@@ -985,6 +1043,34 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                                          "ocrPages": ocrPages, "textBytes": total, "pages": pages]))
             } catch { self.reply(id, .failure(error)) }
         }
+    }
+
+    private var wordPreview: NSWindow?
+    private static func convertWord(_ input: Data) throws -> Data {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        let office = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+        let engines = [office,home+office,home+"/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/libreoffice-headless/libreoffice/LibreOfficeDev.app/Contents/MacOS/soffice"]
+        guard let engine = engines.first(where: { fm.isExecutableFile(atPath:$0) }) else {
+            throw StudioError.message("Для постраничного просмотра и PDF установите LibreOffice в Программы. Доступен экспорт DOCX.")
+        }
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:dir,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        defer { try? fm.removeItem(at:dir) }
+        let source = dir.appendingPathComponent("passport.docx")
+        try input.write(to:source)
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath:engine)
+        task.arguments = ["-env:UserInstallation="+dir.appendingPathComponent("profile").absoluteString,
+                          "--headless","--norestore","--convert-to","pdf:writer_pdf_Export","--outdir",dir.path,source.path]
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        try task.run()
+        DispatchQueue.global().asyncAfter(deadline:.now()+90) { if task.isRunning { task.terminate() } }
+        task.waitUntilExit()
+        guard task.terminationStatus == 0, let data = try? Data(contentsOf:dir.appendingPathComponent("passport.pdf")),
+              (PDFDocument(data:data)?.pageCount ?? 0)>0 else {throw StudioError.message("LibreOffice не создал PDF. Проверьте копию DOCX.")}
+        return data
     }
 
     private func export(_ id: String, _ p: [String: Any]) throws {

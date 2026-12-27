@@ -144,7 +144,8 @@ window.PassportSpace=(()=>{
   const fieldFor=k=>form.querySelector('[data-form="'+k+'"],[data-grid="'+k+'"]');
   const activate=input=>{
    const k=input.dataset.form||input.dataset.grid;
-   const key=profiles[k]?k:aliases[k]||"museum";
+   const detail=Object.entries(conditionLabels).find(([,v])=>v[0]===k);
+   const key=profiles[k]?k:aliases[k]||(detail?(+detail[0]<45?"support":+detail[0]<48?"ground":+detail[0]<54?"paint":"varnish"):"museum");
    last.set(d.id,k);
    for(const btn of toolbar.querySelectorAll("[data-jump]")){
     const match=fieldFor(btn.dataset.jump);
