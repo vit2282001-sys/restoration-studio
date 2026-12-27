@@ -117,14 +117,14 @@ article .row:last-child{margin-top:auto;padding-top:15px}a.btn{text-decoration:n
 <div class="tools" id="catalogTools"><select id="lang"></select><select id="kind"></select><select id="medium"></select><select id="topic"></select><select id="publisher"></select></div>
 <div class="row" id="treatmentTools" hidden><select id="treatmentGroup" aria-label="Направление"></select><select id="treatmentStatus" aria-label="Контекст применения"></select><select id="treatmentMethod" aria-label="Связанное исследование"></select></div>
 <div class="row" id="researchTools" hidden style="margin:8px 0"><select id="methodStatus" aria-label="Научная проверка"></select><select id="methodGroup" aria-label="Группа методов"><option value="">Все группы методов</option></select><span class="sub">Инструментальные выводы требуют контекста, эталонов и сопоставления методов.</span></div>
-<div class="row" id="materialTools" hidden style="margin:8px 0"><select id="materialStatus" aria-label="Научная проверка"></select><select id="materialType" style="min-width:210px" aria-label="Категория справочника"><option value="">Все категории</option></select><select id="materialSort"><option value="chronology">Хронология: ранние → поздние</option><option value="reverse">Хронология: поздние → ранние</option><option value="name">По названию</option></select><span class="sub">Датировка ориентировочная; см. ограничения каждой карточки.</span></div>
+<div class="row" id="materialTools" hidden style="margin:8px 0"><select id="materialStatus" aria-label="Научная проверка"></select><select id="materialType" style="min-width:210px" aria-label="Категория справочника"><option value="">Все категории</option></select><select id="pigmentFamily" aria-label="Цветовое семейство" hidden></select><select id="materialSort"><option value="chronology">Хронология: ранние → поздние</option><option value="reverse">Хронология: поздние → ранние</option><option value="name">По названию</option></select><span class="sub">Датировка ориентировочная; см. ограничения каждой карточки.</span></div>
 <div class="row" id="wikiTools" style="margin:8px 0"><button class="btn secondary small" id="wikiSearch">Искать в Wikipedia и Wikibooks</button><span class="sub" id="wikiStatus">Поиск по русским и английским разделам; загрузка текста — только по запросу.</span></div>
 <div id="wikiResults" aria-live="polite"></div>
 <div class="row" id="personal" style="flex-wrap:wrap;margin:12px 0"></div><div id="importStatus" role="status" class="sub"></div>
 <div class="row suggestions"></div>
 
 <div class="bar"><strong id="count" role="status"></strong><a id="outside" hidden></a></div>
-<div id="msg" role="status"></div><textarea hidden readonly id="clip"></textarea>
+<p id="pigmentNote" hidden></p><div id="msg" role="status"></div><textarea hidden readonly id="clip"></textarea>
 <div id="results"></div>
 <div id="foot"><button class="btn" id="prev"></button><span id="page"></span><button class="btn" id="next"></button></div>
 </div>

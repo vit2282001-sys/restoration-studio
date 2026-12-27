@@ -1,6 +1,6 @@
 "use strict";
 addEventListener("hashchange",()=>location.reload());
-const [language,mode,platform,section]= (window.studioReferenceSettings || location.hash.slice(1)).split("/");
+const [language,mode,platform,section,focusCard]= (window.studioReferenceSettings || location.hash.slice(1)).split("/");
 const platformName=platform||"web";
 const $=q=>document.querySelector(q);
 document.documentElement.lang=say("ru","en");
@@ -112,7 +112,7 @@ options("#kind",say("Все типы","All types"),Object.entries(types));
 options("#topic",say("Все темы","All topics"),topics.map(([ru,en],i)=>[i,say(ru,en)]));
 options("#medium",say("Все виды памятников","All object types"),mediaTypes.map(([key,ru,en])=>[key,say(ru,en)]));
 options("#publisher",say("Все источники","All sources"),[...new Set(records.map(r=>r.publisher))].sort().map(v=>[v,v]));
-document.title=$("h1").textContent=say("Справочник реставратора","Conservation reference");
+document.title=$("h1").textContent=say("Научная библиотека","Research library");
 $("#close").textContent=say("Закрыть","Close");$("#close").hidden=platform==="mac"||platformName.startsWith("embedded");$("#close").onclick=()=>window.close();
 $("#q").placeholder=say("Термин, материал или автор на русском или английском","Term, material or author in English or Russian");
 $("#q").setAttribute("aria-label",$("#q").placeholder);
@@ -1276,6 +1276,7 @@ function search(){
  if(modeKey!=="pdfs")document.body.classList.remove("desk-mode");
  if(modeKey!=="treatments")$("#msg").textContent="";
  page=0;
+ $("#pigmentNote").hidden=true;
  const rawQuery=$("#q").value.trim();
  if(!["treatments","research","pdfs"].includes(modeKey)&&rawQuery&&window.StudioSearch){
   const vocabulary=[...allPapers().map(r=>r.title),...(window.studioMaterials?.records||[]).map(r=>r.name),...dictionary.map(r=>r.title)];
@@ -1343,7 +1344,7 @@ function openMaterial(rec){
  const dialog=$("#reader"),body=$("#reading");$("#readTitle").textContent=rec.name;body.replaceChildren();
  const fields=[[say("Краткое описание","Summary"),rec.summary],[say("Химический состав / строение","Composition / structure"),rec.formula],[say("История и применение","History and use"),rec.origin],[say("Хронология","Chronology"),rec.period],[say("Датирующее значение","Dating significance"),rec.dating],[say("Методы определения","Identification methods"),rec.methods],[say("Ограничения","Limitations"),rec.limits],[say("Примечание","Notes"),rec.notes]];
  const grid=node("div","","material-detail-grid");
- if(rec.pigmentColor){const section=document.createElement("section"),h=node("h3",say("Ориентировочный цвет","Approximate colour")),p=node("p",rec.pigmentColor.label+" — "+rec.pigmentColor.note),sw=node("span","","material-swatch");sw.style.backgroundColor=rec.pigmentColor.cssName;sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+rec.pigmentColor.label);section.append(h,sw,p);grid.append(section)}
+ if(rec.pigmentColor){body.append(node("p",$("#pigmentNote").textContent,"sub"));const section=document.createElement("section"),h=node("h3",say("Ориентировочный цвет","Approximate colour")),p=node("p",rec.pigmentColor.label+" — "+rec.pigmentColor.note),sw=node("span","","material-swatch");sw.style.backgroundColor=rec.pigmentColor.cssName;sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+rec.pigmentColor.label);section.append(h,sw,p);grid.append(section)}
  if(rec.chronology){
   const c=rec.chronology;
   const labels=[["discovery","Первое получение"],["industry","Промышленное производство"],["firstArt","Первое применение в искусстве"],["europe","Европа"],["russia","Россия"]];
@@ -1511,24 +1512,44 @@ for(const field of ["#materialStatus","#methodStatus"]){
  select.onchange=search;
 }
 
+const pigmentGroup=r=>r.group.replace(/ органические$/,"");
+const palette=["Белые","Жёлтые","Оранжевые","Красные","Фиолетовые","Синие","Зелёные","Коричневые","Чёрные"];
+const familySelect=$("#pigmentFamily");
+familySelect.add(new Option(say("Все цвета","All colours"),""));
+for(const name of palette)familySelect.add(new Option(name,name));
+familySelect.onchange=search;
+$("#pigmentNote").textContent=say("Цвет на экране ориентировочный. Вид пигмента зависит от связующего, дисперсности, концентрации и сохранности. По образцу нельзя идентифицировать пигмент.","Screen colours are approximate. Binder, particle size, concentration and condition affect appearance. Do not identify pigments by these samples.");
 function renderMaterials(){
  const out=$("#results");out.replaceChildren();$("#clip").hidden=true;$("#outside").hidden=true;$("#msg").textContent="";$("#page").textContent="";$("#prev").disabled=true;$("#next").disabled=true;
  const rawQuery=$("#q").value.trim(),query=normalize(rawQuery),category=$("#materialType").value,sort=$("#materialSort").value,records=window.studioMaterials?.records||[];
  let list=window.StudioMaterialUI?.entries(records,category)||records;
+ const pigments=category==="pigments";
+ familySelect.hidden=!pigments;
+ if(!pigments)familySelect.value="";
+ if(pigments&&familySelect.value)list=list.filter(r=>pigmentGroup(r)===familySelect.value);
  if(query&&resolveMaterial(rawQuery)&&!category)list=[resolveMaterial(rawQuery)];
- else if(query){list=list.map(r=>({r,rank:window.StudioSearch?window.StudioSearch.score(rawQuery,{title:r.name,meta:[r.id,...(r.aliases||[]),r.verification,r.category,r.group,r.latinName,r.pigmentColor?.label,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")}):Number(normalize([r.name,r.category,r.group,r.latinName,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")).includes(query))})).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank).map(x=>x.r)}
+ else if(query){list=list.map(r=>({r,rank:window.StudioSearch?window.StudioSearch.score(rawQuery,{title:r.name,meta:[r.id,...(r.aliases||[]),r.verification,r.category,r.group,r.summary,r.latinName,r.pigmentColor?.label,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")}):Number(normalize([r.name,r.category,r.group,r.latinName,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")).includes(query))})).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank).map(x=>x.r)}
  if($("#materialStatus").value)list=list.filter(r=>(r.verification||"Не проверено")===$("#materialStatus").value);
  if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name,"ru"));
  else if(!query)list.sort((a,b)=>(a.dateOrder==null||b.dateOrder==null?Number(a.dateOrder==null)-Number(b.dateOrder==null):sort==="reverse"?b.dateOrder-a.dateOrder:a.dateOrder-b.dateOrder)||a.name.localeCompare(b.name,"ru"));
- $("#count").textContent=say("Материалов: ","Materials: ")+records.length+" · "+say("карточек показано: ","cards shown: ")+list.length+say(" (включая методы и технологии)"," (including methods and technologies)");
+ $("#pigmentNote").hidden=!list.some(r=>r.pigmentColor);
+ if(pigments)list.sort((a,b)=>palette.indexOf(pigmentGroup(a))-palette.indexOf(pigmentGroup(b)));
+ if(category)$("#count").textContent=materialCategoryName(category)+" · "+list.length;
+ else $("#count").textContent=say("Материалов: ","Materials: ")+records.length+" · "+say("карточек показано: ","cards shown: ")+list.length+say(" (включая методы и технологии)"," (including methods and technologies)");
  if(!list.length)out.append(node("p",say("По этому запросу ничего не найдено.","No entries match this search.")));
+ let previous="";
  for(const r of list){
+  if(pigments&&previous!==pigmentGroup(r)){
+   previous=pigmentGroup(r);out.append(node("h3",previous+" · "+list.filter(x=>pigmentGroup(x)===previous).length,"family-title"));
+  }
   const card=node("article","","material-card"),head=node("div","","material-card-head"),categoryLabel=node("span",materialCategoryName(r.category),"material-category cat-"+r.category);
-  head.append(categoryLabel,node("span",r.group||"","tag"));
+  if(!category)head.append(categoryLabel);
+  if(!pigments&&r.group&&r.group!==categoryLabel.textContent)head.append(node("span",r.group,"sub"));
   if(r.pigmentColor){const sw=node("span","","material-swatch");sw.style.backgroundColor=/^[a-z]+$/i.test(r.pigmentColor.cssName||"")?r.pigmentColor.cssName:"transparent";sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+r.pigmentColor.label);sw.title=say("Ориентировочный цвет","Approximate colour");head.append(sw)}
-  card.append(head,scienceBadge(r),node("h2",r.name));if(r.latinName)card.append(node("p",r.latinName,"material-latin"));
-  card.append(node("p",r.summary||r.origin||"","material-summary"));
+  card.append(head,node("h2",r.name));if(r.latinName)card.append(node("p",r.latinName,"material-latin"));
+  if(!r.formula&&!r.latinName)card.append(node("p",r.summary||r.origin||"","material-summary"));
   const properties=[r.formula,r.period].filter(Boolean).join(" · ");if(properties)card.append(node("p",properties,"material-property"));
+  card.append(scienceBadge(r));
   card.setAttribute("tabindex","0");card.setAttribute("role","button");card.setAttribute("aria-label",say("Открыть подробности: ","Open details: ")+r.name);
   card.addEventListener("click",()=>openMaterial(r));card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMaterial(r)}});out.append(card);
  }
@@ -2258,3 +2279,11 @@ Promise.all([StudioResearchStore.get("pendingPDF"),StudioResearchStore.get("down
  const b=deskButton("Незавершённая очередь · "+ids.length,()=>retryLibraryJobs(ids));
  $("#pdfTools").prepend(b)
 }).catch(e=>$("#pdfStatus").textContent=e.message);
+
+if(focusCard&&/^[a-z0-9-]+$/.test(focusCard)){
+ const method=STUDIO_RESEARCH_METHODS.find(r=>r.id===focusCard);
+ const treatment=treatments.rows.find(r=>r.id===focusCard);
+ if(section==="materials"&&resolveMaterial(focusCard))openMaterial(resolveMaterial(focusCard));
+ if(section==="methods"&&method)openResearchMethod(method);
+ if(section==="treatments"&&treatment)openTreatment(treatment);
+}

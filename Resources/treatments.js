@@ -3,6 +3,7 @@ window.StudioTreatments=(()=>{
  const getty="https://www.getty.edu/publications/conserving-canvas/";
  const cci="https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/";
  const web={
+  gel:["K. Kaniewska, E. Pilecka-Pietrusińska, M. Karbarz. Nanocomposite Organogel for Art Conservation · ACS Applied Materials & Interfaces, 2023, 15, 24798–24811","https://doi.org/10.1021/acsami.3c00321"],
   fibers:["Getty · Conserving Canvas · Glossary, Heiber mend",getty+"glossary/"],
   bridge:["E. Mulvihill et al. Weaving into Heiber · Getty, Conserving Canvas, §31",getty+"vi-interventions/31/"],
   planar:["M.-H. Nadeau. Evaluating Structural Treatment Options for an Untensioned Oil Painting on Canvas · Getty, табл. 54.1",getty+"viii-posters/54/"],
@@ -92,9 +93,12 @@ window.StudioTreatments=(()=>{
  entry("glasstone",10,"Тонирование обратной живописи на стекле","Оптическая проба цвета через стекло","Утраты краски при восприятии изображения сквозь прозрачную основу.","В случае портрета Парнелла автор готовил пробу на отдельном стекле и оценивал её после высыхания с противоположной стороны. Для насыщенных деталей выбрал иной материал.","Собственный оттенок стекла меняет видимый цвет. Применение смолы для тонировки не доказывает её пригодность для подклейки чешуек.","Сравнение сухой пробы и изображения с лицевой стороны при одинаковом освещении.","colorimetry optical","G4 G6",{variants:["Акриловые реставрационные краски","Сухой пигмент на Paraloid B-72 для насыщенных участков"],comparison:"В том же случае пробы B-72 для укрепления были неудовлетворительными. Задача и контакт с оригиналом различаются."});
  entry("tide",6,"Локальное ослабление затёков на тангка","Снижение контраста пятен","Частично размытое изображение на ткани. В статье описана тангка У-1693.","Пятна ослабляли локальными микротампонами. Глубоко вошедшую краску оставили при достижении границы безопасного воздействия.","Риск захвата исходного пигмента и образования нового ореола. Полное удаление не было достигнуто.","Снижение контраста пятна при сохранении видимых фрагментов рисунка.","optical colorimetry","T9 T10 cleaning",{status:limited,recipe:"В описании случая указан водно-спиртовой состав 1 к 1. Вид спирта в этом фрагменте не уточнён."});
 
+ entry("woodpair",3,"Последовательное укрепление деструктированной доски","Двухстадийная консолидация","Деревянная основа с выраженной потерей прочности под тонким поверхностным слоем.","Ф. Ю. Бобров описывает первичную пропитку Regalrez 1126 и дополнительное закрепление Paraloid B-72 при значительных внутренних разрушениях. Восполнение потерь рассматривается отдельно.","Вторая стадия зависит от глубины повреждения. Совместимость с грунтом, живописью и покрытиями проверяется для конкретного памятника.","Сравнение прочности, профиля и цвета с исходным состоянием.","condition monitoring","W35 W38 W39 W40 W41",{author:"Кафедра реставрации живописи Санкт-Петербургской академии художеств · Ф. Ю. Бобров, PDF 38.",status:limited,comparison:"Обзор испытаний отдельных смол на образцах и описание двух стадий работы с иконным щитом относятся к разным задачам."});
+ entry("sizeback",5,"Укрепление слабой ткани тангка с оборота","Проклейка негрунтованного оборота","Ослабленная основа тангка У-182 после частичной стабилизации живописи.","После укрепления лица и очистки оборота авторы описывают проклейку мездровым клеем и сушку между прокладками с заменой бумаги.","Влажный состав мог выйти через утраты. Применённый для другого объекта способ не дал здесь того же результата.","Отсутствие затёков на лицевой стороне и контроль деформации после сушки.","condition optical","T7 T8",{comparison:"Для У-1693 дополнительного укрепления не потребовалось. Окончательное выравнивание У-182 описано отдельно."});
+ entry("organogel",15,"Удаление воско-смоляного адгезива органогелем","Нанокомпозитный органогель","Оборот ранее дублированного холста с остатками воско-смоляного клея.","В статье исследовано извлечение адгезива с оборота с помощью полимерного геля. В обзоре приведено сравнение изображения до, в процессе и после расчистки.","Нельзя переносить описание с оборота дублированного холста на авторский воск лицевой живописи. Точные режимы здесь не приведены.","Оценка остатка адгезива и сохранности ткани на сопоставимых участках.","optical ftir","A23 A29 A39 gel",{status:limited,history:"Публикация 2023 года и её изложение в отечественном обзоре относятся к одной разработке."});
  const lengths={W:60,A:77,T:14,H:72,M:118,K:4,L:16,I:12,S:11,B:13,G:7};
  const materials={
-  film:["isinglass"],cupping:["rabbit-skin-glue"],inlay:["poplar-panel","animal-glue"],
+  sizeback:["rabbit-skin-glue"],film:["isinglass"],cupping:["rabbit-skin-glue"],inlay:["poplar-panel","animal-glue"],
   joint:["poplar-panel"],wax:["isinglass"],chalk:["rabbit-skin-glue"],paste:["animal-glue"],
   regeneration:["mastic-resin"],coat:["mastic-resin"],wood:["poplar-panel"],aerosol:["animal-glue"]
  };
@@ -103,7 +107,7 @@ window.StudioTreatments=(()=>{
   const [title,year,author]=books[ref[0]],page=Number(ref.slice(1));
   const matches=catalog.filter(p=>p.title?.startsWith(title)&&Number(p.year)===year&&p.pageCount===lengths[ref[0]]&&p.pageCount>=page);
   const record=matches.length===1?matches[0]:null;
-  const chapter=ref[0]==="A"?(page<41?"О. Ю. Кленова · Воск в связующем":"Н. И. Русакова · Удаление воско-смоляных мастик"):ref[0]==="H"?chapters.filter(([n])=>n<=page).at(-1)?.[1]:"";
+  const chapter=ref[0]==="A"?(page>=23&&page<=39?"Е. А. Морозова, А. В. Юровецкая, Е. В. Юровецкая · Восковые адгезивы":page<41?"О. Ю. Кленова · Воск в связующем":"Н. И. Русакова · Удаление воско-смоляных мастик"):ref[0]==="H"?chapters.filter(([n])=>n<=page).at(-1)?.[1]:"";
   return {record,page,chapter,label:[chapter,author,record?.title||title,year].filter(Boolean).join(" · ")};
  }
  return {rows,groups,books,web,resolve};

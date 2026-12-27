@@ -87,7 +87,8 @@ function assistant(){
  (archiveFor(d)?'<p class="notice">' +(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
  (s.useText&&page.count>1?'<div class="flex">'+b("←","prevPage")+say("Фрагмент ","Excerpt ")+(s.page+1)+" / "+page.count+b("→","nextPage")+'</div>':"")+
  '<details><summary>'+say("Проверить контекст","Review context")+'</summary><pre class="prompt-preview">'+esc(localContext())+'</pre></details>':"")+'</section>'+
- '<section class="panel"><h3>'+say("Справочник реставратора","Conservation glossary")+'</h3><p>'+deskCards.length+say(" тем · "," topics · ")+Object.keys(deskRefs).length+say(" источников"," sources")+'</p>'+b(say("Темы и источники","Topics and sources"),"browseDesk","btn secondary")+'<div style="margin-top:12px">'+deskCards.map(([name,,note,id])=>'<details style="margin:8px 0"><summary style="cursor:pointer">'+esc(name)+'</summary><p>'+esc(note)+'</p><small style="overflow-wrap:anywhere">'+esc(deskRefs[id].join(" · "))+'</small></details>').join("")+'</div></section></aside></div>';
+ '<details class="panel"><summary>'+say("Словарь и источники","Glossary and sources")+'</summary>'+b(say("Открыть указатель","Open index"),"browseDesk","btn secondary")+'</details></aside></div>';
+
 }
 async function assistantAction(a,el){
  if(a==="openLog")return openLog();

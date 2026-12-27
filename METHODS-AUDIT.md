@@ -1,5 +1,10 @@
 # Методики · 2.7.0
 
+## Блок E · 2.7.0 Preview
+
+48 методик, 31 вариант, 17 направлений и 11 документированных атрибуций с учётом организаций. Добавлены последовательное укрепление доски (Бобров, 2025, PDF 38–41), укрепление ткани тангка с оборота (У-182) и удаление воско-смоляного адгезива органогелем (DOI 10.1021/acsami.3c00321). Случай У-1693 учитывается отдельно. Независимая экспертиза не завершена.
+
+
 Проверены структура, оборудование и наличие ссылок. Это не проверка каждого положения.
 
 - Оптическая микроскопия и стереомикроскопия — Не проверено · Микроскоп · [fibre](https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/identification-natural-fibres.html), [cci](https://www.canada.ca/en/conservation-institute/services/scientific-services/scientific-examination-analysis-services.html), [cciCase](https://www.canada.ca/en/conservation-institute/services/videos/materials-techniques-jeh-macdonald.html), [ng](https://www.nationalgallery.org.uk/behind-the-scenes/restoring-botticelli-adoration-part-three)

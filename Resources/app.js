@@ -136,7 +136,7 @@ function renderSource(d){
 }
 function renderDoc(d){
  const checkCount=d.checks.filter(c=>c.done).length;
- const tabs={laboratory:say("Исследования","Studies"),form:say("Шаблон","Template"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
+ const tabs={laboratory:say("Исследования и вложения","Studies and files"),form:say("Рабочий паспорт","Working report"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
  let body="";
  if(tab==="form")body=draftPanel(d);
  if(tab==="issues")body=issueList([d]);
@@ -146,11 +146,12 @@ function renderDoc(d){
  if(tab==="laboratory")body='<section class="panel"><h3>Результаты исследований</h3><form id="lab-form"><p>Метод или вид документа</p><input required name="title" maxlength="160"><p>Точка отбора, слой</p><input name="location"><p>Прибор, режим и условия измерения</p><input name="instrument"><p>Заключение и автор</p><textarea name="comment"></textarea><p>Спектр, карта, фотография или протокол</p><input type="file" name="attachment"><button class="btn primary">Сохранить</button></form><p>Вложения хранятся на устройстве отдельно от экспорта паспорта.</p><div id="lab-list"></div></section>';
  if(tab==="source")body=renderSource(d);
  if(tab==="audit"){body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+ (d.audit.length?d.audit.map(a=>'<div class="audit"><b>'+esc(new Date(a.time).toLocaleString((language==="en"?"en-GB":"ru-RU")))+'</b><br>'+esc(a.action)+'</div>').join(""):L('<div class="empty">Пользовательские изменения ещё не внесены.</div>'))+'</div>';}
- return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(say("Шаблон Word","Word template"),"tab","btn secondary",'data-id="form"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
+ return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
+ '<details class="report-progress"><summary>'+say("Статус, этапы и рабочая запись","Status, stages and notes")+' · '+esc(stages[d.stage][0])+' · '+checkCount+'/'+d.checks.length+'</summary>'+
  '<div class="panel"><div class="flex space-between"><div class="inline-summary">'+chip(physical[d.physical])+chip(stages[d.stage])+'</div><span class="tiny muted">'+openIssues(d).length+L(' открытых замечаний</span></div><p style="margin:5px 0 0">')+esc(d.statusEvidence==="Новый паспорт: этапы пока не подтверждены."?L(d.statusEvidence):d.statusEvidence)+'</p>'+(d.stage==="signed"?L('<p class="note" style="margin:8px 0 0">Статус подтверждён вручную. Замечания и чек-лист ведутся отдельно.</p>'):"")+'</div>'+
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Этапы реставрации и оформления</h3>')+button(L("Править"),"editMilestones","btn small")+'</div>'+d.milestones.map(m=>'<div class="milestone"><strong>'+esc(L(m.label))+'</strong>'+chip(milestones[m.status])+'<p>'+esc(m.evidence==="Не подтверждено."?L(m.evidence):m.evidence)+'</p></div>').join("")+'</div>'+
  L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
- '<nav class="tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
+ '</details><nav class="tabs report-tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
 }
 function renderReference(section="home"){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы, исследования и библиотека","Materials, research and library"))+'" src="reference.html#'+language+'/'+theme+'/'+platform+'/'+section+'" loading="eager"></iframe>'; }
 let activeProfile="2.7.0 Preview";
@@ -187,6 +188,7 @@ function renderSidebar(){
  };
 }
 function render(){renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+ if(getDoc()&&tab==="form")window.PassportSpace?.mount(getDoc());
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",(["materials","methods","library"].includes(view)||view==="treatments"));
  if(!native&&document.querySelectorAll){
 
@@ -319,6 +321,7 @@ async function showLabs(d){
  for(const row of await window.StudioResearchStore.get(labKey(d))||[]){
   const p=document.createElement("p");
   p.textContent=[row.time,row.title,row.location,row.instrument,row.fragment,row.status,row.source,row.page&&"стр. "+row.page,row.quote,row.limits,row.publicationTarget?.label,row.comment].filter(Boolean).join(" · ");
+  if(row.contextRef&&window.PassportSpace)p.append(PassportSpace.openSaved(row.contextRef));
   if(row.publicationKey){
    const open=document.createElement("button");open.className="btn";open.textContent="К публикации";
    open.onclick=async()=>{await StudioResearchStore.put("desk",{...await StudioResearchStore.get("desk"),path:[],filter:"",returnKey:row.publicationKey,returnPage:row.page,offset:0,scroll:0});nav("library")};p.append(open)
@@ -492,6 +495,7 @@ async function linkPublication(publication){
   });
  const docSelect=$("#fld_doc"),targetSelect=$("#fld_target");
  const refresh=()=>targetSelect.replaceChildren(...(targetsByDoc.get(docSelect.value)||[]).map(([id,label])=>new Option(label,id)));
+ if(getDoc())docSelect.value=getDoc().id;
  docSelect.addEventListener("change",refresh);
  refresh();
 }
@@ -733,8 +737,8 @@ function records(d,key){
 }
 function gridEditor(d,k){
  const labels=grids[k][1];
- return '<div style="overflow:auto"><table style="min-width:580px;width:100%"><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
- records(d,k).map((row,i)=>'<tr>'+row.map((v,j)=>'<td><textarea maxlength="40000" style="width:100%;min-width:100px" rows="4" aria-label="'+labels[j]+' '+(i+1)+'" data-grid="'+k+'" data-row="'+i+'" data-col="'+j+'">'+esc(v)+'</textarea></td>').join("")+'</tr>').join("")+
+ return '<div style="overflow:auto"><table class="passport-table" style="width:100%"><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
+ records(d,k).map((row,i)=>'<tr>'+row.map((v,j)=>'<td data-label="'+esc(labels[j])+'"><textarea maxlength="40000" style="width:100%;min-width:100px" rows="4" aria-label="'+labels[j]+' '+(i+1)+'" data-grid="'+k+'" data-row="'+i+'" data-col="'+j+'">'+esc(v)+'</textarea></td>').join("")+'</tr>').join("")+
  '</tbody></table><button type="button" class="btn secondary" data-more="'+k+'">'+say("+ Строка","+ Row")+'</button></div>';
 }
 document.addEventListener("input",e=>{
@@ -785,17 +789,17 @@ function suggestions(d){
 }
 function draftPanel(d){
  const suggested=suggestions(d);
- return '<section class="panel"><div class="section-title"><h3>'+say("Рабочий паспорт","Working report")+'</h3>'+chip([say("Черновик","Draft"),"amber"])+'</div><p class="note">'+
+ return '<section class="panel"><details class="blank-info"><summary>'+say("Бланк и сведения об объекте","Template and object details")+'</summary><p class="note">'+
  (formFile?say("Используется сохранённый бланк:","Saved template in use:"):say("Шаблон Word настраивается один раз в разделе «Настройки».","Set up the Word template once in Settings."))+'</p>'+
  '<div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Настройки шаблона","Template settings"),"settings","btn secondary"):button(say("Открыть настройки","Open settings"),"settings","btn secondary"))+'</div>'+
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
- '<div class="flex" style="margin:16px 0">'+button(L("Статус и реквизиты"),"editDoc","btn small")+
+ '</details><div class="flex passport-tools">'+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
  button(say("Сверить со справочником","Check against glossary"),"deskDraft","btn secondary")+button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
  (native&&window.StudioWorkspace?.aiAllowed()?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
  button(say("Скачать Word","Export Word"),"wordForm","btn primary")+'</div>'+
  (window.StudioWorkspace?.draftHints()||"")+
- formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="3" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
+ formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="5" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
  '<p class="note">'+say("Проверьте бланк перед экспортом. Его текст, подписи и изображения сохранятся.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';
 }
 function autoForm(d){
