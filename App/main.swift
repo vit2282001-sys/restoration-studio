@@ -208,7 +208,35 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 const pdf={id:'qa',blob:new Blob(['%PDF-test']),textPages:[{page:2,text:'sample'}]};
                 const ui={id:'pdf-ui-state',history:{qa:{page:2}},bookmarks:{qa:[2]}};
                 await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs',[[pdf.id,pdf],[ui.id,ui]]);
+                const testPhotos=\(CommandLine.arguments.contains("--test-photos") ? "true" : "false");
+                let hash;
+                if(testPhotos){
+                 view='qa';tab='photos';render();
+                 const wait=async predicate=>{
+                  for(let i=0;i<100;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,60))}
+                  throw Error('photo timeout '+document.querySelector('#pStatus')?.innerText+' '+document.querySelector('#toast')?.innerText);
+                 };
+                 await wait(()=>document.querySelector('#pFiles'));
+                 const c=document.createElement('canvas');c.width=2048;c.height=1536;
+                 c.getContext('2d').fillRect(0,0,1800,800);
+                 const data=await new Promise(r=>c.toBlob(r,'image/png'));
+                 const transfer=new DataTransfer();
+                 transfer.items.add(new File([data],'qa.png',{type:data.type}));
+                 const input=document.querySelector('#pFiles');
+                 input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+                 await wait(()=>document.querySelector('.pPlane img')?.naturalWidth===2048);
+                 document.querySelector('[data-f="tool:point"]').click();
+                 const plane=document.querySelector('.pPlane'),box=plane.getBoundingClientRect();
+                 plane.dispatchEvent(new MouseEvent('click',{clientX:box.left+box.width/2,clientY:box.top+box.height/2}));
+                 await wait(async()=> (await StudioResearchStore.get('photos:qa'))?.[0].shapes.length===1);
+                 hash=(await StudioResearchStore.get('photos:qa'))[0].hash;
+                 view='overview';tab='issues';render();
+                }
                 const archive=await projectArchive(true);
+                if(testPhotos){
+                 await StudioResearchStore.remove('photos:qa');
+                 await StudioResearchStore.remove('original:'+hash);
+                }
                 state.documents=[];
                 for(const key of ['lab:qa','note:qa:2','saved'])await StudioResearchStore.remove(key);
                 const db=await StudioResearchStore.pdfDatabase();
@@ -220,6 +248,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 await restoreProjects(archive);
                 const rows=new Map(await storeRows(await StudioResearchStore.pdfDatabase(),'pdfs'));
                 const lab=(await StudioResearchStore.get('lab:qa'))[0];
+                if(testPhotos){
+                 const photo=(await StudioResearchStore.get('photos:qa'))[0];
+                 if(photo.hash!==hash||photo.shapes.length!==1||!(await StudioResearchStore.get('original:'+hash)).size)throw Error('photo restore');
+                }
                 const restored=rows.get(ui.id);
                 if(state.documents[0].id!=='qa'||lab.citation!=='source'||new Uint8Array(lab.attachment.bytes)[1]!==8||
                    (await StudioResearchStore.notes('qa'))[0].text!=='memo'||(await StudioResearchStore.get('saved'))[0].id!=='qa'||

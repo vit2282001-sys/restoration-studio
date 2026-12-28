@@ -136,9 +136,10 @@ function renderSource(d){
 }
 function renderDoc(d){
  const checkCount=d.checks.filter(c=>c.done).length;
- const tabs={laboratory:say("Исследования и вложения","Studies and files"),form:say("Рабочий паспорт","Working report"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
+ const tabs={photos:"Фотографии и картограммы",laboratory:say("Исследования и вложения","Studies and files"),form:say("Рабочий паспорт","Working report"),issues:L("Замечания"),checks:L("Чек-лист"),source:L("Источник"),audit:L("История")};
  let body="";
  if(tab==="form")body=draftPanel(d);
+ if(tab==="photos")body='<section id="photoDesk" class="panel">Загрузка фотографий…</section>';
  if(tab==="issues")body=issueList([d]);
  if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
  let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
@@ -158,7 +159,7 @@ let activeProfile="2.7.0 Preview";
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+(native||/Electron/.test(globalThis.navigator?.userAgent)?"<p>Профиль · "+esc(activeProfile)+"</p>":"")+preferencesPanel()+(native?'<div class="panel"><h3>'+say("Полная копия профиля macOS","Full macOS profile backup")+'</h3><p>'+say("Выберите папку назначения. Копия содержит личные данные и связанные оригиналы без шифрования. Восстанавливайте только собственные копии в новый профиль. Для переноса требуется macOS 14 или новее.","Choose a destination folder. Private data and linked originals are stored unencrypted. Restore only trusted copies into a new profile. Requires macOS 14 or later.")+'</p><div class="flex">'+button(say("Создать копию","Back up"),"profileBackup","btn primary")+button(say("Восстановить отдельно","Restore separately"),"profileRestore","btn")+button(say("Открыть профиль","Open profile"),"profileOpen","btn")+'</div></div>':"")+(window.StudioWorkspace?.settingsBlock()||"")+
  templatePanel()+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
- L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Для полной резервной копии скопируйте папку данных целиком, включая Extracts. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
+ L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Фотографии и картограммы входят в ZIP «Проекты и вложения» и в полную копию профиля. JSON их не содержит. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
 function refreshPassportFilter(){
  const list=$("#passportList");
@@ -187,8 +188,9 @@ function renderSidebar(){
   $(".side-docs").classList.toggle("is-collapsed",passportsCollapsed);
  };
 }
-function render(){renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+function render(){window.PhotoDesk?.close();renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
  if(getDoc()&&tab==="form")window.PassportSpace?.mount(getDoc());
+ if(getDoc()&&["photos","form","issues","laboratory"].includes(tab))window.PhotoDesk?.mount(getDoc()).catch(e=>toast(e.message));
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",(["materials","methods","library"].includes(view)||view==="treatments"));
  if(!native&&document.querySelectorAll){
 
@@ -345,7 +347,7 @@ async function showLabs(d){
    b.onclick=async()=>{try{await call("export",{filename:row.attachment.name.replace(/[\\/]/g,"_"),binary:true,text:labEncode(row.attachment.bytes)})}catch(e){toast(e.message)}};
    p.append(b)
   }
-  list.append(p)
+  p.dataset.photoRecord="lab:"+row.id;list.append(p);window.PhotoDesk?.backlinks(d,p)
  }
 }
 function zipCrc32(bytes){
@@ -416,8 +418,10 @@ async function storeRows(db,name,rows){
  })}finally{db.close()}
 }
 async function projectArchive(full,blob=false){
+ await window.PhotoDesk?.flush();
  const records=await storeRows(await portableDatabase(),"settings");
  const entries=[];
+ await window.PhotoDesk?.archive(records,entries);
  const content={schema:"studio.workspace.1",projects:JSON.parse(JSON.stringify(state,portableField)),records,full};
  for(const [k,rows] of records)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment){
   const key="attachments/"+entries.length;
@@ -446,6 +450,7 @@ async function restoreProjects(bytes){
  if(data.schema!=="studio.workspace.1"||state.documents.length)throw Error("Для восстановления нужен пустой реестр и архив Studio");
  const next=validate(data.projects);
  const existing=new Map(await storeRows(await portableDatabase(),"settings"));
+ await window.PhotoDesk?.restore(data.records,get,existing);
  const settings=data.records.filter(([k])=>!existing.has(k));
  if(data.records.some(([k])=>String(k).startsWith("research:lab:")&&existing.has(k)))throw Error("Конфликт исследований");
  for(const [k,rows] of settings)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment)row.attachment.bytes=get(row.attachment.bytes).slice().buffer;
@@ -517,6 +522,7 @@ async function linkPublication(publication){
 
 async function doAction(a,el){
  if(a.startsWith("ri-"))return window.StudioWorkspace.handle(a.slice(3),el);
+ if(a==="photoLinks")return PhotoDesk.jump(getDoc(),el.dataset.record);
  if(a==="browseDesk"){session().draft="";return askDesk()}
  if(a==="deskQuery")return askDesk();
  if(a==="deskIssues")return nav(assistantDoc);
@@ -561,7 +567,7 @@ async function doAction(a,el){
  case "exportExtract":if(await call("exportExtract",{archiveID:d.sourceArchiveID,filename:(d.sourceName||L("Паспорт")).replace(/\.[^.]+$/,"")+L("_полный_текст.txt")}))toast(L("Полный текст экспортирован."));break;
  case "profileBackup":case "profileRestore":case "profileOpen":{
   if(!ready||sourceBusy||assistantBusy||edBusy)throw Error("Дождитесь завершения текущей операции");
-  await saveQueue;if(saveFault)throw Error("Сначала сохраните изменения");
+  await window.PhotoDesk?.flush();await saveQueue;if(saveFault)throw Error("Сначала сохраните изменения");
   const message=await rawCall(a);
   if(message)toast(message);
   break
