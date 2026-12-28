@@ -162,3 +162,8 @@ node Tests/treatments.cjs, node Tests/research-methods.cjs, node Tests/validatio
 ## D.2 · проверки Preview
 
 macOS arm64, изолированный профиль с 190 личными документами. --test-reference --test-migration --test-treatments --test-fond --test-d2 проверили оригинал 1979 г., переход к PDF 120 и просмотр слайда. QA/monitor.py проверил автономную очередь на встроенных PDF и Getty, паузу, повторный запуск без повторного анализа и боковое меню. QA/protocols.py проверил фильтры, сравнение и подтверждение в паспорте. QA/photos.py проверил точку масштабирования, дробную прокрутку, Ctrl+0, координаты и восстановление. Пройдены QA/workspace.py, Tests/research.cjs, Tests/pdf-backup.cjs и сборка standalone. Проверены подпись, каталог до и после добавления скана и неизменность state.json. Нативная Windows, реальные жесты Magic Mouse, Magic Trackpad и Precision Touchpad не проверены.
+
+
+## [D.2 · диагностика и каталоги](DIAGNOSTICS-D2.md)
+
+Пройдены QA/diagnostics.py, QA/diagnostic-link.py и встроенный тест macOS. Снимки до и после хранятся отдельно от репозитория.

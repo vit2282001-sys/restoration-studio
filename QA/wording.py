@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         }""",[form,source,index])
         page.get_by_role('button',name='Проверить формулировки').click()
         expect(page.locator('#modalBody h3')).to_have_text(title)
-        expect(page.locator('#modalBody > p')).to_contain_text('Замечаний: '+str(count))
+        expect(page.locator('#modalBody .modal-scroll > p')).to_contain_text('Замечаний: '+str(count))
         if count:
             page.get_by_role('button',name='Перейти к фрагменту').first.click()
             assert page.evaluate("document.activeElement.value.slice(document.activeElement.selectionStart,document.activeElement.selectionEnd)")

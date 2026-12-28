@@ -40,13 +40,13 @@ function transcript(context=false,draft=false){
 }
 function openLog(){
  const dlg=$("#modal"),s=session();
- $("#modalBody").innerHTML='<h3>'+say("Журнал для передачи","Share transcript")+'</h3><p>'+
+ $("#modalBody").innerHTML='<h3>'+say("Журнал для передачи","Share transcript")+'</h3><div class="modal-scroll"><p>'+
  say("Проверьте цитаты, имена и номера. Удалите лишнее перед копированием. Приложение ничего не отправляет.",
  "Review quotes, names and IDs. Remove private details before copying. Nothing is sent automatically.")+'</p>'+
  '<textarea id="logText" spellcheck="false" style="width:100%;height:32vh" aria-label="Log">'+esc(transcript())+'</textarea>'+
  '<div class="flex">'+(s.draft.trim()?button(say("Добавить запрос","Append draft"),"appendDraft","btn small"):"")+
  (localContext()?button(say("Добавить контекст","Append context"),"appendContext","btn small"):"")+'</div>'+
- '<div id="logStatus" role="status" class="note"></div><div class="modal-actions">'+button(L("Закрыть"),"closeLog")+
+ '<div id="logStatus" role="status" class="note"></div></div><div class="modal-actions">'+button(L("Закрыть"),"closeLog")+
  button(L("Сохранить TXT"),"saveLog")+button(say("Скопировать лог","Copy log"),"copyLog","btn primary")+'</div>';
  $("#modalForm").onsubmit=e=>e.preventDefault();
  dlg.showModal();$("#logText").focus();

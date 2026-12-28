@@ -202,7 +202,7 @@ function render(){window.PhotoDesk?.close();renderSidebar();let html;if(view==="
  }if(view==="assistant"){const log=$("#chatLog");if(log)log.scrollTop=log.scrollHeight;}}
 function nav(id){view=id;tab="issues";issueFilter="all";statusFilter="unresolved";render();$("#main").scrollTop=0;}
 function modal(title,desc,fields,submit){
- const dialog=$("#modal");dialog.wordingRun=null;$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3>'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('<div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
+ const dialog=$("#modal");dialog.wordingRun=null;$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3><div class="modal-scroll">'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('</div><div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
  $("#cancelModal").onclick=()=>dialog.close();
  $("#modalForm").onsubmit=async e=>{e.preventDefault();let fd=Object.fromEntries(new FormData(e.target).entries());try{if(await submit(fd)!==false)dialog.close();}catch(err){toast(err.message);}};
 }
@@ -313,6 +313,22 @@ async function addLab(d,data){
  await db.put(key,[entry,...(await db.get(key)||[])]);
  audit(d,"Исследование · "+data.title);persist()
 }
+async function confirmDiagnostic(data){
+ const choices=[];
+ for(const doc of state.documents)for(const sample of await StudioResearchStore.get(labKey(doc))||[])choices.push({doc,sample});
+ if(!choices.length)return toast("Сначала зарегистрируйте лабораторную пробу в паспорте");
+ const options=choices.map(({doc,sample},index)=>'<option value="'+index+'">'+esc(doc.title+" · "+sample.title+" · "+(sample.location||sample.time||""))+'</option>').join("");
+ modal("Гипотеза · прикрепление к пробе","Проверьте признаки и выбранную пробу. Результат не является идентификацией.",
+  '<label>Паспорт и проба<select name="target" required style="width:100%"><option value="">Выбрать…</option>'+options+'</select></label><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(data.summary)+'</p>'+
+  area("Комментарий специалиста","note","")+'<label><input type="checkbox" name="confirmed" required> Подтверждаю прикрепление гипотезы</label>',async f=>{
+   if(!f.confirmed||!f.target)throw Error("Укажите пробу и подтвердите выбор");
+   const {doc,sample}=choices[Number(f.target)],key=labKey(doc);
+   const rows=await StudioResearchStore.get(key)||[],target=rows.find(r=>r.id===sample.id);
+   if(!target||!state.documents.includes(doc))throw Error("Проба изменилась");
+   (target.hypotheses??=[]).push({materialId:data.id,summary:data.summary,note:f.note,time:new Date().toISOString()});
+   await StudioResearchStore.put(key,rows);audit(doc,"Предварительная диагностика · "+sample.title);persist();toast("Гипотеза прикреплена к пробе");
+  });
+}
 async function showLabs(d){
  const form=$("#lab-form"),list=$("#lab-list");
  form.onsubmit=async e=>{
@@ -338,6 +354,12 @@ async function showLabs(d){
    p.append(copy);
   }
   if(row.contextRef&&window.PassportSpace)p.append(PassportSpace.openSaved(row.contextRef));
+  for(const h of row.hypotheses||[]){
+   const box=document.createElement("details"),head=document.createElement("summary"),text=document.createElement("div");
+   head.textContent="Гипотеза · "+h.summary.split("\n")[0].replace(/^Гипотеза · /,"");
+   text.style.whiteSpace="pre-wrap";text.textContent=[h.summary,h.note,h.time].filter(Boolean).join("\n");
+   box.append(head,text);p.append(box);
+  }
   if(row.publicationKey){
    const open=document.createElement("button");open.className="btn";open.textContent="К публикации";
    open.onclick=async()=>{await StudioResearchStore.put("desk",{...await StudioResearchStore.get("desk"),path:[],filter:"",returnKey:row.publicationKey,returnPage:row.page,offset:0,scroll:0});nav("library")};p.append(open)
@@ -473,10 +495,13 @@ async function restoreProjects(bytes){
  await call("save",{state:next});state=next;render()
 }
 if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
+ if(e.data?.kind==="diagnostic-result"&&e.source&&e.source===$("#referenceFrame")?.contentWindow&&typeof e.data.summary==="string"&&e.data.summary.length<9000&&studioMaterials.records.some(r=>r.id===e.data.id)){
+  confirmDiagnostic(e.data).catch(err=>toast(err.message));return;
+ }
  if(e.data?.kind==="reference-section"&&e.source&&e.source===$("#referenceFrame")?.contentWindow&&["materials","methods","library","treatments"].includes(view)){
   const id=e.data.id;
-  if(["research","materials","treatments","pdfs","shelf","publications"].includes(id)){
-   view=id==="research"?"methods":["materials","treatments"].includes(id)?id:"library";renderSidebar();
+  if(["micro","research","materials","treatments","pdfs","shelf","publications"].includes(id)){
+   view=["research","micro"].includes(id)?"methods":["materials","treatments"].includes(id)?id:"library";renderSidebar();
   }
   return;
  }
@@ -1311,7 +1336,7 @@ async function reviewPanel(doc){
    }
   }catch(error){toast(error.message);}
  };
- $("#modalBody").insertBefore(findings,$("#modalBody .modal-actions"));
+ $("#modalBody .modal-scroll").append(findings);
 }
 
 function onlineDraft(d){
