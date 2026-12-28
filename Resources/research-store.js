@@ -33,8 +33,8 @@ window.StudioResearchStore=(()=>{
     req.onsuccess=()=>{
      const c=req.result;
      if(!c)return;
-     const {blob,...record}=c.value;
-     if(blob instanceof Blob&&(record.textPages?.length||record.fullText)){
+     const {blob,pdfBuffer,...record}=c.value;
+     if((blob instanceof Blob||pdfBuffer instanceof ArrayBuffer)&&(record.textPages?.length||record.fullText)){
       if(record.pageSource!=="pdf")delete record.pageCount;
       records.push(record);
      }

@@ -533,14 +533,14 @@ async function linkPublication(publication){
  }
  modal("Сохранить в исследованиях",publication.citation.slice(0,150),
   selectField("Паспорт","doc",docs,"")+selectField("Связь","relation",Object.fromEntries(["Произведение","Паспорт","Материал","Проба","Метод","Мероприятие","Заключение"].map(x=>[x,x])),"Паспорт")+
-  selectField("Исследование или этап","target",{"":"Без конкретного объекта"},"")+field("Страница PDF","page",String(publication.page||""),"number")+area("Комментарий","comment",""),async f=>{
+  selectField("Исследование или этап","target",{"":"Без конкретного объекта"},"")+field(publication.format?("Раздел · "+publication.format):"Страница PDF","page",String(publication.page||""),"number")+area("Комментарий","comment",""),async f=>{
    const doc=getDoc(f.doc);
    const target=f.target?targets.get(f.target):null;
    if(!doc||(f.target&&target?.doc!==doc.id))throw Error("Выберите объект выбранного паспорта");
    const key=String(publication.key||"").slice(0,10000),page=f.page?Number(f.page):null;
    if(page!==null&&(!Number.isSafeInteger(page)||page<1))throw Error("Проверьте страницу");
    const type=target?.kind==="milestone"?"Мероприятие":target?.kind==="laboratory"?"Исследование":f.relation;
-   await addLab(doc,{title:"Публикация · "+type,publicationKey:key,publicationTarget:target,source:publication.citation.slice(0,4000),comment:f.comment,page,quote:String(publication.quote||"").slice(0,4000)});
+   await addLab(doc,{title:"Публикация · "+type,publicationKey:key,publicationFormat:publication.format||"PDF",publicationLocation:publication.location||"",publicationTarget:target,source:publication.citation.slice(0,4000),comment:f.comment,page,quote:String(publication.quote||"").slice(0,4000)});
    if(key)await StudioResearchStore.put("libraryLinks",[...(await StudioResearchStore.get("libraryLinks")||[]),{key,page,doc:doc.id,title:doc.title,type,target,comment:f.comment}]);
    toast("Публикация прикреплена")
   });

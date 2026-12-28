@@ -6,6 +6,8 @@ p=root/"Resources"
 s=(p/'reference.html').read_text(encoding='utf-8')
 s=s.replace('<link rel="stylesheet" href="style.css">','<style>'+(p/'style.css').read_text(encoding='utf-8')+'</style>')
 s=s.replace('<script type="module" src="pdf-search.js"></script>','')
+# Preserve third-party attribution even when the offline file travels alone.
+s=s.replace("</head>","<!-- fflate 0.8.2\n"+(p/"fflate-LICENSE.txt").read_text(encoding="utf-8")+"-->\n</head>",1)
 hashes=[]
 def js(m):
  code=(p/m[1]).read_text(encoding='utf-8')

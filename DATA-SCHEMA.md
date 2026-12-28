@@ -57,3 +57,8 @@ StudioResearchStore хранит feed-settings (источник, тема, ин
 ## [D.2 · диагностика и каталоги](DIAGNOSTICS-D2.md)
 
 studio.catalog.v1.<раздел> хранит локальные настройки. У лабораторной пробы необязательный массив hypotheses с полями materialId, summary, note, time. Добавление требует подтверждения.
+
+
+## [D.3 · ридер и доступ к источникам](READER-D3.md)
+
+Личные HTML хранятся в Library-v1/Articles под SHA-256 адреса, рядом индекс index.json. Загруженные вручную тексты привязаны к ключам статей. Для WebKit без записи Blob поддержан pdfBuffer (ArrayBuffer). Разметка чтения хранит идентификатор, позицию, фрагмент, смещение и контекст. В записи исследования добавлены publicationFormat и publicationLocation.

@@ -167,6 +167,48 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
           if(!desk?.querySelector('.desk-line input'))return 'desk-unavailable';
           desk.scrollIntoView({block:'center'});
         }
+        if (\(CommandLine.arguments.contains("--test-reader") ? "true" : "false")) {
+          await Reader.ready;
+          if(Reader.index.size!==63) return 'missing-articles';
+          const which="\(ProcessInfo.processInfo.environment["STUDIO_READER_TEST"].flatMap{["book","pdf","article","download","web","smalt","map","archive","related"].contains($0) ? $0:nil} ?? "article")";
+          document.querySelector('#treatments').click();
+          if(which==="download"){
+            const data=await nativeRequest("domesticPDF",{id:"ru-521"});
+            const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+            const result=await Reader.indexPDF(bytes);
+            if(!result.pages.length)return 'pdf-index';
+            const blob=new Blob([bytes],{type:'application/pdf'});
+            await pdfPut({id:'qa-file',title:"Монументальная живопись · Искусство Евразии",blob,pageCount:result.pageCount,textPages:result.pages});
+            const again=await pdfTx("readonly",s=>s.get("qa-file"));
+            if(await pdfHash(again.blob)!==result.sha256)return 'offline-hash';
+            await pdfOpen(again);
+          }else if(which==="web"){
+            const r=records.find(x=>x.url.endsWith("/i-history/1/"));
+            Reader.offline.delete(r.url);
+            document.querySelector("#publications").click();
+            q.value=r.title;search();
+            const btn=[...document.querySelectorAll('#results button')].find(x=>x.textContent==="Читать онлайн");
+            if(!btn||!await btn.onclick())return 'online-click';
+            if(document.querySelector('#bookText').textContent.length<1000)return 'remote-article';
+          }else if(which==="smalt"){
+            await Reader.source("10.3390/arts10020025",6);
+            if(document.querySelector("#pdfPage").value!=="6")return 'wrong-figure';
+          }else{
+            const m=StudioProtocols.methods.find(x=>which==="map"?x.source==="H66":which==="archive"?x.id==="surovov-1979":which==="book"?x.source==="H29":which==="pdf"?x.id==="wood-two":x.id==="banner-consolidation");
+            await Reader.method(m);
+            if(!document.querySelector('#pdfViewer').open)return 'reader-not-open';
+            const text=document.querySelector('#bookText').textContent;
+            if(which==="article"&&!text.includes("Culminal"))return 'bad-article';
+            if(which==="book"&&text.length<200)return 'bad-epub';
+            if(which==="archive"&&document.querySelector('#pdfPage').value!=="119")return 'archive-entry';
+            if(which==="map"&&!text.includes("Бринцева"))return 'wrong-chapter';
+            if(which==="related"){
+              [...document.querySelectorAll(".bookControls button")].find(b=>b.textContent==="Связанные материалы").click();
+              if(!document.querySelector("#reading").textContent.includes("Хоругвь"))return 'bad-links';
+            }
+            if(which==="pdf"&&!document.querySelector('#pdfFrame').src.includes("#page="))return 'bad-pdf';
+          }
+        }
         return 'ok';
         """
         web.callAsyncJavaScript(script, arguments: [:], in: frame, in: .page) { result in
@@ -183,7 +225,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     exit(7)
                 }
                 print("Embedded reference OK (single app window)")
-                if CommandLine.arguments.contains("--test-desk") {
+                if CommandLine.arguments.contains("--test-desk") || CommandLine.arguments.contains("--test-reader") {
                     DispatchQueue.main.asyncAfter(deadline:.now()+0.6) {
                         self.web.takeSnapshot(with:nil) { image,_ in
                             guard let data=image?.tiffRepresentation,
@@ -195,6 +237,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     return
                 }
                 exit(0)
+            }
+            if CommandLine.arguments.contains("--test-reader"),state != "materials-tab-unavailable" {
+                print("Reader QA: "+state)
+                exit(8)
             }
             if state != self.lastReferenceTestState {
                 print("Embedded reference: \(state)")
@@ -687,7 +733,83 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     NSWorkspace.shared.activateFileViewerSelecting([file])
                     reply(id,.success(""))
                 }
-            case "libraryCatalog", "libraryFile":
+            case "readingCopy":
+                guard frameURL.lastPathComponent=="reference.html",!testingReference,
+                      let format=payload["format"] as? String,["epub","pdf","txt","html"].contains(format),
+                      let encoded=payload["data"] as? String,encoded.utf8.count<=128000000,
+                      let data=Data(base64Encoded:encoded) else {throw ProfileFiles.invalid}
+                let savePanel=NSSavePanel()
+                savePanel.nameFieldStringValue="Publication."+format
+                savePanel.allowedFileTypes=[format]
+                if savePanel.runModal() == .OK,let file=savePanel.url,file.pathExtension.lowercased()==format {
+                    try data.write(to:file,options:.atomic)
+                }
+                reply(id,.success(""))
+            case "readingThumbs":
+                guard frameURL.lastPathComponent=="reference.html",
+                      let hash=payload["hash"] as? String,hash.count==64,hash.allSatisfy({$0.isHexDigit}),
+                      let start=payload["start"] as? Int,(1...20000).contains(start) else {throw ProfileFiles.invalid}
+                let url=try appData.deletingLastPathComponent().appendingPathComponent("Library-v1/"+hash+".pdf")
+                DispatchQueue.global(qos:.userInitiated).async {
+                    guard let doc=PDFDocument(url:url),doc.pageCount>=start else {self.reply(id,.failure(ProfileFiles.invalid));return}
+                    var images=[String]()
+                    for i in (start-1)..<min(start+7,doc.pageCount) {
+                        guard let thumb=doc.page(at:i)?.thumbnail(of:CGSize(width:108,height:145),for:.mediaBox).tiffRepresentation,
+                              let jpeg=NSBitmapImageRep(data:thumb)?.representation(using:.jpeg,properties:[:]) else {break}
+                        images.append(jpeg.base64EncodedString())
+                    }
+                    self.reply(id,.success(images))
+                }
+            case "articleIndexPDF":
+                guard frameURL.lastPathComponent=="reference.html",let b=payload["data"] as? String,b.utf8.count<=48000000,
+                      let data=Data(base64Encoded:b),data.starts(with:Data("%PDF-".utf8)) else {throw ProfileFiles.invalid}
+                let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".pdf")
+                try data.write(to:temp,options:.atomic)
+                indexSelected(id,temp,temporary:true)
+            case "articleIndex","articleRead","articleFetch","articleSearch":
+                guard frameURL.lastPathComponent=="reference.html",
+                      !testingReference || ProcessInfo.processInfo.environment["STUDIO_QA_PROFILE"] != nil else {throw ProfileFiles.invalid}
+                let directory = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1/Articles")
+                let urls = try JSONDecoder().decode([String].self,from:Data(contentsOf:resources.appendingPathComponent("reading-urls.json")))
+                func local(_ url:String)->URL {
+                    let name=SHA256.hash(data:Data(url.utf8)).map{String(format:"%02x",$0)}.joined()
+                    return directory.appendingPathComponent(name+".html")
+                }
+                if action=="articleSearch" {
+                    let file=directory.appendingPathComponent("index.json")
+                    reply(id,.success(try String(contentsOf:file,encoding:.utf8)))
+                    return
+                }
+                if action=="articleIndex" {
+                    reply(id,.success(urls.filter{FileManager.default.fileExists(atPath:local($0).path)}))
+                    return
+                }
+                let address=try str(payload,"url")
+                guard urls.contains(address),let url=URL(string:address),url.scheme=="https" else {throw StudioError.message("Адрес отсутствует в проверенном каталоге")}
+                let limit=6000000
+                if action=="articleRead" {
+                    let file=local(address)
+                    let attrs=try file.resourceValues(forKeys:[.isRegularFileKey,.fileSizeKey,.isSymbolicLinkKey])
+                    guard attrs.isRegularFile==true,attrs.isSymbolicLink==false,(attrs.fileSize ?? limit+1)<=limit else {throw ProfileFiles.invalid}
+                    reply(id,.success(try Data(contentsOf:file).base64EncodedString()))
+                    return
+                }
+                let config=URLSessionConfiguration.ephemeral
+                config.httpCookieStorage=nil
+                config.urlCredentialStorage=nil
+                config.timeoutIntervalForResource=35
+                let session=URLSession(configuration:config,delegate:FixedSource(maximumBytes:limit,retryURL:nil),delegateQueue:nil)
+                session.downloadTask(with:url){ file,response,error in
+                    defer {session.finishTasksAndInvalidate()}
+                    do {
+                        if let error {throw error}
+                        guard let file,let http=response as? HTTPURLResponse,http.statusCode==200,http.url==url,
+                              ["text/html","application/xhtml+xml","application/pdf"].contains(http.mimeType ?? ""),
+                              (try file.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? limit+1)<=limit else {throw StudioError.message("Издатель не выдал доступный текст или файл превышает 6 МБ. Откройте сайт издателя.")}
+                        self.reply(id,.success(try Data(contentsOf:file).base64EncodedString()))
+                    } catch {self.reply(id,.failure(error))}
+                }.resume()
+            case "libraryCatalog", "libraryFile", "libraryEpub":
                 let root = try appData.deletingLastPathComponent().appendingPathComponent("Library-v1")
                 if (testingReference && !CommandLine.arguments.contains("--test-migration")) || !FileManager.default.fileExists(atPath:root.path) {
                     reply(id,.success("")); return
@@ -697,14 +819,19 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 guard catalog || (hash.count == 64 && hash.allSatisfy({ $0.isHexDigit })) else {
                     throw StudioError.message("Неверный идентификатор PDF")
                 }
-                let url = root.appendingPathComponent(catalog ? "catalog.json" : hash + ".pdf")
+                let book = action=="libraryEpub"
+                let url = root.appendingPathComponent(catalog ? "catalog.json" : book ? "Originals/"+hash+".epub" : hash + ".pdf")
+                if book {
+                    guard hash.count==64,hash.allSatisfy({$0.isHexDigit}),
+                          (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max)<=64000000 else {throw ProfileFiles.invalid}
+                }
                 DispatchQueue.global(qos:.userInitiated).async {
                     do {
                         let data = try Data(contentsOf:url)
                         if !catalog {
                             let digest = SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined()
-                            guard digest == hash, data.starts(with:Data("%PDF-".utf8)) else {
-                                throw StudioError.message("Повреждён локальный PDF")
+                            guard digest == hash, data.starts(with:Data((book ? "PK" : "%PDF-").utf8)) else {
+                                throw StudioError.message("Повреждён локальный файл")
                             }
                         }
                         self.reply(id,.success(catalog ? String(decoding:data,as:UTF8.self) : data.base64EncodedString()))
@@ -1026,9 +1153,10 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         guard panel.runModal() == .OK, let url = panel.url else { reply(id, .success(NSNull())); return }
         indexSelected(id,url)
     }
-    private func indexSelected(_ id:String,_ url:URL) {
+    private func indexSelected(_ id:String,_ url:URL,temporary:Bool=false) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
+                defer {if temporary {try? FileManager.default.removeItem(at:url)}}
                 let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
                 guard size > 0, size <= 330 * 1024 * 1024 else {
                     throw StudioError.message("Для индексации нужен PDF размером до 330 МБ.")

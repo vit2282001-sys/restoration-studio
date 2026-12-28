@@ -195,6 +195,15 @@ window.StudioProtocols=(()=>{
  gettyChapter(54,"planar","Marie-Hélène Nadeau","Evaluating Structural Treatment Options for an Untensioned Oil Painting on Canvas","Canadian Conservation Institute");
  gettyChapter(24,"upright","Cynthia Schwarz, Kelsey Wingel, Julianna Ly, Ian McClure","Working around The Hours: The Structural Treatment of a Twelve-Foot-Round Ceiling Painting by Edwin Austin Abbey","Yale University Art Gallery / Cleveland Museum of Art");
  gettyChapter(9,"mist","Kate Seymour, Joanna Strombek, Jos van Och","Demystifying Mist-Lining","Stichting Restauratie Atelier Limburg");
+ gettyChapter(12,"honey","Ian Hodkinson, Gianfranco Pocobene, Corrine Long","Puvis de Chavannes’s Philosophy Mural: Tactics for the Reversal of a Beva 371b Marouflage Lining from an Aluminum Honeycomb Panel","Queen’s University / Gianfranco Pocobene Studio");
+ gettyChapter(56,"banner","Filip Adrian Petcu","An Approach to Conservation Treatment Options for Double-Sided Painted Canvases with Ritual Functions","West University of Timișoara");
+ operations.push({id:"mountPanel",group:T.groups[4],title:"Монтаж холста на жёсткую панель",methods:[],materials:[],refs:[],scope:"Монтаж на сотовую панель"});
+ add("mount-beva","mountPanel","honey","Монтаж на сотовую панель с модифицированным Beva 371b","Монументальная живопись на холсте","Замена повреждённой панели","Beva 371b, парафин",[
+ ["honey","Состав","Ил. 12.8. После испытаний макетов авторы выбрали добавление 10 % парафина по массе."],
+ ["honey","Ограничение","В данном случае авторы учитывали барьерное действие старого свинцово-белильного клея. Перенос результата на иную основу требует отдельной проверки."]],{example:["honey","Philosophy, Boston Public Library."]});
+ add("banner-consolidation","brush","banner","Локальное укрепление двусторонней хоругви","Живопись на ткани","Зазоры между грунтом и нитями","Aquazol и Culminal 2000",[
+ ["banner","Нанесение","Ил. 56.3. Клей наносили повторно кистью и шприцем, сочетая с прижимом. Контролировали обе стороны ткани."],
+ ["banner","Ограничение","Гелеобразная консистенция требовалась для заполнения зазоров. Испытанные составы из сравнительной таблицы не равнозначны выбранному варианту."]],{example:["banner","Хоругвь 1, рис. 56.3."]});
  const planeTask="Снижение деформаций холста";
  add("cci-relax","plane","planar","Циклическая релаксация ненатянутого холста","Масло на свободном холсте","Стёганый рельеф основы и чашеобразные деформации краски","Влага, вакуумный стол, кромки",[
  ["planar","Подготовка","В разделе Preparation описано предварительное закрепление нестабильной живописи. Режимы обработки разделены по циклам в таблице 54.1."],
@@ -260,6 +269,8 @@ window.StudioProtocols=(()=>{
   application:"pvb-butt pvb-edge ak-edge tangka-mist album-size wood-two surovov-1979 surovov-edges filatov-transfer",
   original:"surovov-1979 surovov-edges filatov-transfer skutte-fill skutte-point ak-edge"
  };
+ const fragments={"banner-consolidation":"Culminal 2000,","mount-beva":"Figure 12.8","cci-relax":"Preparation","yale-vertical":"Figure 24.4","hough-local":"Experimental Treatments","heiber-suture":"Case Study 2","heiber-weave":"Case Study 3","sral-mist":"Figure 9.3"};
+ for(const r of methods)if(fragments[r.id])r.fragment=fragments[r.id];
  const levels=["Материал упомянут","Состав частично описан","Компоненты и пропорции","Приготовление","Параметры применения","Сверено с оригиналом","Экспертное заключение"];
  const checked=new Set("J120 J121 J122 J126 J127 S9 H25 H26 H27 H30 H33 H34 H36 H37 H38 H41 H44 H48 H50 H51 H54 H58 W39 W40 R9 S8 F6 Y8 C9 C10 T7 L12 G6 bridge".split(" "));
  for(const r of methods){
@@ -269,7 +280,7 @@ window.StudioProtocols=(()=>{
   r.measured=r.facts.some(f=>f.measured);
  }
  function locator(ref){
-  if(T.web[ref])return "Getty §"+({bridge:31,planar:54,upright:24,mist:9,hough:40}[ref]);
+  if(T.web[ref])return "Getty §"+({honey:12,banner:56,bridge:31,planar:54,upright:24,mist:9,hough:40}[ref]);
   const n=Number(ref.slice(1));
   if(ref[0]==="H")return "EPUB · позиция "+n;
   const offset={J:-2,L:133,S:204,K:124,B:240,D:21,R:39,T:225,C:253,F:248,Y:226}[ref[0]];

@@ -18,6 +18,7 @@ class StandaloneTest(unittest.TestCase):
     def test_reproducible_utf8_html(self):
         expected = (ROOT / HTML).read_bytes()
         self.assertNotIn(b'\r', expected)
+        self.assertIn((ROOT / 'Resources/fflate-LICENSE.txt').read_text(encoding='utf-8').encode('utf-8'), expected)
         self.assertIn('Материалы и хронология', expected.decode('utf-8'))
         # CSP hashes must match the actual embedded bytes after newline normalization.
         scripts = re.findall(rb'<script>(.*?)</script>', expected, re.S)
@@ -33,7 +34,7 @@ class StandaloneTest(unittest.TestCase):
                 (tmp / 'Resources').mkdir()
                 shutil.copyfile(ROOT / 'QA/pack.py', tmp / 'QA/pack.py')
                 for source in (ROOT / 'Resources').iterdir():
-                    if source.suffix in ('.html', '.css', '.js'):
+                    if source.suffix in ('.html', '.css', '.js') or source.name == 'fflate-LICENSE.txt':
                         text = source.read_text(encoding='utf-8')
                         data = text.encode('utf-8').replace(b'\n', eol)
                         (tmp / 'Resources' / source.name).write_bytes(data)
