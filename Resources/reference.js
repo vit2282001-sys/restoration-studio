@@ -1027,6 +1027,7 @@ async function deskRender(out,list,state,token){
   detail.append(fav,deskButton("Копировать библиографию",()=>navigator.clipboard.writeText(citation)),deskButton("По теме",()=>{$("#q").value=p.category||p.title.split(" ")[0];search()}));
   if(parent!==window)detail.append(deskButton("К паспорту",()=>parent.postMessage({kind:"link-study",key:deskKey(p),citation,page:p._hit?.page},"*")));
   detail.prepend(deskButton("В коллекцию · Экспорт",()=>actions([deskKey(p)],[p])));
+  protocolLinks(detail,protocols.methods.filter(r=>r.refs.some(k=>!treatments.web[k]&&treatments.resolve(k,[p]).record)));
   detail.append(node("p",[publicationType(p),p.pageCount&&p.pageCount+" стр.",p.textPages?.length&&"Индекс · "+p.textPages.length,...(user.tags[deskKey(p)]||[]),user.read[deskKey(p)]&&"Прочитано"].filter(Boolean).join(" · ")));
   const extra=node("div","");detail.append(extra);
   if(p.id)store.notes(p.id).then(notes=>notes.forEach(n=>extra.append(deskButton("Стр. "+n.page+" · "+n.text,()=>pdfOpen(p,n.page)))));
@@ -1353,6 +1354,7 @@ function openMaterial(rec){
  if(rec.latinName)fields.unshift([say("Латинское / научное название","Latin / scientific name"),rec.latinName]);
  for(const [title,value] of fields){if(!value)continue;const section=document.createElement("section");section.append(node("h3",title),node("p",value));grid.append(section)}
  body.append(grid);
+ protocolLinks(body,protocols.methods.filter(r=>r.materials.some(k=>resolveMaterial(k)?.id===rec.id)));
  body.prepend(scienceHeader(rec));
  body.append(node("h3",say("Библиография","Bibliography")));
  const keys=rec.bibliography||(rec.analysisName?[]:[{key:rec.source}]);
@@ -1373,34 +1375,132 @@ function openMaterial(rec){
 const treatments=window.StudioTreatments;
 for(const [id,caption,values] of [
  ["#treatmentGroup","Все направления",treatments.groups],
- ["#treatmentStatus","Все контексты",new Set(treatments.rows.map(r=>r.status))],
+ ["#treatmentStatus","Опубликованные методики",["operations"]],
  ["#treatmentMethod","Все исследования",STUDIO_RESEARCH_METHODS.map(m=>m.id)]
 ]){
  const select=$(id);
  select.replaceChildren(new Option(caption,""));
- for(const v of values)select.add(new Option(id==="#treatmentMethod"?STUDIO_RESEARCH_METHODS.find(m=>m.id===v).title:v,v));
+ for(const v of values)select.add(new Option(v==="operations"?"Категории операций":id==="#treatmentMethod"?STUDIO_RESEARCH_METHODS.find(m=>m.id===v).title:v,v));
  select.onchange=search;
 }
 function treatmentMethods(r){return r.methods.map(id=>STUDIO_RESEARCH_METHODS.find(m=>m.id===id))}
+const protocols=StudioProtocols,selectedProtocols=new Set();
+const protocolFilters=[
+ ["author","Автор",r=>r.publication.authors.split(", ")],
+ ["org","Организация",r=>[r.publication.org]],
+ ["material","Материал",r=>[r.material]],
+ ["formula","Состав",r=>r.facts.filter(f=>f.name==="Состав").map(f=>f.text)],
+ ["damage","Состояние",r=>[r.damage]],
+ ["operation","Операция",r=>[r.operation]],
+ ["task","Задача",r=>[r.task]],
+ ["year","Год",r=>[String(r.publication.year)]],
+ ["proof","Данные",r=>[r.composition&&"Состав описан",r.measured&&"Сверены числовые параметры"].filter(Boolean)]
+];
+for(const [id,title,get] of protocolFilters){
+ const s=node("select","");s.id="protocol-"+id;s.setAttribute("aria-label",title);
+ s.add(new Option(title,""));
+ for(const v of [...new Set(protocols.methods.flatMap(get))].sort((a,b)=>a.localeCompare(b,"ru")))s.add(new Option(v,v));
+ s.onchange=search;$("#treatmentTools").append(s);
+}
+const compareProtocols=node("button","Сопоставить","btn small"),resetProtocols=node("button","Сбросить выбор","btn small");
+$("#treatmentTools").append(compareProtocols,resetProtocols);
+function refreshSelection(){
+ compareProtocols.disabled=selectedProtocols.size<2;
+ compareProtocols.textContent="Сопоставить · "+selectedProtocols.size;
+ resetProtocols.hidden=!selectedProtocols.size;
+}
+resetProtocols.onclick=()=>{selectedProtocols.clear();search()};
+compareProtocols.onclick=()=>{
+ const body=$("#reading"),dialog=$("#reader"),rows=[...selectedProtocols];
+ $("#readTitle").textContent=rows[0].task;
+ const grid=node("div","","protocol-grid");body.replaceChildren(grid);
+ for(const r of rows){
+  const cell=node("article","");grid.append(cell);
+  cell.append(node("h3",r.title),node("p",r.publication.authors+" · "+r.publication.year));
+  methodSection(cell,"Основа и состояние",r.base+" · "+r.damage);
+  methodSection(cell,"Материал",r.material);
+  protocolFacts(cell,r);
+  cell.append(node("small",protocols.cite(r)));treatmentSources(cell,r);
+ }
+ dialog.showModal();dialog.scrollTop=0;body.scrollTop=0;
+};
+function protocolFacts(body,r){
+ for(const f of r.facts)methodSection(body,f.name+" · "+protocols.locator(f.ref)+(f.measured?" · число сверено":""),f.text);
+}
+function protocolLinks(body,rows){
+ if(!rows.length)return;
+ const box=disclosure(body,"Опубликованные методики · "+rows.length);
+ for(const r of rows){
+  const b=node("button",r.title+" · "+r.publication.authors+" ("+r.publication.year+")","btn small");
+  b.onclick=()=>openProtocol(r);box.append(b);
+ }
+}
+function openProtocol(r){
+ const body=$("#reading"),dialog=$("#reader"),p=r.publication;
+ $("#readTitle").textContent=r.title;body.replaceChildren();
+ body.append(node("p",r.group+" → "+r.operation,"sub"),node("strong",p.authors+" · "+p.year+" · "+p.org));
+ methodSection(body,"Область применения",r.base+" · "+r.damage);
+ methodSection(body,"Материалы",r.material);
+ methodSection(body,"Разработка",r.developer);
+ body.append(node("p","Изложение источника. Экспертная проверка не проведена. Применимость оценивает реставратор.","sub"));
+ protocolFacts(body,r);
+ for(const c of protocols.changes.filter(x=>x.method===r.id))methodSection(body,"Авторская адаптация · "+protocols.locator(c.ref),c.author+" · "+c.text);
+ for(const c of protocols.cases.filter(x=>x.method===r.id))methodSection(body,"Применение · "+protocols.locator(c.ref),c.title);
+ methodSection(body,"Публикация · "+p.access,p.authors+". "+p.title+". "+p.edition);
+ scienceLink(body,{title:p.doi?"DOI "+p.doi:"Издание · "+p.year,url:p.url});
+ if(r.history||r.source==="H25"){
+  const a=protocols.publications.early;
+  methodSection(body,"Предшествующая публикация",a.authors+". "+a.title+". "+a.edition+". "+a.access+".");
+  scienceLink(body,{title:"ГосНИИР · выпуск 5",url:a.url});
+  methodSection(body,"Что удалось сверить","Общая тема и соавтор Л. И. Яшкина. С. 117–121 указаны в курсе 2022 г. (PDF 48, печ. 93, прим. 4), с. 93–113 — в № 2 за 2023 г. (PDF 15, печ. 14, прим. 1). В оглавлении ГосНИИР позднее название начинается с «Реставрация», в тексте EPUB — с «Методика реставрации». 1978–2008 — период в заглавии. Состав и приёмы приведены только по поздней работе. Изменения относительно 1979 г. и персональное авторство разработки не установлены.");
+ }
+ for(const id of r.materials){
+  const m=resolveMaterial(id);if(!m)continue;
+  const b=node("button",m.name,"btn small");b.onclick=()=>{dialog.close();openMaterial(m)};body.append(b);
+ }
+ protocolLinks(body,protocols.methods.filter(x=>x!==r&&x.task===r.task));
+ treatmentSources(body,{refs:r.source==="H25"?[...r.refs,"M48","Z15"]:r.refs});
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;body.scrollTop=0;
+}
 function renderTreatments(query){
  const out=$("#results");out.replaceChildren();
  $("#clip").hidden=$("#outside").hidden=$("#foot").hidden=true;
- $("#msg").textContent="Каталог публикаций и описанных случаев. Экспертная проверка не проведена. Для выбора вмешательства нужна оценка конкретного произведения.";
- const group=$("#treatmentGroup").value,status=$("#treatmentStatus").value,method=$("#treatmentMethod").value;
- const terms=normalize(query).split(" ").filter(Boolean);
- const records=treatments.rows.filter(r=>{
-  if(group&&group!==r.group||status&&status!==r.status||method&&!r.methods.includes(method))return false;
-  const titles=r.refs.map(key=>treatments.web[key]?.[0]||treatments.resolve(key,STUDIO_OPEN_PDF_CATALOG).label);
-  const fields=normalize([...Object.values(r),...titles,...r.materials.map(k=>resolveMaterial(k)?.name),...treatmentMethods(r).map(m=>m.title)].join(" "));
+ const group=$("#treatmentGroup").value,legacy=$("#treatmentStatus").value==="operations",method=$("#treatmentMethod").value;
+ $("#msg").textContent=legacy?"Общие категории для навигации. В число методик не входят.":"Данные публикаций без экспертного заключения. Для сравнения отметьте работы по одной задаче. Для EPUB указаны страницы локальной текстовой копии.";
+ for(const s of document.querySelectorAll("#treatmentTools [id^=protocol-]"))s.hidden=legacy;
+ compareProtocols.hidden=legacy;refreshSelection();
+ const terms=normalize(query).split(" ").filter(Boolean),all=legacy?protocols.operations:protocols.methods;
+ const records=all.filter(r=>{
+  if(group&&group!==r.group||method&&!r.methods.includes(method))return false;
+  if(!legacy&&protocolFilters.some(([id,,get])=>{const v=$("#protocol-"+id).value;return v&&!get(r).includes(v)}))return false;
+  const fields=normalize([JSON.stringify(r),...r.refs.map(k=>treatments.web[k]?.[0]||treatments.resolve(k,[]).label),r.history?protocols.publications.early.authors:"",...r.materials.map(k=>resolveMaterial(k)?.name),...treatmentMethods(r).map(m=>m.title)].join(" "));
   return terms.every(t=>fields.includes(t));
  });
- $("#count").textContent="Методики · "+records.length+" из "+treatments.rows.length;
+ $("#count").textContent=(legacy?"Категории":"Методики")+" · "+records.length+" из "+all.length;
  if(!records.length)out.append(node("p","Нет совпадений. Измените запрос или сбросьте фильтры."));
  for(const r of records){
-  const button=node("button","","research-method-card treatment-card");
-  button.dataset.treatment=r.id;
-  button.append(node("span",r.group,"sub"),node("strong",r.title),node("span",r.scope),node("small",r.status+" · "+"Ссылки и страницы — "+r.refs.length,"sub"));
-  button.onclick=()=>openTreatment(r);out.append(button);
+  const b=node("button","","research-method-card treatment-card");b.dataset.treatment=r.id;
+  b.append(node("span",r.group,"sub"),node("strong",r.title));
+  if(legacy){b.append(node("span",r.scope));b.onclick=()=>{if(r.steps)openTreatment(r);else{$("#treatmentStatus").value="";clearFilters();$("#protocol-operation").value=r.title;search()}};out.append(b);continue}
+  const p=r.publication,box=node("article","","protocol-card");
+  b.append(node("span",p.authors+" · "+p.year),node("strong",r.material),node("span",r.base+" · "+r.damage));
+  b.onclick=()=>openProtocol(r);box.append(b);
+  const a=node("button",p.org+" · "+r.refs.map(protocols.locator).join(", ")+" ↗","btn small");
+  a.title=p.title+" · "+p.edition;
+  a.onclick=async()=>{
+   const temp=node("div","");await treatmentSources(temp,r);
+   const link=temp.querySelector(".method-page");
+   if(link)await link.onclick();else openProtocol(r);
+  };
+  box.append(a);
+  if(protocols.methods.some(x=>x!==r&&x.task===r.task)){
+   const l=node("label"," "+r.task),c=node("input","");c.type="checkbox";c.checked=selectedProtocols.has(r);
+   c.onchange=()=>{
+    if(c.checked&&selectedProtocols.size&&[...selectedProtocols][0].task!==r.task){c.checked=false;$("#msg").textContent="Сначала сбросьте выбор для задачи «"+[...selectedProtocols][0].task+"».";return}
+    if(c.checked)selectedProtocols.add(r);else selectedProtocols.delete(r);refreshSelection();
+   };l.prepend(c);box.append(l);
+  }
+  out.append(box);
  }
 }
 function methodSection(parent,title,value){
@@ -1447,7 +1547,8 @@ async function treatmentSources(parent,r){
 function openTreatment(r){
  const body=$("#reading"),dialog=$("#reader");
  $("#readTitle").textContent=r.title;body.replaceChildren();
- body.append(node("p",[r.group,r.alias,r.status].join(" · "),"sub"));
+ body.append(node("p",[r.group,r.alias,r.status==="Описание случая"?"Категория":r.status].join(" · "),"sub"));
+ protocolLinks(body,protocols.methods.filter(x=>x.op===r.id));
  methodSection(body,"Назначение и показания",r.scope);
  methodSection(body,"Ход работы и материалы по публикациям",r.steps);
  methodSection(body,"Ограничения, совместимость и риски",r.limit);
@@ -2282,6 +2383,8 @@ Promise.all([StudioResearchStore.get("pendingPDF"),StudioResearchStore.get("down
 
 if(focusCard&&/^[a-z0-9-]+$/.test(focusCard)){
  const method=STUDIO_RESEARCH_METHODS.find(r=>r.id===focusCard);
+ const protocol=protocols.methods.find(r=>r.id===focusCard);
+ if(section==="treatments"&&protocol)openProtocol(protocol);
  const treatment=treatments.rows.find(r=>r.id===focusCard);
  if(section==="materials"&&resolveMaterial(focusCard))openMaterial(resolveMaterial(focusCard));
  if(section==="methods"&&method)openResearchMethod(method);

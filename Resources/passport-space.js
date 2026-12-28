@@ -114,9 +114,31 @@ window.PassportSpace=(()=>{
     const {label,page}=StudioTreatments.resolve(k,STUDIO_OPEN_PDF_CATALOG);
     return label+" · стр. "+page;
    }).join("\n");
-   card({id:t.id,section:"treatments",title:t.title,note:[t.status,t.limit,...t.variants].join(" · "),citation});
+   card({id:t.id,section:"treatments",title:t.title,note:[t.status==="Описание случая"?"Категория":t.status,t.limit,...t.variants].join(" · "),citation});
   }
   if(key==="plan"||key==="work")addMethods();
+  if(["plan","work","support","paint","ground","research","varnish"].includes(key)){
+   const list=el("select"),source=el("p"),row=el("div","flex");
+   list.style.maxWidth="100%";list.id="publishedProtocol";list.setAttribute("aria-label","Опубликованные методики");
+   list.add(new Option("Выбрать методику…",""));
+   const related=new Set(treatments.map(t=>t.id));
+   for(const r of [...StudioProtocols.methods].sort((a,b)=>Number(related.has(b.op))-Number(related.has(a.op))))
+    list.add(new Option((related.has(r.op)?"• ":"")+r.title+" · "+r.publication.year,r.id));
+   const current=()=>StudioProtocols.methods.find(r=>r.id===list.value);
+   list.onchange=()=>{row.style.display=current()?"flex":"none";source.textContent=current()?current().publication.authors+" · "+current().damage:""};
+   const plan=control("В программу",()=>{
+    const r=current(),citation=StudioProtocols.cite(r);
+    modal("Добавить в программу",d.title,"<p>"+esc(citation)+"</p>"+area("Планируемая операция","step",r.title,true)+area("Обоснование применимости к этому объекту","reason","",true)+'<label><input type="checkbox" required name="confirm"> Подтверждаю выбор методики и обоснование</label>',f=>{
+     if(getDoc()!==d||!f.confirm||!f.step.trim()||!f.reason.trim())throw Error("Проверьте паспорт и обоснование");
+     const form=d.form||{},append=(k,v)=>[form[k],v].filter(Boolean).join("\n");
+     const next={plan:append("plan",f.step.trim()),rationale:append("rationale",r.title+" — "+f.reason.trim()+" · "+citation)};
+     if(Object.values(next).some(v=>v.length>40000))throw Error("Превышен размер поля паспорта");
+     d.form={...form,...next};audit(d,"В программу добавлена методика · "+r.id);update();
+    });
+   });
+   row.append(control("Открыть",()=>reference("treatments",current().id)),plan);list.onchange();
+   body.append(el("h4","","Опубликованные методики"),list,source,row);
+  }
   const tools=el("div","flex");
   for(const [section,label] of [["materials","Материалы"],["treatments","Методики"],["library","Библиотека"]])tools.append(control(label,()=>reference(section)));
   body.append(tools);
@@ -200,5 +222,5 @@ window.PassportSpace=(()=>{
   });
   panel.hidden=true;jump(restore,false);visibility();
  }
- return {mount,openSaved};
+ return {mount,openSaved,reference};
 })();
