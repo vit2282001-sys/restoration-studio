@@ -121,9 +121,48 @@ window.PhotoDesk=(()=>{
    const blob=await db().get(asset(photo.hash));if(version!==v)return;
    if(!blob)throw Error("Оригинал отсутствует");
    const url=URL.createObjectURL(blob);img.src=url;
-   const pan=Panzoom(plane,{minScale:0.1,maxScale:128,disablePan:primary&&tool!=="pan",animate:false});
-   box.addEventListener("wheel",pan.zoomWithWheel,{passive:false});
-   cleanup.push(()=>{pan.destroy();box.removeEventListener("wheel",pan.zoomWithWheel);URL.revokeObjectURL(url)});
+   const pan=Panzoom(plane,{pinchAndPan:true,minScale:0.1,maxScale:128,disablePan:primary&&tool!=="pan",animate:false});
+   box.tabIndex=0;box.setAttribute("aria-label","Просмотр фотографии");
+   const wheel=e=>{
+    if(nativeScale||e.metaKey&&!e.ctrlKey)return;
+    if(!e.cancelable)return;
+    e.preventDefault();
+    const unit=e.deltaMode===1?16:e.deltaMode===2?box.clientHeight:1;
+    const dx=e.deltaX*unit,dy=e.deltaY*unit;
+    if(e.ctrlKey||e.deltaMode!==0||(!dx&&Number.isInteger(dy)&&Math.abs(dy)>=100&&dy%10===0)){
+     pan.zoomToPoint(pan.getScale()*Math.exp(-Math.max(-.32,Math.min(.32,dy*(e.ctrlKey?.009:.002)))),e,{animate:false});
+    }else pan.pan(-dx/pan.getScale(),-dy/pan.getScale(),{relative:true,force:true,animate:false});
+   };
+   let nativeScale=0;
+   box.addEventListener("gesturestart",e=>{
+    if(fingers.size>1||!e.cancelable)return;
+    nativeScale=pan.getScale();e.preventDefault();
+   });
+   box.addEventListener("gesturechange",e=>{
+    if(!nativeScale||!e.cancelable||!(e.scale>0))return;
+    e.preventDefault();
+    const rect=box.getBoundingClientRect();
+    pan.zoomToPoint(nativeScale*e.scale,{clientX:e.clientX??rect.left+rect.width/2,clientY:e.clientY??rect.top+rect.height/2},{animate:false});
+   });
+   box.addEventListener("gestureend",()=>{nativeScale=0});
+   const keys=e=>{
+    if(e.altKey||e.target!==box)return;
+    if(e.key==="+"||e.key==="=")pan.zoomIn();
+    else if(e.key==="-")pan.zoomOut();
+    else if(e.key==="0")pan.reset({animate:false});
+    else if(["ArrowRight","ArrowLeft","ArrowUp","ArrowDown"].includes(e.key)){
+     pan.pan((Number(e.key==="ArrowLeft")-Number(e.key==="ArrowRight"))*40/pan.getScale(),(Number(e.key==="ArrowUp")-Number(e.key==="ArrowDown"))*40/pan.getScale(),{relative:true,force:true});
+    }else return;
+    e.preventDefault();
+   };
+   const fingers=new Set();let ignoreClick=false;
+   box.addEventListener("pointerdown",e=>{box.focus({preventScroll:true});fingers.add(e.pointerId);ignoreClick=fingers.size>1},{capture:true});
+   const up=e=>fingers.delete(e.pointerId);
+   for(const type of ["pointerup","pointercancel"])window.addEventListener(type,up);
+   box.addEventListener("click",e=>{if(ignoreClick)e.stopImmediatePropagation()},true);
+   box.addEventListener("keydown",keys);
+   box.addEventListener("wheel",wheel,{passive:false});
+   cleanup.push(()=>{for(const type of ["pointerup","pointercancel"])window.removeEventListener(type,up);pan.destroy();box.removeEventListener("wheel",wheel);URL.revokeObjectURL(url)});
    const viewer={pan,box,photo,svg,primary};viewers.push(viewer);
    const observer=new ResizeObserver(()=>rotate(viewer));observer.observe(box);rotate(viewer);
    cleanup.push(()=>observer.disconnect());
@@ -165,7 +204,7 @@ window.PhotoDesk=(()=>{
   }
   function paint(){
    for(const v of viewers)if(v.primary)v.svg.innerHTML=overlay(p,true);
-   const cap=q(".pCaption");if(cap)cap.textContent=points.length?"Узлов: "+points.length+" · Завершите построение":tool==="pan"?"Перетаскивание · колесо для масштаба":"Слой: "+p.layers[layer].name+" · укажите место на снимке";
+   const cap=q(".pCaption");if(cap)cap.textContent=points.length?"Узлов: "+points.length+" · Завершите построение":tool==="pan"?"":"Слой: "+p.layers[layer].name;
   }
   function finish(){
    if(points.length<(tool==="polygon"?3:tool==="line"?2:1))return report(Error("Недостаточно узлов"));

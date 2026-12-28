@@ -109,6 +109,21 @@ with sync_playwright() as pw:
  p.locator(".pStage img").nth(1).wait_for();p.evaluate("Promise.all([...document.querySelectorAll('.pStage img')].map(i=>i.decode()))".replace("\'",chr(39)))
  p.locator('#photoDesk').evaluate('e=>e.scrollIntoView()')
  p.screenshot(path=str(out/'compare.png'))
+ stage=p.locator('.pStage').first
+ stage.focus()
+ before=stage.locator('.pPlane').bounding_box()
+ stage.dispatch_event('wheel',dict(deltaY=-30,ctrlKey=True,clientX=before['x']+200,clientY=before['y']+100,cancelable=True))
+ p.wait_for_timeout(200)
+ after=stage.locator('.pPlane').bounding_box()
+ assert after['width']>before['width']
+ assert abs(after['x']+200*after['width']/before['width']-before['x']-200)<2
+ stage.dispatch_event('wheel',dict(deltaX=22.5,deltaY=8.4,cancelable=True))
+ p.wait_for_timeout(150)
+ moved=stage.locator('.pPlane').bounding_box()
+ assert abs(moved['x']-after['x']+22.5)<2 and abs(moved['width']-after['width'])<1
+ stage.press('Control+0')
+ p.wait_for_timeout(180)
+ assert abs(stage.locator('.pPlane').bounding_box()['width']-before['width'])<1
  p.select_option('#pMark',items[0]['shapes'][3]['id'])
  p.locator('#pLinks').scroll_into_view_if_needed()
  p.screenshot(path=str(out/'links.png'))

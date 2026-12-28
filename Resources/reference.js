@@ -266,7 +266,7 @@ window.receiveReading=text=>{if(onlineRecord&&typeof text==="string")openText(on
 for(const [id,ru,en] of [["publications","Каталог","Catalogue"],["research","Методы научных исследований","Research methods"],["treatments","Методики реставрации и консервации","Conservation treatments"],["shelf","Мои тексты","My texts"],["pdfs","PDF-библиотека","PDF library"],["materials","Материалы и хронология","Materials & chronology"]]){
  const button=$("#"+id);button.textContent=say(ru,en);
  button.onclick=()=>{
-  modeKey=id;clearFilters();$("#treatmentTools").hidden=id!=="treatments";
+  modeKey=id;if(parent!==window)parent.postMessage({kind:"reference-section",id},"*");clearFilters();$("#treatmentTools").hidden=id!=="treatments";
   for(const tab of document.querySelectorAll("#modes button"))tab.classList.toggle("active",tab===button);
   $("#personal").hidden=["research","treatments","pdfs","materials"].includes(id);
   $("#catalogTools").hidden=$(".suggestions").hidden=$("#wikiTools").hidden=$("#pdfTools").hidden=$("#materialTools").hidden=$("#researchTools").hidden=["research","treatments","pdfs","materials"].includes(id);
@@ -1385,6 +1385,9 @@ for(const [id,caption,values] of [
 }
 function treatmentMethods(r){return r.methods.map(id=>STUDIO_RESEARCH_METHODS.find(m=>m.id===id))}
 const protocols=StudioProtocols,selectedProtocols=new Set();
+const advanced=node("details","","protocol-advanced");
+advanced.append(node("summary","Расширенный поиск"),$("#treatmentMethod"));
+$("#treatmentTools").append(advanced);
 const protocolFilters=[
  ["author","Автор",r=>r.publication.authors.split(", ")],
  ["org","Организация",r=>[r.publication.org]],
@@ -1394,13 +1397,13 @@ const protocolFilters=[
  ["operation","Операция",r=>[r.operation]],
  ["task","Задача",r=>[r.task]],
  ["year","Год",r=>[String(r.publication.year)]],
- ["proof","Данные",r=>[r.composition&&"Состав описан",r.measured&&"Сверены числовые параметры"].filter(Boolean)]
+ ["proof","Данные",r=>protocols.levels.filter((_,i)=>r.proof[i])]
 ];
 for(const [id,title,get] of protocolFilters){
  const s=node("select","");s.id="protocol-"+id;s.setAttribute("aria-label",title);
  s.add(new Option(title,""));
  for(const v of [...new Set(protocols.methods.flatMap(get))].sort((a,b)=>a.localeCompare(b,"ru")))s.add(new Option(v,v));
- s.onchange=search;$("#treatmentTools").append(s);
+ s.onchange=search;advanced.append(s);
 }
 const compareProtocols=node("button","Сопоставить","btn small"),resetProtocols=node("button","Сбросить выбор","btn small");
 $("#treatmentTools").append(compareProtocols,resetProtocols);
@@ -1441,6 +1444,8 @@ function openProtocol(r){
  body.append(node("p",r.group+" → "+r.operation,"sub"),node("strong",p.authors+" · "+p.year+" · "+p.org));
  methodSection(body,"Область применения",r.base+" · "+r.damage);
  methodSection(body,"Материалы",r.material);
+ methodSection(body,"Полнота описания",protocols.levels.filter((_,i)=>r.proof[i]).join(" · ")||"Цифровой процесс");
+
  methodSection(body,"Разработка",r.developer);
  body.append(node("p","Изложение источника. Экспертная проверка не проведена. Применимость оценивает реставратор.","sub"));
  protocolFacts(body,r);
@@ -1448,11 +1453,9 @@ function openProtocol(r){
  for(const c of protocols.cases.filter(x=>x.method===r.id))methodSection(body,"Применение · "+protocols.locator(c.ref),c.title);
  methodSection(body,"Публикация · "+p.access,p.authors+". "+p.title+". "+p.edition);
  scienceLink(body,{title:p.doi?"DOI "+p.doi:"Издание · "+p.year,url:p.url});
- if(r.history||r.source==="H25"){
-  const a=protocols.publications.early;
-  methodSection(body,"Предшествующая публикация",a.authors+". "+a.title+". "+a.edition+". "+a.access+".");
-  scienceLink(body,{title:"ГосНИИР · выпуск 5",url:a.url});
-  methodSection(body,"Что удалось сверить","Общая тема и соавтор Л. И. Яшкина. С. 117–121 указаны в курсе 2022 г. (PDF 48, печ. 93, прим. 4), с. 93–113 — в № 2 за 2023 г. (PDF 15, печ. 14, прим. 1). В оглавлении ГосНИИР позднее название начинается с «Реставрация», в тексте EPUB — с «Методика реставрации». 1978–2008 — период в заглавии. Состав и приёмы приведены только по поздней работе. Изменения относительно 1979 г. и персональное авторство разработки не установлены.");
+ if(["early","H25"].includes(r.source)){
+  methodSection(body,"Сопоставление редакций · 1979 и 2013","С. 118–119 оригинала 1979 г. уже содержат 5 % ПВБ в этиловом спирте, ширину полос и 80 °C. Поздняя глава (EPUB 25–26) называет также изопропиловый спирт. Это различие текстов, дата изменения не установлена. На с. 120 раннее ограничение для ветхого хрупкого холста относится к методу в целом, в позднем тексте (EPUB 27) оно сформулировано для кромок. Это не разрешение применять метод при ветхости.");
+  methodSection(body,"Пагинация","1979 · печатные с. 117–121, PDF 119–123. 2013 · с. 93–113 по ссылке в № 2 за 2023 г., с. 14. Позиции EPUB относятся только к текстовой копии.");
  }
  for(const id of r.materials){
   const m=resolveMaterial(id);if(!m)continue;
@@ -1466,7 +1469,7 @@ function renderTreatments(query){
  const out=$("#results");out.replaceChildren();
  $("#clip").hidden=$("#outside").hidden=$("#foot").hidden=true;
  const group=$("#treatmentGroup").value,legacy=$("#treatmentStatus").value==="operations",method=$("#treatmentMethod").value;
- $("#msg").textContent=legacy?"Общие категории для навигации. В число методик не входят.":"Данные публикаций без экспертного заключения. Для сравнения отметьте работы по одной задаче. Для EPUB указаны страницы локальной текстовой копии.";
+ $("#msg").textContent=legacy?"Общие категории для навигации. В число методик не входят.":"Без экспертного заключения · EPUB обозначает позиции электронной копии";
  for(const s of document.querySelectorAll("#treatmentTools [id^=protocol-]"))s.hidden=legacy;
  compareProtocols.hidden=legacy;refreshSelection();
  const terms=normalize(query).split(" ").filter(Boolean),all=legacy?protocols.operations:protocols.methods;
@@ -1476,7 +1479,7 @@ function renderTreatments(query){
   const fields=normalize([JSON.stringify(r),...r.refs.map(k=>treatments.web[k]?.[0]||treatments.resolve(k,[]).label),r.history?protocols.publications.early.authors:"",...r.materials.map(k=>resolveMaterial(k)?.name),...treatmentMethods(r).map(m=>m.title)].join(" "));
   return terms.every(t=>fields.includes(t));
  });
- $("#count").textContent=(legacy?"Категории":"Методики")+" · "+records.length+" из "+all.length;
+ $("#count").textContent=(legacy?"Категории":"Методики")+" · "+records.length+" из "+all.length+(legacy?"":" · Публикации · "+new Set(records.map(r=>r.source)).size);
  if(!records.length)out.append(node("p","Нет совпадений. Измените запрос или сбросьте фильтры."));
  for(const r of records){
   const b=node("button","","research-method-card treatment-card");b.dataset.treatment=r.id;
@@ -1485,12 +1488,12 @@ function renderTreatments(query){
   const p=r.publication,box=node("article","","protocol-card");
   b.append(node("span",p.authors+" · "+p.year),node("strong",r.material),node("span",r.base+" · "+r.damage));
   b.onclick=()=>openProtocol(r);box.append(b);
-  const a=node("button",p.org+" · "+r.refs.map(protocols.locator).join(", ")+" ↗","btn small");
+  const a=node("button",p.org+" · "+protocols.compact(r)+" ↗","btn small");
   a.title=p.title+" · "+p.edition;
   a.onclick=async()=>{
    const temp=node("div","");await treatmentSources(temp,r);
    const link=temp.querySelector(".method-page");
-   if(link)await link.onclick();else openProtocol(r);
+   if(link){await link.onclick();if(!$("#pdfViewer").open)openProtocol(r)}else if(treatments.web[r.refs[0]])temp.querySelector("a")?.click();else openProtocol(r);
   };
   box.append(a);
   if(protocols.methods.some(x=>x!==r&&x.task===r.task)){
@@ -1521,9 +1524,9 @@ async function treatmentSources(parent,r){
   const web=treatments.web[ref];
   if(web){scienceLink(parent,{title:web[0],url:web[1]});continue}
   const {record,page,label}=treatments.resolve(ref,STUDIO_OPEN_PDF_CATALOG);
-  const where=(ref.startsWith("H")?"Текстовая копия EPUB":"PDF")+" · стр. "+page;
+  const where=protocols.locator(ref)+(protocols.locator(ref).startsWith("с.")?" · PDF "+page:"");
   const section=node("section","","method-ref");
-  section.append(node("p",label));
+  if(r.refs.find(k=>k[0]===ref[0])===ref)section.append(node("p",label));
   parent.append(section);
   if(!record){section.append(node("small",where+" · нет однозначного совпадения с локальным изданием"));continue}
   const open=node("button",where+" →","btn small method-page");
@@ -2332,6 +2335,9 @@ function chooseCatalog(local,retryIds=[]){
 if(STUDIO_DOMESTIC.length)$("#domesticDownload").textContent=say("Загрузить отечественные PDF","Download Russian PDFs");
 $("#domesticDownload").onclick=()=>STUDIO_DOMESTIC.length?chooseCatalog(true):localScope("ru");
 $("#openLibraryDownload").onclick=()=>chooseCatalog(false);
+window.addEventListener("message",e=>{
+ if(parent!==window&&e.source===parent&&e.data?.kind==="open-licensed-library"&&section==="library"&&!openLibraryDialog.open)chooseCatalog(false);
+});
 $("#closeOpenLibrary").onclick=()=>{if(openQueue?.running){window.StudioOpenLibrary.pause(openQueue);$("#resumeOpenDownload").hidden=false;$("#pauseOpenDownload").hidden=true;}openLibraryDialog.close()};
 $("#updateOpenCatalog").onclick=()=>updateOpenCatalog();
 $("#startOpenDownload").onclick=startOpenDownload;

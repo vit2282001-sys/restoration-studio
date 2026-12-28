@@ -473,6 +473,13 @@ async function restoreProjects(bytes){
  await call("save",{state:next});state=next;render()
 }
 if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
+ if(e.data?.kind==="reference-section"&&e.source&&e.source===$("#referenceFrame")?.contentWindow&&["materials","methods","library","treatments"].includes(view)){
+  const id=e.data.id;
+  if(["research","materials","treatments","pdfs","shelf","publications"].includes(id)){
+   view=id==="research"?"methods":["materials","treatments"].includes(id)?id:"library";renderSidebar();
+  }
+  return;
+ }
  if(e.source&&e.source===$("#referenceFrame")?.contentWindow&&e.data?.kind==="bibliography"&&["ris","bib"].includes(e.data.format)&&typeof e.data.text==="string")return exportFile("Restoration-Studio."+e.data.format,e.data.text);
  if(e.source!==$("#referenceFrame")?.contentWindow||e.data?.kind!=="link-study"||typeof e.data.citation!=="string")return;
  if(!state.documents.length)return toast("Сначала создайте паспорт");

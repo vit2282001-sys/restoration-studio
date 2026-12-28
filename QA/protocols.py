@@ -11,12 +11,13 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:(errors.append(str(e)),print(e)))
  p.goto((src/'reference.html').as_uri()+'#ru/light/embedded-mac/treatments')
  p.wait_for_selector('.treatment-card')
- assert p.locator('.treatment-card').count()==32
+ assert p.locator('.treatment-card').count()==p.evaluate("StudioProtocols.methods.length")
  print(p.evaluate('()=>[document.querySelector("#treatmentTools").offsetHeight,document.body.scrollWidth]'))
  p.screenshot(path=str(out/'catalog.png'))
+ p.click(".protocol-advanced summary")
  p.select_option('#protocol-author',label='Л. И. Яшкина')
  p.wait_for_timeout(450)
- assert p.locator(".treatment-card").count()==3
+ assert p.locator(".treatment-card").count()==5
  p.select_option('#protocol-author','')
  p.wait_for_timeout(450)
  p.add_style_tag(content='#reader[open]{position:absolute;inset:0 auto auto 0!important;top:0;margin:0 auto;max-height:none!important;height:auto!important;overflow:visible!important}#reading{max-height:none!important;height:auto!important;overflow:visible!important}')
@@ -25,10 +26,10 @@ with sync_playwright() as pw:
   p.evaluate('window.scrollTo(0,0)')
   print(name,p.locator("#reader").bounding_box());p.locator('#reader').screenshot(path=str(out/(name+'.png')))
   p.evaluate('document.querySelector("#reader").close()');p.set_viewport_size({"width":1450,"height":1000})
- for id in ['pvb-butt','ak-edge','wood-two','mc-paste']:
+ for id in ['surovov-1979','filatov-transfer','pvb-butt','ak-edge','wood-two','mc-paste']:
   p.click('[data-treatment="'+id+'"]')
   shot(id)
- for name,ids in [('tear',['pvb-butt','heiber-suture']),('wood',['wood-two','wood-regal'])]:
+ for name,ids in [('tear',['surovov-1979','pvb-butt']),('wood',['wood-two','wood-regal'])]:
   for id in ids:p.locator('.protocol-card:has([data-treatment="'+id+'"]) input').check()
   p.get_by_text('Сопоставить · 2',exact=True).click()
   shot(name)

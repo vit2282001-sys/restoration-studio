@@ -124,10 +124,10 @@ window.StudioScholar = (() => {
   const q='(TITLE_ABS:"cultural heritage" OR TITLE_ABS:"wall painting" OR TITLE_ABS:"painting conservation")'+terms.map(x=>' AND TITLE_ABS:"'+x+'"').join("")+(recent?" AND FIRST_PDATE:["+since+" TO 3000-01-01]":"");
   return "https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+new URLSearchParams({query:q,pageSize:12,format:"json",resultType:"core"});
  }
- async function search(entities=[],{recent=false,force=false,fetcher,cache}={}){
+ async function search(entities=[],{recent=false,force=false,fetcher,cache,provider="all",topic=""}={}){
   // Rebuild terms from known labels. Never send titles, excerpts, profile fields or filenames.
-  const terms=E.keywords(entities).slice(0,2);
-  const results=await Promise.all(Object.keys(providers).filter(p=>p!=="core"||credentials.core).map(async p=>{
+  const terms=["canvas lining","varnish removal","paint consolidation","wooden panel","inpainting","modern painting"].includes(topic)?[topic]:E.keywords(entities).slice(0,2);
+  const results=await Promise.all(Object.keys(providers).filter(p=>(provider==="all"||p===provider)&&(p!=="core"||credentials.core)).map(async p=>{
    const id=["search",p,recent,...terms].join("|");
    try{
     const old=cache&&!force&&await cache.get(id);

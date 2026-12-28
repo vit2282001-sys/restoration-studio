@@ -108,6 +108,15 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#pdfDismiss').click();
         if (\(CommandLine.arguments.contains("--test-migration") ? "true" : "false")) {
           const userItems=STUDIO_OPEN_PDF_CATALOG.filter(x=>x.managed);
+          if (\(CommandLine.arguments.contains("--test-d2") ? "true" : "false")) {
+            const scan=StudioTreatments.resolve("J120",userItems);
+            if(!scan.record||scan.record.pageCount!==276||!scan.record.textPages.some(x=>x.page===120))return 'missing-1979';
+            const slot=document.createElement('div');
+            await treatmentSources(slot,{refs:["J120"]});
+            await slot.querySelector('.method-page').onclick();
+            if(!document.querySelector('#pdfFrame').src.endsWith('#page=120'))return 'wrong-scan-page';
+            document.querySelector('#pdfDismiss').click();
+          }
           if(userItems.length!==\(Int(ProcessInfo.processInfo.environment["STUDIO_QA_COUNT"] ?? "") ?? 162))return 'migration-count';
           if (\(CommandLine.arguments.contains("--test-fond") ? "true" : "false")) {
             const source=userItems.find(p=>p.originalFormat==="ppt"&&p.indexedPageCount);
