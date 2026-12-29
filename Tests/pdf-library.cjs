@@ -26,7 +26,7 @@ const ref=fs.readFileSync(path.join(root,"reference.js"),"utf8"),html=fs.readFil
 assert.match(ref,/let pdfRenderToken=0/);assert.match(ref,/const token=\+\+pdfRenderToken/);assert.match(ref,/if\(token!==pdfRenderToken\)return/,"parallel PDF-list renders cannot append the same cards twice");
 assert.match(html,/@media\(max-width:850px\).*#results\{grid-template-columns:minmax\(0,1fr\)\}/,"embedded library cards fit a narrow Studio pane");
 assert.match(fs.readFileSync(path.join(root,"research-store.js"),"utf8"),/indexedDB\.open\("studio-reference-texts",2\)/);assert.match(fs.readFileSync(path.join(root,"research-store.js"),"utf8"),/createObjectStore\("articles"\)/);assert.match(fs.readFileSync(path.join(root,"research-store.js"),"utf8"),/createObjectStore\("pdfs"/);
-assert.match(ref,/const pdfPut=record=>pdfTx\("readwrite",s=>s\.put\(record\)\)/,"imported PDF records, metadata, bookmarks and text indexes persist in IndexedDB");
+assert.match(ref,/async function pdfPut\(record\)\{\s*try\{return await pdfTx\("readwrite",s=>s\.put\(record\)\)/,"imported PDF records, metadata, bookmarks and text indexes persist in IndexedDB");
 assert.match(ref,/const pdfAll=\(\)=>pdfTx\("readonly",s=>s\.getAll\(\)\)/,"saved PDF records are reloaded when the library opens again");
 assert.match(ref,/await pdfPut\(rec\);return rec/,"PDF import waits until its record is stored before reporting success");
 assert.match(ref,/async function pdfRemember/);assert.match(ref,/downloadOpenCandidate/);assert.match(ref,/lastChecked/);assert.match(ref,/Europe PMC/);assert.match(ref,/state\.bookmarks/);assert.match(ref,/function searchOpenPdf/);assert.match(ref,/confirm\(say\("Удалить/);

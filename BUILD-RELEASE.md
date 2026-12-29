@@ -60,3 +60,5 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 Единственный рабочий путь /Applications/Restoration Studio.app. До замены закрой программу и сверь полную резервную копию данных и архив предыдущей сборки. Обновляй только этот пакет. Не оставляй в Spotlight исполняемые копии, включая FIXED, NEW, Preview2, FINAL. Тестовые приложения после проверки архивируй или перемещай в Корзину.
 
 Для данной установки используйте STUDIO_WORKING_INSTALLATION=1 bash install-macos.command после закрытия и сверки полной копии профиля. Установщик дополнительно архивирует старый пакет и сверяет распаковку. Проверить codesign --verify --deep --strict, версию и коммит в меню. Для тестов используйте --build-only с распаковкой во временном закрытом каталоге.
+
+Для расширенной изолированной проверки запустить STUDIO_I1=/путь/к/закрытому/каталогу python QA/photos.py с копией чистой формы base.docx. Скрипт создаёт passport.docx, album.docx и combined.docx. Не использовать каталог рабочих документов. Для повторной проверки файла публикаций и мониторинга выполнить node Tests/pdf-library.cjs, python QA/research.py и python QA/monitor.py.

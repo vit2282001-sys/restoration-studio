@@ -1,7 +1,7 @@
 """Offline photos, source pixels, reference links and two independent restores."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import time,hashlib,base64,xml.etree.ElementTree as ET
+import os,time,hashlib,base64,xml.etree.ElementTree as ET
 out=Path('build/qa-F')
 out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
@@ -141,6 +141,64 @@ with sync_playwright() as pw:
  assert p.locator('.pThumb').count()==1
  p.click('[data-action=tab][data-id=form]')
  p.wait_for_selector('[data-record="work:0"]',state='attached')
+ if os.environ.get("STUDIO_I1"):
+  folder=Path(os.environ["STUDIO_I1"])
+  p.evaluate("()=>nav('materials')")
+  p.frame_locator('#referenceFrame').locator('#diagnosticSearch').wait_for()
+  f=next(x for x in p.frames if 'reference.html' in x.url)
+  f.fill('#q','Неаполитанская')
+  f.locator('.material-card').first.wait_for()
+  f.click('#clear');f.click('#diagnosticSearch')
+  f.select_option('#sign-color','Жёлтые')
+  f.select_option('#sign-element','Sb')
+  assert 'Неаполитанская' in f.locator('.matches button').first.inner_text()
+  p.keyboard.press('Escape')
+  f.click('#publications')
+  f.evaluate("""async()=>{await addPaper(['ru','Исследование микрошлифа','Автор','Учебное издание','https://example.org/qa',''],'Микрошлиф. Первый фрагмент. Второй фрагмент.');search()}""")
+  f.fill('#q','Исследование микрошлифа')
+  f.locator('#results button',has_text='Читать').first.click()
+  f.wait_for_selector('#bookText')
+  f.click('#readerLink')
+  f.fill('.library-actions input','Первый фрагмент')
+  f.click('.library-actions button[type=submit]')
+  p.select_option('#fld_doc','photo-test')
+  p.click('#modalForm button[type=submit]')
+  p.wait_for_function("async()=> (await StudioResearchStore.get('lab:photo-test')).some(x=>x.quote==='Первый фрагмент')")
+  f.click('#pdfDismiss')
+  f.click('#treatments')
+  f.click('[data-treatment="banner-consolidation"]')
+  f.locator('.methodTabs button',has_text='Методика').click()
+  title=f.inner_text('#readTitle')
+  f.click('#dismiss')
+  p.evaluate("""async ([data,title])=>{
+   standardBlank={id:'base',name:'Форма 14',data};await saveLibrary([],'base');
+   view='photo-test';tab='form';
+   const d=getDoc();Object.assign(d,{year:'2020',inventory:'Т-1',subtitle:'Учебный объект'});
+   Object.assign(d.form,{paint:'Утрата 5мм.',condition:'Разрыв у кромки.',materials:'Холст, масло',history:'Длинное описание. '.repeat(1850),plan:'Дублирование кромок',rationale:title,deviation:'Согласовано укрепление красочного слоя',after:'Заключение учебной проверки'});
+   d.form.workRows.push(['Выполнено дублирование кромок. Картина дублирована на новый холст.','','','','','']);
+   const list=await StudioResearchStore.get("photos:photo-test");
+   await StudioResearchStore.put("albums:photo-test",[{name:'Тест',id:uid(),t:Album.defaults(),items:list.map(p=>({id:uid(),photo:p.id,section:Album.defaults().sections[0]}))}]);
+   render()
+  }""",[base64.b64encode((folder/'base.docx').read_bytes()).decode(),title])
+  p.locator('[data-action=workTrial]').evaluate("x=>x.click()")
+  p.fill('#fld_result','Участок А')
+  p.click('#modalForm [type=submit]')
+  p.wait_for_function('()=>getDoc().form.workRows.length===3')
+  p.locator('[data-action=offlineForm]').evaluate('x=>x.click()')
+  p.locator('.review-item',has_text='Сверьте с программой').first.wait_for()
+  p.evaluate('()=>document.querySelector("#modal").close()')
+  for mode in ['passport','album','combined']:
+   start=time.monotonic()
+   raw=p.evaluate("""async mode=>{
+    const d=structuredClone(getDoc()),list=await StudioResearchStore.get("photos:photo-test"),[a]=await StudioResearchStore.get("albums:photo-test");
+    const model=Album.plan(a,list,d,[]);Album.sync(d,model);
+    return encodedWord(mode==='passport'?wordDraft(d):await Album.build(model,d,null,mode==='combined'))
+   }""",mode)
+   (folder/(mode+'.docx')).write_bytes(base64.b64decode(raw))
+   print(mode,time.monotonic()-start,flush=True)
+  p.evaluate("()=>persist()")
+  p.wait_for_function("()=>saveQueue.then(()=>!saveFault)")
+  start=time.monotonic()
  p.evaluate("""async()=>{
   const bytes=await projectArchive(false);
   if([...zipUnpack(bytes).keys()].filter(k=>k.startsWith('photos/')).length!==2)throw Error('dedup');
@@ -149,15 +207,26 @@ with sync_playwright() as pw:
  items=p.evaluate('StudioResearchStore.get("photos:photo-test")')
  snap=p.evaluate('qaZIP')
  (out/'demo.zip').write_bytes(base64.b64decode(snap))
+ # Native snapshots pair state.json with WebKit frames. Browser storage keeps the registry separately.
+ registry=p.evaluate("()=>call('load')")
  frames=p.evaluate('async()=>{ProfileStream.start();let a=[],f;while(f=await ProfileStream.next())a.push(f);return a}')
  for mode in ['zip','frames']:
   dest=page()
   if mode=='zip':dest.evaluate('async s=>restoreProjects(Uint8Array.from(atob(s),x=>x.charCodeAt(0)))',snap)
   else:dest.evaluate('async fs=>{for(const f of fs)await ProfileStream.accept(f);if(!ProfileStream.complete())throw Error("frames")}',frames)
   assert dest.evaluate('StudioResearchStore.get("photos:photo-test")')==items
-  assert dest.evaluate('StudioResearchStore.get("lab:photo-test")')[0]['id']=='probe'
+  assert any(x['id']=='probe' for x in dest.evaluate('StudioResearchStore.get("lab:photo-test")'))
   for x in [a,c]:
    h=hashlib.sha256(x).hexdigest()
    assert dest.evaluate('async h=>encodedWord(new Uint8Array(await (await StudioResearchStore.get("original:"+h)).arrayBuffer()))',h)==base64.b64encode(x).decode()
+  if os.environ.get("STUDIO_I1"):
+   assert dest.evaluate("async()=> (await StudioResearchStore.get('lab:photo-test')).some(x=>x.quote==='Первый фрагмент')")
+   assert dest.evaluate("async()=> (await StudioResearchStore.get('albums:photo-test'))[0].items.length===3")
+   if mode=="frames":dest.evaluate("state=>call('save',{state})",registry)
+   dest.reload();dest.wait_for_function("()=>ready")
+   assert dest.evaluate("()=>state.documents[0].form.workRows.length===3 && state.documents[0].form.history.length>30000")
+   dest.evaluate("()=>{view='photo-test';tab='form';render()}")
+   dest.locator('[data-form=paint]').evaluate("x=>{x.value='После восстановления';x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}))}")
+   dest.wait_for_function("()=>getDoc().form.paint==='После восстановления'")
   print(mode,'OK',flush=True)
  assert not errors,errors
