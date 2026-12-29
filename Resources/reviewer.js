@@ -10,7 +10,66 @@ window.StudioReview=(()=>{
   [/син[а-я]+ кобальт|син[а-я]+ тенара/i,1750,37,"Описан предшественник второй половины XVIII в. Для фабричного производства сопоставлены сведения о 1795 и 1804 гг."]
  ];
  const method=id=>({section:"methods",id,title:STUDIO_RESEARCH_METHODS.find(x=>x.id===id)?.title+" · ограничения метода"});
- const operations=[/укрепл|укрепить/i,/дублиров/i,/тониров/i,/расчист/i,/промыв/i,/очист/i,/восполн/i,/удалени[еяю] лака|удал[ие][а-я]* лак/i,/подвед[а-я]* кром/i];
+ const channels=["Научная рецензия","Логика реставрационных мероприятий","Терминология","Полнота документации","Орфография и пунктуация","Типографика и оформление"];
+ function channel(t){
+  if(t.source||["lab","origin","auth","support","formula","year","period"].includes(t.code)||t.kind==="Обоснование")return 0;
+  if(["future","past","change","dates","sequence","outcome","recipe","ratio","fraction"].includes(t.code)||/совпадает с программ/i.test(t.reason))return 1;
+  if(t.type===3||/Словарь|Терминология/.test(t.kind)||/операци.*границ/i.test(t.advice))return 2;
+  if(/Орфография|Пунктуация|Грамматика|Стиль/.test(t.kind))return 4;
+  if(/Размеры|Оформление/.test(t.kind))return 5;
+  return t.type===2&&!t.code&&/причин|доказательств/i.test(t.reason)?0:3;
+ }
+ const trials=["Пробное укрепление","Пробная расчистка","Проба растворимости","Пробный участок","Подбор состава","Апробация методики","Контрольный образец"];
+ const trialPatterns=[/пробн[а-яё]* укрепл|проб[а-я]* (?:на )?укрепл/i,/пробн[а-яё]* (?:расчист|очист)|проб[а-я]* (?:на )?расчист/i,/растворимост/i,/пробн[а-яё]* участ|тестов[а-яё]* участ/i,/подбор|подбира|проб[а-я]* состав|проб[а-я]* кле/i,/апробац|испытани[ея] методик/i,/контрольн[а-яё]* образ/i];
+ function trialKind(text){
+  return trials.find((x,i)=>trialPatterns[i].test(text)||text.toLowerCase().includes(x.toLowerCase()));
+ }
+ const labWords=/лабораторн|микропроб|анализ[а-я]* проб|исследовани[а-я]* проб|шлиф|микроскоп|спектр|хроматограф|рфа|xrf|протокол исследован|результат[а-я]* (?:анализа|исследован)/i;
+ const sampling=/отбор|отобра[нт]|взя[тл]|изъят|образец материал/i;
+ function sampleKind(text,field,near="",registered=false){
+  if(/контрольн[а-яё]* образ/i.test(text))return trials[6];
+  if(/отбор|взяти|отобран/i.test(text)&&/пробн[а-яё]* участ/i.test(text)&&!/образц|проб[ыу] материала/i.test(text))return trials[3];
+  if(sampling.test(text))return "Отбор образца";
+  if(trialKind(text))return trialKind(text);
+  if(labWords.test(text))return "Лабораторная проба";
+  if(trialKind(near))return trialKind(near);
+  if(field.key==="work"&&/пробн|подбор|укрепл|расчист|кле[яй]|раствор|эмульси|состав/i.test(near))return "Реставрационное испытание";
+  if(field.key==="research"||labWords.test(near)||registered&&/см\.|ссылк|согласно/i.test(text))return "Лабораторная проба";
+  return "Назначение не установлено";
+ }
+ const families=[
+  ["укрепление",/укрепл|укрепить|консолид|консолидац|закрепл|подклейк/i],
+  ["дублирование",/дублиров|дублир[а-я]+ на нов|подведени[ея] нового холста/i],
+  ["тонирование",/тониров|ретуш|восполнени[ея] утрат живописи/i],
+  ["удаление покрытия",/утоньш[а-я]* (?:сло[яй] )?лак|удал[а-я]* (?:сло[яй] )?(?:лак|покрыти)|расчист[а-я]*[^.;]{0,40}от лака/i],
+  ["очистка",/очист|промыв|обеспыл|удал[а-я]* (?:поверхностн[а-я]* )?загрязнен/i],
+  ["восполнение грунта",/восполн[а-я]* (?:утрат )?грунт|подведени[ея] (?:реставрационн[а-я]* )?грунт|мастиков/i],
+  ["расчистка",/расчист|удал[а-я]* (?:поздн[а-я]* )?(?:запис|поновлен)/i],
+  ["кромки",/(?:подвед|укреп|дублир)[а-я]+ [^.;]{0,25}кром/i],
+  ["деформации",/устран[а-я]* деформац|выправлен|распрямлен/i]
+ ];
+ function actions(text){
+  const found=new Set();
+  for(const clause of text.split(/[;.!?\n]|,\s*(?:а |затем |после чего )/i)){
+   if(/отказ|не (?:провод|выполн|планир)|предыдущ|прежн|ранее|пробн|проб[аыуе] (?:№|\d)|апробац|подбор|подготовительн|вспомогательн|для последующ/i.test(clause)||trialKind(clause))continue;
+   if(/промыв|очист/i.test(clause)&&/заплат|инструмент|кист[ьи]|дублировочн[а-я]* (?:полос|ткан)/i.test(clause)&&!/поверхност[ьи] (?:картин|произведен|живопис)/i.test(clause))continue;
+   const hit=families.filter(([,re])=>re.test(clause)).map(x=>x[0]);
+   for(const k of hit){
+    if(k==="расчистка"&&hit.includes("удаление покрытия")||["укрепление","дублирование"].includes(k)&&hit.includes("кромки"))continue;
+    found.add(k);
+   }
+  }
+  return [...found];
+ }
+ function differences(plan,change,work){
+  const approved=new Set([...actions(plan),...actions(change)]);
+  if(/(?:дублиров|укрепл|подвед)[а-я]* (?:[^.;]{1,24} )?кром/i.test(plan+" "+change))approved.add("кромки");
+  // A lining strip is not evidence that the full support was lined.
+  if(/кром/i.test(work)&&!/вс[её] (?:полотно|холст)|по всей площади|сплошн[а-я]* дублиров/i.test(work)&&approved.has("кромки"))approved.add("дублирование");
+  if(!approved.size)return [];
+  const parents={"кромки":["дублирование"],"очистка":["расчистка","удаление покрытия"],"расчистка":["удаление покрытия"],"деформации":["дублирование"]};
+  return actions(work).filter(k=>!approved.has(k)&&!parents[k]?.some(p=>approved.has(p)));
+ }
  const split=new Intl.Segmenter("ru",{granularity:"sentence"});
  function mode(text,key,previous=""){
   const s=text.toLowerCase().replace(/ё/g,"е");
@@ -21,10 +80,10 @@ window.StudioReview=(()=>{
   if(/нет (?:данных|сведений)|нет оснований|неизвестно|сведени[яй] отсутствуют|данных недостаточно|не установлено,/.test(s))return "нет сведений";
   if(/не исключ|предполож|возможн|гипотез|вероятно|под вопросом|может |возможно|\?/.test(s))return /пигмент|проб|диагноз|белил|присутств|наличи|содерж|состав/.test(s)?"диагностическая гипотеза":"предположение";
   if(/(?:^|\s)не (?:был[аио]? )?(?:обнаруж|подтверж|идентифицир|доказан|определен|провод|выполн|выяв|содерж|установ|использ|примен|проведен)|отсутству|не удалось|не доказан/.test(s))return "отрицание";
-  if(/предыдущ|предшеств|прежн|при прошл|ранее|старой реставрац/.test(s)||["history","paintRepair","coatingRepair"].includes(key))return "прежняя реставрация";
+  if(/при предыдущем исследован|предыдущ|предшеств|прежн|при прошл|ранее|старой реставрац/.test(s)||["history","paintRepair","coatingRepair"].includes(key))return "прежняя реставрация";
   if(/изменени[ея] программ|взамен|вместо|заменен/.test(s)||key==="deviation")return "изменение программы";
   if(/утвержден|одобрен|согласован/.test(s))return "утверждено";
-  if(/в будущем|в дальнейшем (?:выполнить|провести)|планиру|намечен|предстоит|предложен|предлага|запланир|будет |рекоменд|предусмотр/.test(s))return "предложено";
+  if(/в будущем|в дальнейшем (?:выполнить|провести)|планиру|намечен|предстоит|предложен|предлага|запланир|будет |рекомендуется|рекомендовано|рекомендованы|предусмотр/.test(s))return "предложено";
   if(/(?:выполнен|проведен|завершен|осуществлен|применен|удален|укреплен)[аоы]?(?![а-я])/.test(s)&&key!=="research")return "выполнено";
   if(/установлен|идентифицир|обнаруж|выявлен|доказан|определен|подтвержд|показал/.test(s))return key==="research"||/рфа|xrf|проб[аеы]|анализ/.test(s)?"результат исследования":"утверждение";
   if(/видн[аоы]|наблюд|при осмотр|отмечен/.test(s))return "наблюдение";
@@ -98,10 +157,11 @@ window.StudioReview=(()=>{
     if(/\d+\s*[:/]\s*\d+/.test(t)&&!/масс|объ[её]м|вес|мл|грамм|\sг\b/i.test(t))add("ratio",f,"Не указан способ задания пропорции",cite(f),"Уточните, относятся ли части к массе или объёму.",4);
    }
   }
-  const varnishRemoval=s=>/удал[а-яё]* (?:сло[яй] )?лака|расчист[а-яё]*[^.;]{0,40}от лака/i.test(s);
   for(const f of journal){
-   const status=mode(f.text,"work");
-   if(plan&&!tentative(status)&&operations.some(r=>r.test(plan))&&operations.some(r=>r.test(f.text)&&!r.test(plan)&&!r.test(change)&&!(/расчист|удал/.test(r.source)&&varnishRemoval(plan)&&varnishRemoval(f.text))))add("change",f,"Операция не найдена в программе",cite(get("plan")[0]),"Сверьте с программой и протоколом изменений. Возможны синонимы.",2);
+   const diff=differences(plan,change,f.text);
+   if(!diff.length||tentative(mode(f.text,"work"))&&!/выполнен|провед[её]н/i.test(f.text))continue;
+   add("change",f,"Сверьте с программой · "+diff.join(", "),"Программа — "+plan+(change?"\nИзменения — "+change:"")+"\nЖурнал — "+f.text,
+    "Проверьте, является ли операция частью согласованного этапа или отдельно оформленным изменением.",2);
   }
   const numbers=new Map(),samples=new Set();
   for(const f of get("photos").filter(f=>f.col===1)){
@@ -111,11 +171,23 @@ window.StudioReview=(()=>{
   }
   for(const l of context.labs||[])for(const m of String(l.title).matchAll(/(?:проб[аыуе]\s*)?№\s*(\d+)/giu))samples.add(m[1]);
   for(const f of get("research"))for(const m of f.text.matchAll(/проб[аыуе]\s*№?\s*(\d+)/giu))samples.add(m[1]);
+  const neighbors=new Map();
+  for(let i=0;i<rows.length;i++){
+   const f=rows[i];
+   neighbors.set(f,[rows[i-1],rows[i+1]].filter(x=>x&&x.key===f.key&&x.table===f.table&&(f.row==null||x.row===f.row)).map(x=>x.text.slice(0,200)).join(" "));
+  }
   for(const s of all){
    const {field:f,key,text:t,status}=s,lab=key==="research"||key==="work"?row(f):key==="labEntry"?f.text:t;
    const note=(...args)=>{const [code,r,b,a,type,src,limit]=args;add(code,f,r,b,a,type,src,limit,s)};
    if(key&&key!=="photos"&&key!=="header")for(const m of t.matchAll(/(?:фото|ил\.|рис\.)\s*№?\s*(\d+)/giu))if(!numbers.has(m[1]))note("photo","Номер "+m[1]+" не найден в перечне","Иллюстративный материал · "+numbers.size+" явных номеров","Проверьте отдельное приложение и синхронизацию.",2);
-   if(key&&key!=="research"&&key!=="header")for(const m of t.matchAll(/проб[аыуе]\s*№?\s*(\d+)/giu))if(!samples.has(m[1]))note("sample","Нет записи о пробе № "+m[1],"Исследования и карточки проб","Сверьте протокол и номер пробы.",2);
+   if(key&&key!=="header"&&/проб[а-я]*|образец|апробац|подбор/i.test(t)){
+    const near=f.text.slice(Math.max(0,s.start-260),s.start)+" "+f.text.slice(s.start+t.length,s.start+t.length+190)+" "+(neighbors.get(f)||"");
+    const role=sampleKind(t,f,near,samples.size>0);
+    s.role=role;
+    if(role==="Лабораторная проба"&&key!=="research"&&key!=="labEntry"&&!/не (?:брали|отбирал|проводил)|планир|отказ|нет данных/i.test(t)){
+     for(const m of t.matchAll(/(?:микро)?проб[аыуе]\s*№?\s*(\d+)/giu))if(!samples.has(m[1]))note("sample","Нет записи о лабораторной пробе № "+m[1],"Исследования и карточки проб · "+role,"Сверьте протокол, идентификатор и лабораторный журнал.",2);
+    }
+   }
    if(key==="work"&&!f.col&&status==="предложено")note("future","В журнале описан план","Ход реставрации · "+status,"Отделите план от фактически выполненной операции.",2);
    if(key==="plan"&&status==="выполнено"&&!/пробн|предварительн/i.test(t))note("past","В программе указано выполнение","Программа · "+status,"Проверьте, не описана ли предыдущая проба.",2);
    if(tentative(status))continue;
@@ -205,7 +277,33 @@ window.StudioReview=(()=>{
  function compact(text){
   return analyze([{text,label:"Текст"}]).tips.map(t=>({...t,kind:types[t.type],origin:"Правила",replacement:"",reason:t.reason+". "+t.advice+(t.source?" "+t.source.title:"")}));
  }
- return {analyze,mode,types,compact,statements};
+ return {analyze,mode,types,compact,statements,channel,channels,trials,sampleKind,actions,differences};
+})();
+
+window.ReviewGroups=(()=>{
+ function filters(tips){
+  return '<details class="review-filters"><summary>Категории · научных замечаний '+tips.filter(t=>t.channel===0).length+'</summary>'+StudioReview.channels.map((name,i)=>'<label style="display:block"><input type="checkbox" checked data-channel="'+i+'"> '+esc(name)+' · '+tips.filter(t=>t.channel===i).length+'</label>').join("")+'</details>';
+ }
+ function html(tips,render){
+  const groups=new Map();
+  tips.forEach((t,i)=>{
+   const body=render(t,i);if(!body)return;
+   const ch=t.channel??StudioReview.channel(t),key=ch>=4?ch+"|"+t.reason:"item"+i;
+   if(!groups.has(key))groups.set(key,{ch,reason:t.reason,items:[]});
+   groups.get(key).items.push(body);
+  });
+  return [...groups.values()].sort((a,b)=>a.ch-b.ch).map(({ch,reason,items})=>{
+   const body=items.join("");
+   return '<div data-review-group="'+ch+'">'+(items.length>1?'<details><summary>'+esc(reason)+' · '+items.length+'</summary>'+body+'</details>':body)+'</div>';
+  });
+ }
+ function refresh(root){
+  for(const input of root.querySelectorAll("[data-channel]")){
+   for(const node of root.querySelectorAll('[data-review-group="'+input.dataset.channel+'"]'))node.hidden=!input.checked;
+  }
+ }
+ function bind(root){for(const x of root.querySelectorAll("[data-channel]"))x.onchange=e=>{e.stopPropagation();refresh(root)}}
+ return {filters,html,refresh,bind};
 })();
 
 function reviewControls(root,doc,result,active,rerun){
@@ -220,9 +318,9 @@ function reviewControls(root,doc,result,active,rerun){
  const list=document.createElement("div");
  root.append(ctrl,list);
  const stats=new Map();
- for(const x of all)if(x.status!=="упоминание")stats.set(x.status,(stats.get(x.status)||0)+1);
- ctrl.innerHTML='<div class="flex"><select aria-label="Категория замечаний"><option value="">Все категории</option>'+kinds.map((t,i)=>'<option value="'+i+'">'+esc(t)+'</option>').join("")+'</select><label><input type="checkbox"> Показать решения</label>'+btn("run","Проверить снова")+'</div>'+
-  '<details><summary>Контекст · '+all.length+' фрагм.</summary>'+[...stats].map(([m,n])=>'<details><summary>'+esc(m)+' · '+n+'</summary>'+all.filter(x=>x.status===m).slice(0,40).map(x=>'<p>'+esc(x.field.label)+" · "+esc(x.text.slice(0,220))+'</p>').join("")+'</details>').join("")+'</details>'+
+ for(const x of all){const m=x.role||x.status;if(m!=="упоминание")stats.set(m,(stats.get(m)||0)+1)}
+ ctrl.innerHTML='<div class="flex"><label><input type="checkbox"> Показать решения</label>'+btn("run","Проверить снова")+'</div>'+
+  '<details><summary>Контекст · '+all.length+' фрагм.</summary>'+[...stats].map(([m,n])=>'<details><summary>'+esc(m)+' · '+n+'</summary>'+all.filter(x=>(x.role||x.status)===m).slice(0,40).map(x=>'<p>'+esc(x.field.label)+" · "+esc(x.text.slice(0,220))+'</p>').join("")+'</details>').join("")+'</details>'+
   '<details><summary>История правок · '+history.length+'</summary>'+history.slice().reverse().map(x=>'<p>'+esc(x.label)+" · "+esc(x.time)+'<br>'+esc(x.original)+' → '+esc(x.current)+(x.comment?' · '+esc(x.comment):'')+(x.undone?" · отменено":"")+'</p>').join("")+
   (history.some(x=>!x.undone)?btn("undo","Отменить последнюю правку")+btn("restore","Восстановить исходную редакцию"):"")+'</details><div role="status"></div>';
  const materials=new Map();
@@ -236,12 +334,25 @@ function reviewControls(root,doc,result,active,rerun){
   }
   ctrl.insertBefore(box,ctrl.querySelector("details"));
  }
+ ctrl.insertAdjacentHTML("beforeend",ReviewGroups.filters(tips)+btn("batch","Предпросмотр исправлений пробелов"));
+ ReviewGroups.bind(root);
+ const diagnosticExamples=[{"match": "очист|расчист", "label": "Оценка проб очистки · Cutajar et al. · PDF 21", "text": "Для поверхностей без лака сопоставлены спектральные и основанные на изображении показатели. Отдельно фиксируйте условия съёмки и критерий сравнения.", "page": 21, "id": "fond-h2-ad7951adad2907c0ce5366b33cf95f4d561a62263bffb21d4407121b9e7d90f3"}, {"match": "деревянн|доск[аи]|панел", "label": "Живопись на доске · Varfi et al. · PDF 1", "text": "В исследовании иконы термографию сопоставляли с мультиспектральной съёмкой и картированием элементов. Сигналы относятся к разным областям исследования.", "page": 1, "id": "fond-h2-d099ca1b67967dcd53be564ae4d4c326282eb8831b570ee7b2d3a96c4345df16"}, {"match": "термограф|рентгеногр|рефлектограф", "label": "Многослойная проба · Cavaleri et al. · PDF 1", "text": "Данные неинвазивной съёмки панели сопоставлены с оптической микроскопией и SEM/EDS многослойной микропробы.", "page": 1, "id": "fond-h2-0202c192fd5a484d7be0713df6c61010ecd2ddca2c576128d33e43cb805cba97"}];
+ const related=diagnosticExamples.filter(x=>all.some(s=>new RegExp(x.match,"i").test(s.text)));
+ if(related.length){
+  const box=document.createElement("details");box.innerHTML="<summary>Публикации для сопоставления · "+related.length+"</summary>";
+  for(const x of related){
+   const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=x.label;
+   b.onclick=()=>PassportSpace.reference("library",x.id,x.page);
+   const p=document.createElement("p");p.textContent=x.text;box.append(p,b);
+  }
+  ctrl.insertBefore(box,ctrl.querySelector("details"));
+ }
  const info=ctrl.querySelector('[role=status]');
  function draw(){
-  const type=ctrl.querySelector("select").value,show=ctrl.querySelector("input").checked;
-  list.innerHTML=tips.map((t,i)=>{
+  const show=ctrl.querySelector("input:not([data-channel])").checked;
+  list.innerHTML=ReviewGroups.html(tips,(t,i)=>{
    const d=decision(t);
-   if(type!==""&&+type!==t.type||!show&&d?.status)return "";
+   if(!show&&d?.status)return "";
    const f=t.field;
    return '<article class="review-item" data-index="'+i+'"><small>'+esc(kinds[t.type])+" · "+esc(t.severity)+" · "+esc(t.proof)+'</small><h4>'+esc(t.reason)+'</h4><small>'+esc(f.section)+" / "+esc(f.label)+(t.status?" · "+esc(t.status):"")+'</small><blockquote>'+esc(t.quote)+'</blockquote>'+
     (d?.status?'<strong>'+esc(d.status)+'</strong> ':"")+(f.selector?'<button class="btn small" type="button" data-wording-index="'+i+'">Перейти к фрагменту</button>':f.key==="labEntry"?btn("lab","Исследования"):btn("photos","Фототека"))+
@@ -250,6 +361,7 @@ function reviewControls(root,doc,result,active,rerun){
     (editable(f)?'<label>Вариант специалиста<textarea data-revision maxlength="40000" rows="3">'+esc(t.replacement||t.quote)+'</textarea></label>':"<p>Импортированный источник доступен только для чтения.</p>")+
     '<label>Комментарий специалиста<textarea data-comment rows="2" maxlength="1800">'+esc(d?.comment)+'</textarea></label><div class="flex">'+(editable(f)?btn("apply","Принять правку"):"")+btn("reject","Отклонить")+btn("verify","Проверено специалистом")+btn("save","Сохранить комментарий")+(d?.status?btn("reset","Вернуть в работу"):"")+'</div></details></article>';
   }).join("")||'<p>Открытых замечаний по выбранным правилам нет. Это не подтверждает полноту документа.</p>';
+  ReviewGroups.refresh(root);
  }
  ctrl.onchange=draw;draw();
  function write(f,before,next){
@@ -268,8 +380,45 @@ function reviewControls(root,doc,result,active,rerun){
    if(action==="lab"){$("#modal").close();tab="laboratory";render();return}
    if(action==="photos"){$("#modal").close();tab="photos";render();return}
    if(action==="run")return rerun();
+   if(action==="batch"){
+    const edits=new Map();
+    for(const node of list.querySelectorAll("[data-review-group]:not([hidden]) article[data-index]")){
+     const t=tips[+node.dataset.index],f=t.field;
+     if(!editable(f)||decision(t)?.status||!t.replacement||!["Размеры","Пунктуация"].includes(t.kind))continue;
+     if(t.quote.replace(/[ \t]/g,"")!==t.replacement.replace(/[ \t]/g,"")||t.quote===t.replacement)continue;
+     if(node.querySelector("[data-revision]").value!==t.replacement)continue;
+     if(!edits.has(f))edits.set(f,[]);
+     edits.get(f).push(t);
+    }
+    const pending=[],preview=[];
+    for(const [f,items] of edits){
+     let after=f.text,end=after.length;
+     for(const t of items.sort((a,b)=>b.start-a.start)){
+      if(t.start+t.quote.length>end||after.slice(t.start,t.start+t.quote.length)!==t.quote)throw Error("Пересекающиеся правки. Сверьте вручную.");
+      preview.push(f.label+" · «"+t.quote+"» → «"+t.replacement+"»");
+      after=after.slice(0,t.start)+t.replacement+after.slice(t.start+t.quote.length);end=t.start;
+     }
+     if(!$(f.selector)||$(f.selector).value!==f.text||after.length>$(f.selector).maxLength)throw Error("Поля изменились. Повторите проверку.");
+     pending.push({f,after});
+    }
+    if(!pending.length)throw Error("Нет доступных исправлений пробелов.");
+    const dlg=document.createElement("dialog");
+    dlg.innerHTML='<h3>Пробелы · '+preview.length+'</h3><div style="max-height:55vh;overflow:auto;white-space:pre-wrap">'+esc(preview.join("\n"))+'</div><button type="button" class="btn">Отмена</button> <button class="btn primary" type="button">Применить все</button>';
+    document.body.append(dlg);dlg.querySelector("button").onclick=()=>dlg.close();
+    dlg.querySelector(".primary").onclick=()=>dlg.close("ok");
+    const ok=await new Promise(resolve=>{dlg.onclose=()=>{resolve(dlg.returnValue==="ok");dlg.remove()};dlg.showModal()});
+    if(!ok||!active())return;
+    if(pending.some(({f})=>$(f.selector)?.value!==f.text))throw Error("Текст изменился.");
+    const batch=uid();
+    for(const {f,after} of pending){
+     write(f,f.text,after);
+     (doc.reviewHistory??=[]).push({batch,selector:f.selector,label:f.label,before:f.text,after,original:f.text,current:after,time:new Date().toISOString()});
+    }
+    audit(doc,"Исправлены пробелы · "+preview.length);persist();return rerun();
+   }
    if(action==="undo"||action==="restore"){
-    const pending=history.filter(h=>!h.undone).reverse().slice(0,action==="undo"?1:undefined);
+    const past=history.filter(h=>!h.undone).reverse();
+    const pending=action==="restore"?past:past.filter((h,i)=>!i||past[0].batch&&h.batch===past[0].batch);
     const changes=new Map();
     for(const h of pending){
      const f=wordingFields(doc).find(x=>x.selector===h.selector);

@@ -107,9 +107,12 @@ window.StudioTreatments=(()=>{
   regeneration:["mastic-resin"],coat:["mastic-resin"],wood:["poplar-panel"],aerosol:["animal-glue"]
  };
  for(const row of rows)row.materials=materials[row.id]||[];
+ const articleDOI={"N":"10.3390/heritage9050176","Q":"10.3390/polym13162651"};
+ Object.assign(books,{"N": ["Investigations with Dibasic Esters: A Green Approach to Varnish Removal from Oil Paintings", 2026, "M. Potenza, P. Cremonesi, A. Casoli"], "Q": ["Removal of a Past Varnish Treatment from a 19th-Century Belgian Wall Painting by Means of a Solvent-Loaded Double Network Hydrogel", 2021, "E. Al-Emam, V. Beltran, S. De Meyer, G. Nuyts, V. Wetemans, K. De Wael, J. Caen, K. Janssens"]});
+ Object.assign(lengths,{N:17,Q:20});
  function resolve(ref,catalog){
   const [title,year,author]=books[ref[0]],page=Number(ref.slice(1));
-  const matches=catalog.filter(p=>p.title?.startsWith(title)&&Number(p.year)===year&&p.pageCount===lengths[ref[0]]&&p.pageCount>=page);
+  const matches=catalog.filter(p=>(!articleDOI[ref[0]]||p.doi===articleDOI[ref[0]])&&p.title?.startsWith(title)&&Number(p.year)===year&&p.pageCount===lengths[ref[0]]&&p.pageCount>=page);
   const record=matches.length===1?matches[0]:null;
   const chapter=ref[0]==="A"?(page>=23&&page<=39?"Е. А. Морозова, А. В. Юровецкая, Е. В. Юровецкая · Восковые адгезивы":page<41?"О. Ю. Кленова · Воск в связующем":"Н. И. Русакова · Удаление воско-смоляных мастик"):ref[0]==="H"?chapters.filter(([n])=>n<=page).at(-1)?.[1]:"";
   return {record,page,chapter,label:[chapter,author,record?.title||title,year].filter(Boolean).join(" · ")};

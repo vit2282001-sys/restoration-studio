@@ -574,6 +574,7 @@ async function doAction(a,el){
   const items=wordLibrary.items.filter(x=>x.id!==formFile.id);
   return saveLibrary(items,standardBlank?.id||items[0]?.id||"");
  }
+ if(a==="workTrial")return trialEntry(getDoc());
  if(a==="reviewFile")return StudioWordReview.open();
  if(a==="reviewPassport"){tab="form";render();return reviewPanel(getDoc())}
  if(a==="offlineForm")return reviewPanel(getDoc());
@@ -929,11 +930,23 @@ function records(d,key){
  row[key==="research"||key==="photos"?1:0]=formValue(d,key);
  return [row];
 }
+function trialEntry(d){
+ const rows=records(d,"work");
+ modal("Реставрационная проба","Самостоятельная запись в журнале работ",'<label>Вид испытания<select name="kind">'+StudioReview.trials.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select></label>'+
+ field("Номер или обозначение","number")+field("Участок","site")+field("Дата","date")+area("Материалы","materials")+area("Состав и условия","recipe")+area("Наблюдения и результат","result","",true),f=>{
+  if(getDoc()!==d||JSON.stringify(rows)!==JSON.stringify(records(d,"work")))throw Error("Журнал изменился");
+  const text=[f.kind,f.number,f.site,f.result].filter(Boolean).join(" · ");
+  if([text,f.date,f.materials,f.recipe].some(v=>v.length>40000))throw Error("Поле слишком длинное");
+  if(rows.length===1&&!rows[0].some(Boolean))rows.pop();
+  rows.push([text,f.date,f.materials,f.recipe,"",""]);
+  d.form={...d.form,workRows:rows};audit(d,"Запись реставрационной пробы");update();
+ });
+}
 function gridEditor(d,k){
  const labels=grids[k][1];
  return '<div style="overflow:auto"><table class="passport-table" style="width:100%"><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
  records(d,k).map((row,i)=>'<tr>'+row.map((v,j)=>'<td data-label="'+esc(labels[j])+'"><textarea maxlength="40000" style="width:100%;min-width:100px" rows="4" aria-label="'+labels[j]+' '+(i+1)+'" data-grid="'+k+'" data-row="'+i+'" data-col="'+j+'">'+esc(v)+'</textarea></td>').join("")+'</tr>').join("")+
- '</tbody></table><button type="button" class="btn secondary" data-more="'+k+'">'+say("+ Строка","+ Row")+'</button></div>';
+ '</tbody></table><button type="button" class="btn secondary" data-more="'+k+'">'+say("+ Строка","+ Row")+'</button>'+(k==="work"?button("+ Реставрационная проба","workTrial","btn secondary"):"")+'</div>';
 }
 document.addEventListener("input",e=>{
  const k=e.target.dataset?.grid,d=getDoc();
@@ -1248,6 +1261,7 @@ function wordingFields(doc){
 }
 
 function editorialReview(fields,doc,context){
+ fields=fields.filter(f=>f.key!=="header"&&(!f.role||f.role==="content"));
  const tips=[], sections=new Set();
  let characters=0;
  const rules=[
@@ -1275,15 +1289,16 @@ function editorialReview(fields,doc,context){
    }
   }
  }
- const [plan]=byKey("plan");
- if(plan&&!byKey("rationale").length)add(plan,plan.text.slice(0,120),"Программа не связана с дефектом и целью.","Для [дефекта] предлагается [метод] с целью [цель]; выбор обоснован [данные].");
- for(const work of byKey("work")){
-  if(plan&&plan.text.trim()===work.text.trim())add(work,work.text.slice(0,120),"Текст совпадает с программой.","Уточните фактическое выполнение по рабочим записям.");
+ const programs=byKey("plan"),plan=programs.find(f=>StudioReview.actions(f.text).length);
+ const grounds=fields.some(f=>/^(?:rationale|condition|supportDamage|paintDamage|groundDamage|coatingDamage|paintLoss|groundLoss|research|basis)$/.test(f.key)&&/[а-яё]{4}/iu.test(f.text));
+ if(plan&&!grounds&&!programs.some(f=>/в связи|из-за|для |с целью|обоснован|ввиду|по результатам|вследствие|утрат|поврежден/i.test(f.text))){
+  add(plan,plan.text.slice(0,120),"Сверьте основание программы с осмотром","Сопоставьте конкретный пункт с наблюдением, протоколом или заданием.");
+  tips.at(-1).code="grounds";
  }
  const {tips:checks,all}=StudioReview.analyze(fields,doc,context);
  const seen=new Set(),out=[];
  for(const t of [...checks,...tips]){
-  const id=[t.field.selector,t.field.index,t.start,t.reason].join("|");
+  const id=[t.field.selector,t.field.index,t.field.label,t.start,t.reason].join("|");
   if(seen.has(id))continue;
   seen.add(id);
   if(t.type==null){
@@ -1292,7 +1307,7 @@ function editorialReview(fields,doc,context){
    if(!t.origin||t.kind==="Терминология"||t.kind==="Обоснование"){t.advice=t.replacement;t.replacement=""}
    if(t.kind==="Обоснование"||/основани|причин|доказательств/i.test(t.reason)){t.type=2;t.severity="Существенное";t.proof="Требует проверки"}
   }
-  out.push(t);
+  t.channel=StudioReview.channel(t);out.push(t);
  }
  return {tips:out,all,sections:sections.size,characters};
 }

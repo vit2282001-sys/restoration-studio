@@ -272,9 +272,11 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                  };
                  view='qa';tab='form';
                  if(ReviewMaterials.approved.size!==13||ReviewMaterials.pairs('Формула титановых белил — ZnO.').length!==1)throw Error('material relations');
+                 if(StudioReview.sampleKind('Проба № 1',{key:'work'},'Подбор состава')==='Лабораторная проба')throw Error('trial role');
                  const reviewed=state.documents[0];
                  reviewed.form={researchRows:[['РФА','Однозначно идентифицирован пигмент киноварь.','','']],albumRows:[['','Фото 1.','1','test']]};
                  render();await reviewPanel(reviewed);
+                 if(document.querySelectorAll('.review-filters [data-channel]').length!==6)throw Error('review categories');
                  const tip=document.querySelector('.review-item');
                  if(!tip?.innerText.includes('переход от элемента'))throw Error('review panel');
                  tip.querySelector('[data-review=source]').click();
