@@ -636,12 +636,37 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         default: NSApp.appearance = nil
         }
     }
+    @objc private func showBuildInfo() {
+        let bundle = Bundle.main
+        func value(_ key: String) -> String {
+            bundle.object(forInfoDictionaryKey: key) as? String ?? "—"
+        }
+        #if arch(arm64)
+        let cpu = "arm64"
+        #else
+        let cpu = "x86_64"
+        #endif
+        let labels = englishUI ? ["Version","Build","Built","Commit","Architecture","Location"] :
+            ["Версия","Сборка","Дата сборки","Коммит","Архитектура","Путь"]
+        let values = [value("CFBundleShortVersionString"),value("CFBundleVersion"),
+                      value("StudioBuilt"),value("StudioCommit"),cpu,bundle.bundlePath]
+        let alert = NSAlert()
+        alert.messageText = value("CFBundleDisplayName")
+        alert.informativeText = zip(labels, values).map { $0 + "  " + $1 }.joined(separator: "\n")
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: englishUI ? "Copy details" : "Скопировать сведения")
+        if alert.runModal() == .alertSecondButtonReturn {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(alert.messageText + "\n" + alert.informativeText, forType: .string)
+        }
+    }
+
     private func makeMenu() {
         let bar = NSMenu()
         let root = NSMenuItem()
         bar.addItem(root)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: (englishUI ? "About Restoration Studio" : "О приложении"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: (englishUI ? "About Restoration Studio" : "О программе"), action: #selector(showBuildInfo), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: (englishUI ? "Quit \(appName)" : "Завершить \(appName)"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         root.submenu = appMenu

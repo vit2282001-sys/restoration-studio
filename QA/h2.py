@@ -46,3 +46,12 @@ with sync_playwright() as pw:
  p.wait_for_function('()=>getDoc().form.workRows?.some(row=>row[0].includes("Участок А"))')
  assert not p.evaluate('()=>getDoc().form.researchRows?.some(row=>row.join("").includes("Участок А"))')
  print("H.2 offline OK")
+ for key in ["work","workRows"]:
+  assert p.evaluate("""key=>{
+    const form={plan:"Дублирование кромок"};
+    const text="Выполнено дублирование кромок. Картина дублирована на новый холст.";
+    form[key]=key==="work"?text:[[text,"","","","",""]];
+    const d={form};
+    const fields=key==="work"?[{key:"plan",text:form.plan},{key:"work",text}]:wordingFields(d);
+    return editorialReview(fields,d,{}).tips.some(t=>t.code==="change"&&t.basis.includes(form.plan)&&t.basis.includes(text))
+  }""",key), key

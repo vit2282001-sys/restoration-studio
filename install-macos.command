@@ -19,6 +19,10 @@ cp App/Info.plist "$app/Contents/Info.plist"
 if [[ "${STUDIO_WORKING_INSTALLATION:-0}" == 1 ]]; then
   /usr/libexec/PlistBuddy -c "Set CFBundleIdentifier com.restoration.studio.community" "$app/Contents/Info.plist"
 fi
+commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [[ "$commit" != unknown ]] && ! git diff --quiet HEAD -- App Resources install-macos.command; then commit="$commit+local"; fi
+/usr/libexec/PlistBuddy -c "Add StudioCommit string $commit" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add StudioBuilt string $(date -u +%FT%TZ)" "$app/Contents/Info.plist"
 ditto Resources "$app/Contents/Resources"
 if [[ -f Resources/icon.png ]]; then
   mkdir "$tmp/AppIcon.iconset"
@@ -41,13 +45,22 @@ if [[ "${1:-}" == "--build-only" ]]; then
   ditto -c -k --keepParent "$app" "build/Restoration-Studio-macOS.zip"
   exit 0
 fi
-mkdir -p "$HOME/Applications"
-target="$HOME/Applications/Restoration Studio.app"
+target="/Applications/Restoration Studio.app"
 if [[ -e "$target" ]]; then
-  read -r -p "Приложение уже установлено. Заменить приложение (данные сохранятся)? [y/N] " answer
+  [[ ! -L "$target" && -x "$target/Contents/MacOS/RestorationStudio" ]] || exit 1
+  oldID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$target/Contents/Info.plist")
+  newID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")
+  [[ "$oldID" == "$newID" ]] || { echo "Профили установки различаются"; exit 1; }
+  if pgrep -x RestorationStudio >/dev/null; then echo "Закройте Restoration Studio"; exit 1; fi
+  read -r -p "Полная копия данных проверена? Заменить приложение? [y/N] " answer
   [[ "$answer" == y || "$answer" == Y ]] || exit 0
-  mv "$target" "$HOME/Applications/Restoration Studio (копия $(date +%Y%m%d-%H%M%S)).app"
+  backup=$(mktemp -d "$HOME/Downloads/Studio-Rollback.XXXXXX")
+  ditto -c -k --keepParent "$target" "$backup/Previous.zip"
+  ditto -x -k "$backup/Previous.zip" "$tmp/check"
+  diff -qr "$target" "$tmp/check/Restoration Studio.app"
+  mv "$target" "$tmp/previous"
+  if ! mv "$app" "$target"; then mv "$tmp/previous" "$target"; exit 1; fi
+else
+  mv "$app" "$target"
 fi
-mv "$app" "$target"
-echo "Готово: $target"
 open "$target"

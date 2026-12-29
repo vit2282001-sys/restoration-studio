@@ -55,3 +55,8 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 Из корня выполнить python3 -B QA/test_snapshot.py. Команды python3 QA/profile_snapshot.py save SOURCE ARCHIVE и restore ARCHIVE DESTINATION принимают каталог закрытой копии и новые пути. В нативной сборке запустить --test-reference --test-workspace на macOS 14+. Для снимка отдельно запустить --test-reference --test-migration --test-desk с STUDIO_QA_PROFILE на восстановленном каталоге, содержащем Library-v1. Результат build/desk-native.png хранить локально.
 
 Блок A добавляет App/ProfileFiles.swift в сборку приложения, Tests/profile-files.swift в check-macos.command и QA/profile-stream.py в Chromium. Ветку проверять с python3 QA/pack.py и git diff --exit-code по standalone. Функция полной папки относится к нативному окну, для проверки нужен macOS 14+. Не распространять изолированные QA-сборки с изменёнными путями.
+## I.1 · установка на данном Mac
+
+Единственный рабочий путь /Applications/Restoration Studio.app. До замены закрой программу и сверь полную резервную копию данных и архив предыдущей сборки. Обновляй только этот пакет. Не оставляй в Spotlight исполняемые копии, включая FIXED, NEW, Preview2, FINAL. Тестовые приложения после проверки архивируй или перемещай в Корзину.
+
+Для данной установки используйте STUDIO_WORKING_INSTALLATION=1 bash install-macos.command после закрытия и сверки полной копии профиля. Установщик дополнительно архивирует старый пакет и сверяет распаковку. Проверить codesign --verify --deep --strict, версию и коммит в меню. Для тестов используйте --build-only с распаковкой во временном закрытом каталоге.
