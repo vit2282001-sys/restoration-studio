@@ -305,3 +305,12 @@ html:has(dialog[open]),body:has(dialog[open]),body:has(dialog[open]) #main{overf
 #modalBody>.modal-actions{grid-area:1/2;margin:0;flex-wrap:wrap;padding:10px;align-items:center}
 #modalBody>.modal-scroll{grid-column:1/-1;border-top:1px solid var(--line);min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px}
 @media(max-width:540px){#modalBody{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr)}#modalBody>.modal-actions{grid-area:2/1;padding:4px 12px}#modalBody>h3{padding:10px 12px}}
+.review-tools select{max-width:100%}
+.review-tools [role=status]{color:var(--accent);font-weight:600}
+.review-item{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.review-item small{color:var(--muted)}
+.review-item h4,.review-item p{margin:5px 0}
+.review-item blockquote{margin:7px 0;padding-left:12px;border-left:3px solid var(--accent);white-space:pre-wrap}
+.review-item textarea{width:100%;display:block;margin:5px 0 10px}
+.review-item button{white-space:normal;max-width:100%;height:auto}
+.review-item summary,.review-tools summary{cursor:pointer;padding:7px 0}

@@ -1,6 +1,6 @@
 "use strict";
 addEventListener("hashchange",()=>location.reload());
-const [language,mode,platform,section,focusCard]= (window.studioReferenceSettings || location.hash.slice(1)).split("/");
+const [language,mode,platform,section,focusCard,reviewPage]= (window.studioReferenceSettings || location.hash.slice(1)).split("/");
 const platformName=platform||"web";
 const $=q=>document.querySelector(q);
 document.documentElement.lang=say("ru","en");
@@ -2691,4 +2691,24 @@ if(focusCard&&/^[a-z0-9-]+$/.test(focusCard)){
  if(section==="materials"&&resolveMaterial(focusCard))openMaterial(resolveMaterial(focusCard));
  if(section==="methods"&&method)openResearchMethod(method);
  if(section==="treatments"&&treatment)openTreatment(treatment);
+}
+
+// Only resolve a catalogue ID inside this frame. No document text, file path or URL from the parent.
+if(section==="library"&&platformName.startsWith("embedded")&&parent!==window&&
+   /^[a-z0-9-]+$/.test(focusCard||"")&&/^[1-9][0-9]{0,5}$/.test(reviewPage||"")){
+ (async()=>{
+  const page=Number(reviewPage);
+  let ok=false;
+  try{
+   let record=STUDIO_OPEN_PDF_CATALOG.find(x=>x.id===focusCard);
+   if(!record&&window.webkit?.messageHandlers?.restoration){
+    await StudioLocal.loadManaged(nativeRequest);
+    record=STUDIO_OPEN_PDF_CATALOG.find(x=>x.id===focusCard);
+   }
+   if(!record||page>record.pageCount)throw Error("Указанная страница недоступна.");
+   await pdfOpen(record,page);
+   ok=$("#pdfViewer").open&&activePdfRecord?.id===focusCard&&Number($("#pdfPage").value)===page;
+  }catch(e){$("#pdfStatus").textContent=e.message}
+  parent.postMessage({kind:"review-page",id:focusCard,page,ok},"*");
+ })();
 }

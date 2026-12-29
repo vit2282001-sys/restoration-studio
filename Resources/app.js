@@ -42,7 +42,11 @@ function validate(s){
  const ids=new Set();
  for(const d of s.documents){
   if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||!physical[d.physical]||!stages[d.stage]||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
+  if(d.reviewHistory!==undefined&&(!Array.isArray(d.reviewHistory)||d.reviewHistory.some(h=>!h||[h.before,h.after,h.selector,h.original,h.current].some(x=>typeof x!=="string"||x.length>40000))))throw Error("Некорректная история правок.");
+  if(d.reviewDecisions!==undefined&&(!Array.isArray(d.reviewDecisions)||d.reviewDecisions.some(h=>!h||typeof h.key!=="string"||typeof h.comment!=="string")))throw Error("Некорректные решения рецензента.");
   if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.entries(d.form).some(([k,x])=>{
+   if(k==="albumRows")return !Array.isArray(x)||x.some(r=>!Array.isArray(r)||r.length!==4||r.some(v=>typeof v!=="string"||v.length>40000));
+   if(k==="albumReferences")return !Array.isArray(x)||x.some(r=>!r||!Number.isInteger(r.index)||r.index< -1||r.index===-1&&!Object.values(conditionLabels).some(([key])=>key===r.field)||[r.last,r.id,r.book].some(v=>typeof v!=="string"||!v||v.length>40000));
    const cols=k.endsWith("Rows")&&grids[k.slice(0,-4)]?.[1];
    if(cols)return !Array.isArray(x)||!x.length||x.some(row=>!Array.isArray(row)||(row.length!==cols.length&&!(k==="workRows"&&row.length===2))||row.some(v=>typeof v!=="string"||v.length>40000));
    return typeof x!=="string"||x.length>40000;
@@ -140,7 +144,7 @@ function renderDoc(d){
  let body="";
  if(tab==="form")body=draftPanel(d);
  if(tab==="photos")body='<section id="photoDesk" class="panel">Загрузка фотографий…</section>';
- if(tab==="issues")body=issueList([d]);
+ if(tab==="issues")body=button("Рецензия рабочего паспорта","reviewPassport","btn secondary")+issueList([d]);
  if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
  let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
  body+='</div>';}
@@ -570,6 +574,7 @@ async function doAction(a,el){
   const items=wordLibrary.items.filter(x=>x.id!==formFile.id);
   return saveLibrary(items,standardBlank?.id||items[0]?.id||"");
  }
+ if(a==="reviewPassport"){tab="form";render();return reviewPanel(getDoc())}
  if(a==="offlineForm")return reviewPanel(getDoc());
  if(a==="onlineForm"&&native&&window.StudioWorkspace?.aiAllowed())return onlineDraft(getDoc());
  if(["wordForm","pdfForm","viewWord"].includes(a))return previewWord(getDoc(),a);
@@ -643,6 +648,11 @@ document.addEventListener("change",e=>{const el=e.target;if(el.id==="docFilter")
 let editorId="", editorPart=null, edBusy=false, edStop=false, edMessage="", edResults=[], edText="", edBefore="", edKey="", edUndo=[], edFilter="Все";
 const edTerms=()=>Array.isArray(state.editorTerms)?state.editorTerms.filter(x=>typeof x?.from==="string"&&x.from.trim()&&typeof x.to==="string"):[];
 const edRules=[
+ [/кракелюрр|кракелюрыы/giu,"кракелюр","Терминология","Проверьте написание термина."],
+ [/реставрацонн/giu,"реставрационн","Орфография","Проверьте пропущенную букву."],
+ [/выявлено утраты/giu,"выявлены утраты","Грамматика","Проверьте согласование с существительным."],
+ [/TiО[2₂]|CaCО[3₃]|Н2O|H2О/gu,"","Терминология","В формуле смешаны латинские и кириллические обозначения. Сверьте запись с протоколом."],
+ [/(?:PVA|ПВА)\s*\(поливинил\)/giu,"","Терминология","Сверьте расшифровку сокращения с маркировкой материала."],
  [/пред[ \t]+(реставрационн[а-яё]*)/giu,"пред$1","Орфография","Первая часть слова пишется слитно."],
  [/мелко[ \t]+(ячеист[а-яё]*)/giu,"мелко$1","Орфография","Сложное прилагательное пишется слитно."],
  [/длинной(?=\s+\d)/giu,"длиной","Орфография","При указании протяжённости используется «длиной»."],
@@ -749,7 +759,7 @@ async function edAction(a,el){
  try{
   if(typeof requestAnimationFrame==="function")await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   if(edStop){scan.finish("cancel");return;}
-  edFilter="Все";edResults=edScan(edText);scan.finish();
+  edFilter="Все";edResults=edScan(edText).concat(window.StudioReview?.compact(edText)||[]);scan.finish();
  }catch(e){scan.finish("fail");throw e;}finally{edBusy=false;edRefresh();}
  edMessage=L("По правилам найдено ")+edResults.length+(edResults.length>=500?L(" (лимит за один проход)."):".");
  }
@@ -1227,7 +1237,7 @@ function wordingFields(doc){
    const label=say(fieldRu,fieldEn),section=say(ru,en);
    if(Object.hasOwn(grids,key)){
     records(doc,key).forEach((row,i)=>row.forEach((text,j)=>{
-     sections.push({key,section,label:label+" · "+(i+1)+" · "+grids[key][1][j],text,
+     sections.push({key,row:i,col:j,section,label:label+" · "+(i+1)+" · "+grids[key][1][j],text,
       selector:'[data-grid="'+key+'"][data-row="'+i+'"][data-col="'+j+'"]'});
     }));
    }else sections.push({key,section,label,text:valueFor(doc,key),selector:'[data-form="'+key+'"]'});
@@ -1236,7 +1246,7 @@ function wordingFields(doc){
  return sections;
 }
 
-function editorialReview(fields){
+function editorialReview(fields,doc,context){
  const tips=[], sections=new Set();
  let characters=0;
  const rules=[
@@ -1257,17 +1267,33 @@ function editorialReview(fields){
   characters+=field.text.length;
   for(const item of edScan(field.text))tips.push({...item,field});
   for(const [rule,reason,replacement] of rules){
-   for(const match of field.text.matchAll(rule))add(field,match[0],reason,replacement,match.index);
+   for(const match of field.text.matchAll(rule)){
+    const before=field.text.slice(Math.max(0,match.index-90),match.index);
+    if(/(?:^|\s)не\s*$/i.test(before)||/«[^»]*$/.test(before))continue;
+    add(field,match[0],reason,replacement,match.index);
+   }
   }
  }
  const [plan]=byKey("plan");
  if(plan&&!byKey("rationale").length)add(plan,plan.text.slice(0,120),"Программа не связана с дефектом и целью.","Для [дефекта] предлагается [метод] с целью [цель]; выбор обоснован [данные].");
  for(const work of byKey("work")){
-  if(/планируется|предстоит|предполагается|будет выполнен/iu.test(work.text))
-   add(work,work.text.slice(0,120),"Проверьте, не попала ли запланированная операция в журнал.","Запишите фактически выполненную операцию. План перенесите в программу.");
   if(plan&&plan.text.trim()===work.text.trim())add(work,work.text.slice(0,120),"Текст совпадает с программой.","Уточните фактическое выполнение по рабочим записям.");
  }
- return {tips,sections:sections.size,characters};
+ const {tips:checks,all}=StudioReview.analyze(fields,doc,context);
+ const seen=new Set(),out=[];
+ for(const t of [...checks,...tips]){
+  const id=[t.field.selector,t.field.index,t.start,t.reason].join("|");
+  if(seen.has(id))continue;
+  seen.add(id);
+  if(t.type==null){
+   t.type=/Словарь|Терминология/.test(t.kind)?3:t.kind&&t.kind!=="Стиль"?4:5;
+   t.severity="Редакционное";t.proof="Правило";
+   if(!t.origin||t.kind==="Терминология"||t.kind==="Обоснование"){t.advice=t.replacement;t.replacement=""}
+   if(t.kind==="Обоснование"||/основани|причин|доказательств/i.test(t.reason)){t.type=2;t.severity="Существенное";t.proof="Требует проверки"}
+  }
+  out.push(t);
+ }
+ return {tips:out,all,sections:sections.size,characters};
 }
 
 async function reviewPanel(doc){
@@ -1300,7 +1326,12 @@ async function reviewPanel(doc){
    if(unreadable(source))throw Error("Повторно прочитайте оригинал");
    addSource(source,null);
   }
-  result=editorialReview(fields);
+  const [photos,labs]=await Promise.all(["photos:"+doc.id,labKey(doc)].map(k=>StudioResearchStore.get(k)));
+  for(const l of labs||[]){
+   const text=[l.instrument,l.fragment,l.comment].filter(Boolean).join(". ");
+   if(text)fields.push({key:"labEntry",section:"Исследования и вложения",label:l.title||"Проба",text,index:l.id});
+  }
+  result=editorialReview(fields,doc,{photos,labs});
  }catch(error){
   if(active()){$("#modalBody h3").textContent="Ошибка анализа";$("#modalBody p").textContent=error.message;}
   return;
@@ -1310,10 +1341,7 @@ async function reviewPanel(doc){
  $("#modalBody h3").textContent=characters?"Проверка формулировок":"Нет текста для проверки";
  $("#modalBody p").textContent="Разделов: "+sections+" · Символов: "+characters+" · Замечаний: "+tips.length;
  const findings=document.createElement("div");
- findings.innerHTML=tips.map((item,i)=>'<p><b>'+esc(item.field.label)+'</b><br>«'+esc(item.quote)+'»<br>'+esc(item.reason)+
-  '<br>Предложение: '+esc(item.replacement||"Уточните формулировку по исходным наблюдениям.")+
-  '<br><button type="button" class="btn small" data-wording-index="'+i+'">Перейти к фрагменту</button></p>').join("")+
-  (characters?'<p>Проверка охватывает встроенные правила. Научная корректность требует отдельной оценки.</p>':'');
+ reviewControls(findings,doc,result,active,()=>reviewPanel(doc));
  findings.onclick=async event=>{
   const button=event.target.closest("[data-wording-index]");
   if(!button||!active())return;

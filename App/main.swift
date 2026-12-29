@@ -266,11 +266,23 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 const testPhotos=\(CommandLine.arguments.contains("--test-photos") ? "true" : "false");
                 let hash;
                 if(testPhotos){
-                 view='qa';tab='photos';render();
                  const wait=async predicate=>{
                   for(let i=0;i<100;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,60))}
                   throw Error('photo timeout '+document.querySelector('#pStatus')?.innerText+' '+document.querySelector('#toast')?.innerText);
                  };
+                 view='qa';tab='form';
+                 const reviewed=state.documents[0];
+                 reviewed.form={researchRows:[['РФА','Однозначно идентифицирован пигмент киноварь.','','']],albumRows:[['','Фото 1.','1','test']]};
+                 render();await reviewPanel(reviewed);
+                 const tip=document.querySelector('.review-item');
+                 if(!tip?.innerText.includes('переход от элемента'))throw Error('review panel');
+                 tip.querySelector('[data-review=source]').click();
+                 await wait(()=>document.querySelector('#referenceFrame')?.dataset.reviewPage==='7');
+                 document.querySelector('#contextClose').click();
+                 tip.querySelector('[data-comment]').value='QA';
+                 tip.querySelector('[data-review=verify]').click();
+                 document.querySelector('#modal').close();
+                 view='qa';tab='photos';render();
                  await wait(()=>document.querySelector('#pFiles'));
                  const c=document.createElement('canvas');c.width=2048;c.height=1536;
                  c.getContext('2d').fillRect(0,0,1800,800);
@@ -312,6 +324,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 const lab=(await StudioResearchStore.get('lab:qa'))[0];
                 if(testPhotos){
                  const photo=(await StudioResearchStore.get('photos:qa'))[0];
+                 if(state.documents[0].reviewDecisions?.[0]?.comment!=='QA')throw Error('review restore');
                  if((await StudioResearchStore.get('albums:qa'))?.[0]?.items?.[0]?.photo!==photo.id)throw Error('album restore');
                  if(photo.hash!==hash||photo.shapes.length!==1||!(await StudioResearchStore.get('original:'+hash)).size)throw Error('photo restore');
                 }

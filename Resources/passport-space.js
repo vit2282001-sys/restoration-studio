@@ -27,11 +27,21 @@ window.PassportSpace=(()=>{
  function control(label,click,cls="btn small"){
   const b=el("button",cls,label);b.type="button";b.onclick=click;return b;
  }
- function reference(section,id=""){
+ function reference(section,id="",page=0){
   const dialog=el("dialog","context-dialog"),frame=el("iframe");
   const close=control(say("Вернуться к паспорту","Return to report"),()=>dialog.close());
   close.id="contextClose";frame.id="referenceFrame";frame.title=say("Источники","References");
   frame.src="reference.html#"+[language,theme,native?"embedded-mac":"embedded-windows",section,encodeURIComponent(id)].join("/");
+  if(page&&section==="library"&&Number.isSafeInteger(page)&&page>0){
+   frame.src+="/"+page;
+   const received=e=>{
+    if(e.source!==frame.contentWindow||e.data?.kind!=="review-page"||e.data?.id!==id||e.data?.page!==page)return;
+    if(e.data.ok)frame.dataset.reviewPage=String(page);
+    else dialog.prepend(el("p","","Нет доступной страницы. Проверьте локальную копию в библиотеке."));
+   };
+   window.addEventListener("message",received);
+   dialog.addEventListener("close",()=>window.removeEventListener("message",received),{once:true});
+  }
   dialog.append(close,frame);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
  }
  function attach(d,key,item,refresh){
@@ -141,6 +151,7 @@ window.PassportSpace=(()=>{
   }
   const tools=el("div","flex");
   for(const [section,label] of [["materials","Материалы"],["treatments","Методики"],["library","Библиотека"]])tools.append(control(label,()=>reference(section)));
+  tools.append(control("Рецензия паспорта",()=>reviewPanel(d)));
   body.append(tools);
   if(["plan","work"].includes(key)){
    const materials=[...new Set(treatments.flatMap(r=>r.materials))];

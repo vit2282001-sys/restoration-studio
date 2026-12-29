@@ -240,6 +240,7 @@ function deskRead(s,text){
    const sample="Строка "+s.line+" · «"+excerpt+"»"+(change?" → «"+change+"»":"");
    if(!g.examples.includes(sample))g.examples.push(sample);
   }
+  for(const tip of window.StudioReview?.compact(line)||[])add(tip.code,categories[2],tip.kind,tip.reason,tip.start,tip.quote.length);
   for(const sentence of line.matchAll(/[^.!?;]+/gu)){
    const t=sentence[0].split(" — ").at(-1).trim();
    if(!t||!s.section)continue;

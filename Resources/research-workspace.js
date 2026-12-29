@@ -101,6 +101,7 @@ window.StudioWorkspace=(()=>{
   if(report){
    const lines=E.lines(report);
    result='<section class="panel"><div class="section-title"><h3>Распознано в паспорте</h3><span class="muted">Источников с найденными терминами · '+report.refs.length+'</span></div>'+
+    (report.reviewTips||[]).map(t=>'<p>'+esc(t.kind)+" · «"+esc(t.quote)+"»<br>"+esc(t.reason)+'</p>').join("")+
     lines.slice(2,2+new Set(report.entities.map(x=>x.kind)).size).map(x=>'<p>'+esc(x)+'</p>').join("")+
     (report.entities.some(x=>x.kind==="operation")?'<p>'+esc(lines.find(x=>x.startsWith("В порядке"))||"")+'</p>':"")+
     '<p class="ri-warning">'+(report.refs.length?"":"В доступных текстах совпадений по выбранным терминам не найдено. ")+'Совпадение терминов не подтверждает безопасность или применимость вмешательства.</p>'+
@@ -276,7 +277,7 @@ window.StudioWorkspace=(()=>{
   const context=profile.personal?E.unique(archive.flatMap(d=>d.terms)):[];
   const local=items.map(p=>S.rank(p,profile,[],context)).sort((a,b)=>b.score-a.score).map(x=>x.p);
   remote=found;networkInfo=info;
-  report=E.review(text,[...local,...remote]);render();
+  report=E.review(text,[...local,...remote]);report.reviewTips=window.StudioReview?.compact(text)||[];render();
  }
  let runId=0;
  function choose(which){
