@@ -1,5 +1,5 @@
 // Read only the main XML part. Embedded images never enter the text decoder.
-async function readDocx(file){
+async function readDocx(file,structured=false){
  const fail=()=>{throw Error(language==="en"?"Invalid or unsupported DOCX. Save a new DOCX in Word.":"Не удалось прочитать DOCX. Сохраните новую копию DOCX в Word.")};
  const read=async(start,count)=>{
   if(start<0||count<0||start+count>file.size)fail();
@@ -36,6 +36,7 @@ async function readDocx(file){
    const doc=new DOMParser().parseFromString(xml,"application/xml");
    if(doc.querySelector("parsererror")||doc.documentElement.localName!=="document")fail();
    const ns=doc.documentElement.namespaceURI,out=[];
+   if(structured)return StudioWordReview.parse(doc,ns);
    for(const para of doc.getElementsByTagNameNS(ns,"p")){
     for(const node of para.getElementsByTagNameNS(ns,"*")){
      if(node.localName==="t")out.push(node.textContent);

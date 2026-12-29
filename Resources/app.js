@@ -144,7 +144,7 @@ function renderDoc(d){
  let body="";
  if(tab==="form")body=draftPanel(d);
  if(tab==="photos")body='<section id="photoDesk" class="panel">Загрузка фотографий…</section>';
- if(tab==="issues")body=button("Рецензия рабочего паспорта","reviewPassport","btn secondary")+issueList([d]);
+ if(tab==="issues")body=button("Рецензия рабочего паспорта","reviewPassport","btn secondary")+button("Проверить копию DOCX","reviewFile","btn secondary")+issueList([d]);
  if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
  let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
  body+='</div>';}
@@ -574,6 +574,7 @@ async function doAction(a,el){
   const items=wordLibrary.items.filter(x=>x.id!==formFile.id);
   return saveLibrary(items,standardBlank?.id||items[0]?.id||"");
  }
+ if(a==="reviewFile")return StudioWordReview.open();
  if(a==="reviewPassport"){tab="form";render();return reviewPanel(getDoc())}
  if(a==="offlineForm")return reviewPanel(getDoc());
  if(a==="onlineForm"&&native&&window.StudioWorkspace?.aiAllowed())return onlineDraft(getDoc());

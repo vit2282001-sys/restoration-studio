@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict");
-global.window=global;
-for(const module of ["materials-reference","research-methods","treatments","reading","protocols","open-pdf-catalog","reviewer"])require("../Resources/"+module+".js");
+global.window=global;global.snowballFactory=require("../Resources/snowball-ru.js");
+for(const module of ["materials-reference","research-methods","treatments","reading","protocols","open-pdf-catalog","review-materials","reviewer"])require("../Resources/"+module+".js");
 const R=StudioReview;
 for(const [text,status] of [
  ["Не обнаружено белил.","отрицание"],["Нет сведений о подрамнике.","нет сведений"],["Присутствие белил возможно.","диагностическая гипотеза"],
