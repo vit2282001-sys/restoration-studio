@@ -172,3 +172,7 @@ macOS arm64, изолированный профиль с 190 личными д�
 ## [D.3 · ридер и доступ к источникам](READER-D3.md)
 
 Девять нативных сценариев --test-reference --test-migration --test-reader прошли в установленном пакете с отдельным профилем. STUDIO_READER_TEST принимает web, archive, map, book, article, related, download, smalt и pdf. Проверены учебная цитата, заметка и закладка в QA/reader.py. Пройдены QA diagnostics, diagnostic-link, protocols, wording, monitor, workspace, photos и -B test_snapshot, проверки standalone, research, assistant, context-safety и treatments.
+
+## [G · Фотоприложение](PHOTO-APPENDIX-G.md)
+
+Шесть DOCX открыты в Word для Mac. Шесть PDF, 89 страниц, 240 встроенных JPEG без повторного сжатия конвертером. Восстановление связи с фототекой проверено на изолированном профиле.

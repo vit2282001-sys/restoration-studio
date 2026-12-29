@@ -285,10 +285,17 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                  plane.dispatchEvent(new MouseEvent('click',{clientX:box.left+box.width/2,clientY:box.top+box.height/2}));
                  await wait(async()=> (await StudioResearchStore.get('photos:qa'))?.[0].shapes.length===1);
                  hash=(await StudioResearchStore.get('photos:qa'))[0].hash;
+                 document.querySelector('[data-f="album"]').click();
+                 await wait(()=>document.querySelector('#album [data-g="add"]'));
+                 document.querySelector('#album [data-g="add"]').click();
+                 await wait(()=>document.querySelector('#sheets figure'));
+                 document.querySelector('#album [data-g="close"]').click();
+                 await wait(()=>!document.querySelector('#album'));
                  view='overview';tab='issues';render();
                 }
                 const archive=await projectArchive(true);
                 if(testPhotos){
+                 await StudioResearchStore.remove('albums:qa');
                  await StudioResearchStore.remove('photos:qa');
                  await StudioResearchStore.remove('original:'+hash);
                 }
@@ -305,6 +312,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                 const lab=(await StudioResearchStore.get('lab:qa'))[0];
                 if(testPhotos){
                  const photo=(await StudioResearchStore.get('photos:qa'))[0];
+                 if((await StudioResearchStore.get('albums:qa'))?.[0]?.items?.[0]?.photo!==photo.id)throw Error('album restore');
                  if(photo.hash!==hash||photo.shapes.length!==1||!(await StudioResearchStore.get('original:'+hash)).size)throw Error('photo restore');
                 }
                 const restored=rows.get(ui.id);
@@ -990,12 +998,13 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                     return
                 }
                 if action == "wordPDF" {
-                    guard let data = Data(base64Encoded: try str(payload,"text")), data.count <= 52000000,
+                    let album = payload["album"] as? Bool == true
+                    guard let data = Data(base64Encoded: try str(payload,"text")), data.count <= (album ? 200000000 : 52000000),
                           data.starts(with:[80,75,3,4]) else { throw ProfileFiles.invalid }
                     let preview = payload["preview"] as? Bool == true
                     DispatchQueue.global(qos:.userInitiated).async {
                         do {
-                            let pdf = try Self.convertWord(data)
+                            let pdf = try Self.convertWord(data,album:album)
                             DispatchQueue.main.async {
                                 if preview {
                                     guard let document = PDFDocument(data:pdf) else {self.reply(id,.failure(ProfileFiles.invalid));return}
@@ -1215,7 +1224,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
     }
 
     private var wordPreview: NSWindow?
-    private static func convertWord(_ input: Data) throws -> Data {
+    private static func convertWord(_ input: Data,album:Bool) throws -> Data {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.path
         let office = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
@@ -1231,7 +1240,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         let task = Process()
         task.executableURL = URL(fileURLWithPath:engine)
         task.arguments = ["-env:UserInstallation="+dir.appendingPathComponent("profile").absoluteString,
-                          "--headless","--norestore","--convert-to","pdf:writer_pdf_Export","--outdir",dir.path,source.path]
+                          "--headless","--norestore","--convert-to",album ? #"pdf:writer_pdf_Export:{"UseLosslessCompression":{"type":"boolean","value":"true"},"ReduceImageResolution":{"type":"boolean","value":"false"}}"# : "pdf:writer_pdf_Export","--outdir",dir.path,source.path]
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
         try task.run()

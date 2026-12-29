@@ -108,7 +108,7 @@ window.PhotoDesk=(()=>{
   }
   function draw(){
    release();viewers.length=0;
-   root.innerHTML='<div class="pTools"><label class="btn primary">+ Импорт фото<input id="pFiles" hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/tiff,image/avif"></label><b id="pCount"></b><input id="pSearch" style="width:145px" placeholder="Поиск по описанию" value="'+esc(query)+'">'+["stage","view","light"].map(k=>'<select aria-label="'+meta[k][0]+'" data-filter="'+k+'">'+options(k,filter[k],true)+'</select>').join("")+'<select id="pSort">'+choices([["name","Имя"],["date","Дата"],["stage","Этап"]],sort,"Вручную")+'</select>'+btn("clear",linkFilter?"Все связи":"Сбросить")+btn("full",root.classList.contains("full")?"Свернуть":"Во весь экран")+'</div><div role="status" id="pStatus"></div><div class="pLayout"><div class="pStrip"></div><div style="min-width:0">'+(p?'<div class="pTools">'+btn("up","↑")+btn("down","↓")+'<select style="max-width:45%" id="pCompare">'+choices(list.filter(x=>x!==p).map(x=>[x.id,[x.stage,x.light,x.name].filter(Boolean).join(" · ")]),compare,"Сопоставить с…")+'</select>'+btn("export","Картограмма SVG")+btn("original","Оригинал")+'</div><div class="pViews"></div><div id="pTools" class="pTools"></div><div class="pCaption"></div>':'<h3>Фотодокументация</h3>Выберите один или несколько снимков. Оригиналы сохраняются без изменений.')+'</div><aside class="pProps"></aside></div>';
+   root.innerHTML='<div class="pTools"><label class="btn primary">+ Импорт фото<input id="pFiles" hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/tiff,image/avif,image/heic,image/heif,.heic,.heif"></label><button class="btn" data-f="album">Сформировать фотоприложение</button><b id="pCount"></b><input id="pSearch" style="width:145px" placeholder="Поиск по описанию" value="'+esc(query)+'">'+["stage","view","light"].map(k=>'<select aria-label="'+meta[k][0]+'" data-filter="'+k+'">'+options(k,filter[k],true)+'</select>').join("")+'<select id="pSort">'+choices([["name","Имя"],["date","Дата"],["stage","Этап"]],sort,"Вручную")+'</select>'+btn("clear",linkFilter?"Все связи":"Сбросить")+btn("full",root.classList.contains("full")?"Свернуть":"Во весь экран")+'</div><div role="status" id="pStatus"></div><div class="pLayout"><div class="pStrip"></div><div style="min-width:0">'+(p?'<div class="pTools">'+btn("up","↑")+btn("down","↓")+'<select style="max-width:45%" id="pCompare">'+choices(list.filter(x=>x!==p).map(x=>[x.id,[x.stage,x.light,x.name].filter(Boolean).join(" · ")]),compare,"Сопоставить с…")+'</select>'+btn("export","Картограмма SVG")+btn("original","Оригинал")+'</div><div class="pViews"></div><div id="pTools" class="pTools"></div><div class="pCaption"></div>':'<h3>Фотодокументация</h3>Выберите один или несколько снимков. Оригиналы сохраняются без изменений.')+'</div><aside class="pProps"></aside></div>';
    strip();if(!p)return;
    tools();props();stage(p,true).catch(report);if(get(compare))stage(get(compare),false).catch(report);
   }
@@ -299,6 +299,7 @@ window.PhotoDesk=(()=>{
   }
   async function action(k){
    const [cmd,arg,extra]=k.split(":");
+   if(cmd==="album"){await PhotoDesk.flush();return Album.open(d,list,links,overlay)}
    if(cmd==="clear"){reset();draw();return}
    if(cmd==="full"){
     root.classList.toggle("full");q('[data-f="full"]').textContent=root.classList.contains("full")?"Свернуть":"Во весь экран";return;
@@ -403,6 +404,7 @@ window.PhotoDesk=(()=>{
      if(!root.isConnected)break;
      q("#pStatus").textContent="Импорт · "+file.name;
      try{
+      if(/\.nef$/i.test(file.name))throw Error("Для NEF выберите проявленный TIFF или JPEG");
       const data=await file.arrayBuffer(),h=await hash(data),type=media(data);
       const blob=new Blob([data],{type}),url=URL.createObjectURL(blob);
       try{
@@ -456,6 +458,7 @@ window.PhotoDesk=(()=>{
   if(b[0]===255&&b[1]===216&&b[2]===255)return "image/jpeg";
   if(b[0]===137&&s.slice(1,4)==="PNG")return "image/png";
   if(s.startsWith("RIFF")&&s.slice(8)==="WEBP")return "image/webp";
+  if(/^ftyp(heic|heix|mif1|hevc)/.test(s.slice(4)))return "image/heic";
   if(s.slice(4)==="ftypavif")return "image/avif";
   if(s.startsWith("II*")||s.startsWith("MM\x00*"))return "image/tiff";
   throw Error("Неподдерживаемый формат");
