@@ -85,3 +85,7 @@
 ## I.1 · до разработки
 
 Сопоставлены стандартная панель About и [NSAlert](https://developer.apple.com/documentation/appkit/nsalert) с NSPasteboard. Выбран системный диалог AppKit с явным копированием. Идентификатор коммита и дата фиксируются при сборке, путь и архитектура определяются при запуске. Для замены используем проверку подписи и восстановление архива ditto, для уборки штатную [Корзину](https://developer.apple.com/documentation/foundation/filemanager/trashitem(at:resultingitemurl:)). Системные API macOS не требуют поставки стороннего фреймворка. Для сопоставления работ рассмотрен [Matcher spaCy](https://spacy.io/usage/rule-based-matching) (MIT). Сохраняем локальные правила JavaScript и область действия в пределах операции, без поставки Python и отдельной модели в WebKit и Chromium. Проверяем независимые действия вместе и по отдельности.
+
+## I.2 · до разработки
+
+[Apple HIG, Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons) и [WCAG, On Input](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html) сопоставлены с прежней общей формой и существующей очередью сохранения. Выбраны два нативных select без смены контекста и перерисовки полей. Сохраняем стабильные коды, журналируем переходы только по change, не выводим факт подписи из готовности. Встроенные HTML и WebKit не добавляют сторонних зависимостей. Неизвестный этап старого паспорта не означает, что работы не начаты.

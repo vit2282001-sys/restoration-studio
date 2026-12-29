@@ -320,6 +320,11 @@ html:has(dialog[open]),body:has(dialog[open]),body:has(dialog[open]) #main{overf
 .review-item textarea{width:100%;display:block;margin:5px 0 10px}
 .review-item button{white-space:normal;max-width:100%;height:auto}
 .review-item summary,.review-tools summary{cursor:pointer;padding:7px 0}
+
+.passport-status{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 6px}
+.passport-status label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;min-width:0}
+.passport-status select{width:auto;min-width:0;max-width:100%;font-size:14px;padding:5px 8px;min-height:32px}
+@media(max-width:740px){.passport-status label{width:100%;display:grid;grid-template-columns:106px minmax(0,1fr)}}
 </style>
 <style>
 [hidden]{display:none!important}body{height:auto;overflow:auto}#library{max-width:1180px;margin:auto;padding:26px 4% 70px}

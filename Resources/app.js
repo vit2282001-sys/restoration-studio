@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s), clone=o=>JSON.parse(JSON.stringify(o));
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-const physical={research:["Предреставрационное изучение","amber"],in_progress:["В процессе","amber"],completed:["Работы завершены","green"],unknown:["Не подтверждено","gray"]};
-const stages={draft:["Черновик","amber"],revision:["На доработке","amber"],pre_signature:["Предподписная проверка","blue"],signed:["Подписан","green"],unknown:["Не подтверждено","gray"]};
+const physical={not_started:["Не начата","gray"],research:["Предреставрационное изучение","amber"],in_progress:["В процессе","amber"],paused:["Приостановлена","amber"],completed:["Завершена","green"],unknown:["Не подтверждено","gray"]};
+const stages={draft:["Черновик","amber"],revision:["На доработке","amber"],pre_signature:["На согласовании","blue"],signed:["Подписан","green"],unknown:["Не подтверждено","gray"]};
 const milestones={confirmed:["Подтверждено","green"],documented:["Описано в паспорте","blue"],partial:["Частично","amber"],planned:["Запланировано","gray"],unknown:["Не подтверждено","gray"]};
 const priorities={critical:["Критично","red"],high:["Важно","amber"],normal:["Редактура","gray"]};
 const issueStatuses={open:["Открыто","amber"],working:["В процессе","blue"],closed:["Проверено","green"]};
@@ -41,7 +41,7 @@ function validate(s){
  if(s.documents.length>500)throw new Error(L("Слишком много документов."));
  const ids=new Set();
  for(const d of s.documents){
-  if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||!physical[d.physical]||!stages[d.stage]||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
+  if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||typeof d.physical!=="string"||!Object.hasOwn(physical,d.physical)||typeof d.stage!=="string"||!Object.hasOwn(stages,d.stage)||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
   if(d.reviewHistory!==undefined&&(!Array.isArray(d.reviewHistory)||d.reviewHistory.some(h=>!h||[h.before,h.after,h.selector,h.original,h.current].some(x=>typeof x!=="string"||x.length>40000))))throw Error("Некорректная история правок.");
   if(d.reviewDecisions!==undefined&&(!Array.isArray(d.reviewDecisions)||d.reviewDecisions.some(h=>!h||typeof h.key!=="string"||typeof h.comment!=="string")))throw Error("Некорректные решения рецензента.");
   if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.entries(d.form).some(([k,x])=>{
@@ -55,8 +55,8 @@ function validate(s){
   if(d.sourceBytes!==undefined&&(!Number.isSafeInteger(d.sourceBytes)||d.sourceBytes<0||d.sourceBytes>1e9))throw new Error(L("Некорректный размер текста."));
   if(d.sourceBookmark!==undefined&&(typeof d.sourceBookmark!=="string"||d.sourceBookmark.length>280000))throw new Error(L("Некорректная привязка оригинала."));
   ids.add(d.id); const issueIds=new Set(),checkIds=new Set();
-  for(const i of d.issues){if(typeof i.id!=="string"||issueIds.has(i.id)||!categories.includes(i.category)||!priorities[i.priority]||!issueStatuses[i.status]||typeof i.title!=="string")throw new Error(L("Некорректное замечание."));if(i.status==="closed"&&!String(i.resolution||"").trim())throw new Error(L("Закрытое замечание без подтверждения."));issueIds.add(i.id);}
-  for(const c of d.checks){if(typeof c.id!=="string"||checkIds.has(c.id)||typeof c.text!=="string"||typeof c.done!=="boolean")throw new Error(L("Некорректный пункт проверки."));if(c.done&&!String(c.evidence||"").trim())throw new Error(L("Отмеченная проверка без подтверждения."));checkIds.add(c.id);}
+  for(const i of d.issues){if(typeof i.id!=="string"||issueIds.has(i.id)||!categories.includes(i.category)||!priorities[i.priority]||!issueStatuses[i.status]||typeof i.title!=="string")throw new Error(L("Некорректное замечание."));issueIds.add(i.id);}
+  for(const c of d.checks){if(typeof c.id!=="string"||checkIds.has(c.id)||typeof c.text!=="string"||typeof c.done!=="boolean")throw new Error(L("Некорректный пункт проверки."));checkIds.add(c.id);}
   for(const m of d.milestones)if(!milestones[m.status]||typeof m.label!=="string")throw new Error(L("Некорректный этап."));
  }
  return s;
@@ -64,7 +64,7 @@ function validate(s){
 function toast(text){let t=$("#toast");t.textContent=text;t.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove("show"),4200);}
 function audit(d,action){d.audit.unshift({time:new Date().toISOString(),action});}
 let saveQueue=Promise.resolve();
-function persist(){const snap=clone(state);saveQueue=saveQueue.catch(()=>{}).then(()=>call("save",{state:snap})).then(()=>{saveFault=false;const el=$("#saveLabel");if(el)el.textContent=(native?L("✓ Сохранено на Mac"):language==="en"?"✓ Saved in browser":"✓ Сохранено в браузере");}).catch(e=>{saveFault=true;const el=$("#saveLabel");if(el)el.textContent=L("! Ошибка сохранения");toast(L("Не сохранено: ")+e.message);});}
+function persist(){const snap=clone(state);saveQueue=saveQueue.catch(()=>{}).then(()=>rawCall("save",{state:snap})).then(()=>{saveFault=false;const el=$("#saveLabel");if(el)el.textContent=(native?L("✓ Сохранено на Mac"):language==="en"?"✓ Saved in browser":"✓ Сохранено в браузере");}).catch(e=>{saveFault=true;const el=$("#saveLabel");if(el)el.textContent=L("! Ошибка сохранения");toast(L("Не сохранено: ")+e.message);});}
 function update(){persist();render();}
 function getDoc(id=view){return state.documents.find(d=>d.id===id);}
 function openIssues(d){return d.issues.filter(i=>i.status!=="closed");}
@@ -91,19 +91,17 @@ function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).
  '<p id="passportEmpty" role="status" hidden>'+esc(say("Паспорта не найдены","No passports found"))+'</p></nav></div></section>'+
  '<div class="sidebar-bottom">'+navRow("settings","⚙",L("Настройки и резервные копии"))+'<div class="saved" id="saveLabel">'+(saveFault?L("! Ошибка сохранения"):ready?L("✓ Локальные данные"):L("Загрузка…"))+'</div></div>';}
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
-function progressHTML(d){return '<div class="progress"><span style="width:'+progress(d)+'%"></span></div><span class="tiny muted">'+d.checks.filter(c=>c.done).length+' / '+d.checks.length+L(' проверок</span>');}
 function renderOverview(){
  if(!state.documents.length)return header("Restoration Studio",L("Реестр паспортов"),L("Начните с карточки произведения."))+
  L('<section class="panel"><div class="actions">')+button(L("Создать первый паспорт"),"addDoc","btn primary")+button(L("Восстановить из копии"),"importBackup","btn secondary")+'</div></section>';
  const docs=state.documents, completion=docs.filter(d=>d.physical==="completed").length, critical=docs.flatMap(d=>openIssues(d)).filter(i=>i.priority==="critical").length, signed=docs.filter(d=>d.stage==="signed").length;
  const filtered=docs.filter(d=>(docFilter==="all"||d.stage===docFilter)&&[d.title,d.subtitle,d.inventory,d.sourceName].join(" ").toLowerCase().includes(query.toLowerCase()));
- const rows=filtered.map(d=>'<tr class="clickable" tabindex="0" data-action="nav" data-id="'+esc(d.id)+'"><td><button class="link doc-title" data-action="nav" data-id="'+esc(d.id)+'">'+esc(d.title)+'</button><span class="secondary-text">'+esc(d.subtitle)+'</span></td><td>'+chip(physical[d.physical])+'</td><td>'+chip(stages[d.stage])+'</td><td>'+openIssues(d).length+'</td><td>'+progressHTML(d)+'</td></tr>').join("");
+ const rows=filtered.map(d=>'<tr class="clickable" tabindex="0" data-action="nav" data-id="'+esc(d.id)+'"><td><button class="link doc-title" data-action="nav" data-id="'+esc(d.id)+'">'+esc(d.title)+'</button><span class="secondary-text">'+esc(d.subtitle)+'</span></td><td>'+chip(physical[d.physical])+'</td><td>'+chip(stages[d.stage])+'</td><td>'+openIssues(d).length+'</td></tr>').join("");
  const criticalList=docs.flatMap(d=>openIssues(d).filter(i=>i.priority==="critical").map(i=>({d,i}))).slice(0,7);
- return header(L("Контроль готовности"),L("Реестр паспортов"),L("Фактические этапы реставрации и готовность документа к подписи ведутся раздельно."),button(L("+ Новый паспорт"),"addDoc","btn primary")+button(L("Экспорт отчёта"),"exportReport"))+
- '<div class="cards">'+metric(docs.length,L("Паспорта"),L("В рабочем реестре"))+metric(completion,L("Работы завершены"),L("По подтверждённым сведениям"))+metric(critical,L("Критичные замечания"),L("Требуют проверки"),"attention")+metric(signed,L("Подписано"),L("Только подтверждённые подписи"))+'</div>'+
- L('<div class="panel flush"><div class="table-top"><div class="section-title" style="margin:0"><h3>Готовность документов</h3></div><div class="actions"><input id="query" class="input-search" type="search" placeholder="Поиск паспортов" value="')+esc(query)+L('"><select id="docFilter" aria-label="Статус паспорта"><option value="all">Все статусы</option>')+opts(stages,docFilter)+L('</select></div></div><div class="table-wrap"><table class="table"><thead><tr><th>Произведение</th><th>Реставрация</th><th>Документ</th><th>Открыто</th><th>Предподпись</th></tr></thead><tbody>')+rows+'</tbody></table>'+(rows?"":L('<div class="empty">Документы не найдены.</div>'))+'</div></div>'+
- L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Критичные замечания</h3>')+button(L("Все замечания →"),"allIssues","btn flat small")+'</div>'+criticalList.map(({d,i})=>'<div class="issue-row"><div><button class="link issue-name" data-action="revealIssue" data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'">'+esc(i.title)+'</button><small>'+esc(d.title)+' · '+esc(L(i.category))+'</small></div>'+chip(priorities[i.priority])+'</div>').join("")+(criticalList.length?"":L('<div class="empty">Нет открытых критичных замечаний.</div>'))+'</div>'+
- L('<div class="panel"><div class="section-title"><h3>Как читать статусы</h3></div><div class="help-card"><strong>Реставрация завершена ≠ паспорт подписан.</strong><p style="margin:6px 0 0">Фактическая подпись отмечается вручную независимо от замечаний и чек-листа. Открытые замечания не исчезают при смене статуса.</p></div><div class="separator"></div><p class="muted" style="margin:0">Каждый паспорт начинается с пустого чек-листа. Отмечайте только подтверждённые этапы.</p></div></div>');
+ return header(L("Контроль готовности"),L("Реестр паспортов"),"",button(L("+ Новый паспорт"),"addDoc","btn primary")+button(L("Экспорт отчёта"),"exportReport"))+
+ '<div class="cards">'+metric(docs.length,L("Паспорта"),L("В рабочем реестре"))+metric(completion,L("Работы завершены"),"")+metric(critical,L("Критичные замечания"),L("Требуют проверки"),"attention")+metric(signed,L("Подписано"),"")+'</div>'+
+ L('<div class="panel flush"><div class="table-top"><div class="section-title" style="margin:0"><h3>Готовность документов</h3></div><div class="actions"><input id="query" class="input-search" type="search" placeholder="Поиск паспортов" value="')+esc(query)+L('"><select id="docFilter" aria-label="Статус паспорта"><option value="all">Все статусы</option>')+opts(stages,docFilter)+L('</select></div></div><div class="table-wrap"><table class="table"><thead><tr><th>Произведение</th><th>Реставрация</th><th>Документ</th><th>Открыто</th></tr></thead><tbody>')+rows+'</tbody></table>'+(rows?"":L('<div class="empty">Документы не найдены.</div>'))+'</div></div>'+
+ L('<div class="panel"><div class="section-title"><h3>Критичные замечания</h3>')+button(L("Все замечания →"),"allIssues","btn flat small")+'</div>'+criticalList.map(({d,i})=>'<div class="issue-row"><div><button class="link issue-name" data-action="revealIssue" data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'">'+esc(i.title)+'</button><small>'+esc(d.title)+' · '+esc(L(i.category))+'</small></div>'+chip(priorities[i.priority])+'</div>').join("")+(criticalList.length?"":L('<div class="empty">Нет открытых критичных замечаний.</div>'))+'</div>';
 }
 function issueHTML(d,i,all=false){return '<article class="issue-card" id="issue-'+esc(i.id)+'"><div class="issue-top"><div class="flex">'+chip(priorities[i.priority])+'<span class="tiny muted">'+esc(L(i.category))+(i.autoScope?" · "+esc(i.autoScope)+(i.absent?say(" · при повторной сверке не найдено"," · no longer detected"):""):"")+(all?" · "+esc(d.title):"")+'</span></div><div class="flex">'+chip(issueStatuses[i.status])+button("Методики","issueProtocols","btn small",'data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'"')+button(L("Изменить"),"editIssue","btn small",'data-id="'+esc(d.id)+'" data-issue="'+esc(i.id)+'"')+'</div></div><h4 style="margin:9px 0">'+esc(i.title)+L('</h4><div class="issue-details"><div class="detail-text"><label>Основание</label><p>')+esc(i.evidence)+(i.lastSample&&i.lastSample!==i.evidence?"<br>"+esc(i.lastSample):"")+L('</p></div><div class="detail-text"><label>Что исправить / проверить</label><p>')+esc(i.action)+'</p></div></div>'+(i.resolution?L('<div class="detail-text resolved" style="margin-top:8px"><label>Подтверждение / комментарий</label><p>')+esc(i.resolution)+'</p></div>':"")+'</article>';}
 function issueList(docs,all=false){
@@ -136,7 +134,34 @@ function renderSource(d){
  }else{
    content=(d.sourceBytes>400000?L('<p class="notice">В резервной копии есть только начало документа. Импортируйте исходный файл для работы с полным текстом.</p>'):'')+L('<textarea id="sourceEdit" class="source-text" style="width:100%;height:420px;max-height:520px" aria-label="Текст паспорта">')+esc(d.sourceText||"")+'</textarea><div class="actions" style="margin-top:9px">'+button(L("Сохранить текст"),"saveSource","btn primary small")+'</div>';
  }
- return L('<div class="panel"><div class="section-title"><h3>Источник паспорта</h3></div><div class="actions" style="justify-content:flex-start;margin-bottom:12px">')+buttons+'</div>'+sourceInfo+(native?L('<div class="note">Импорт DOC, DOCX, RTF, TXT и MD до 500 МБ. Извлекается текст, необработанные фотографии остаются в оригинале. После редактирования и сохранения в Word нажмите «Обновить из файла». При фактическом изменении текста чек-лист сбрасывается, замечания и статус подписи сохраняются.</div>'):'<p class="note">'+(language==="en"?"DOCX, TXT or MD. Save DOC as DOCX in Word. Export JSON before moving the app or clearing browser data.":"DOCX, TXT или MD. Для DOC сохраните копию в формате DOCX в Word. Перед переносом программы или очисткой браузера экспортируйте JSON.")+'</p>')+ (d.sourceMethod?'<p class="note">'+esc(d.sourceMethod)+'</p>':"")+'<div class="separator"></div>'+content+'</div>';
+ return L('<div class="panel"><div class="section-title"><h3>Источник паспорта</h3></div><div class="actions" style="justify-content:flex-start;margin-bottom:12px">')+buttons+'</div>'+sourceInfo+ '<details><summary>'+say("Форматы и обновление","Formats and refresh")+'</summary><p class="note">'+(native?say("DOC, DOCX, RTF, TXT и MD до 500 МБ. После сохранения в Word выберите «Обновить из файла».","DOC, DOCX, RTF, TXT or MD up to 500 MB. Refresh after saving in Word."):say("DOCX, TXT или MD. Для DOC сохраните копию в формате DOCX в Word.","DOCX, TXT or MD. Save DOC as DOCX in Word."))+'</p></details>' + (d.sourceMethod?'<p class="note">'+esc(d.sourceMethod)+'</p>':"")+'<div class="separator"></div>'+content+'</div>';
+}
+const statusFields={physical,stage:stages};
+const statusTitle=k=>k==="physical"?say("Реставрация","Treatment"):say("Документация","Documentation");
+function statusControls(d){
+ return '<div class="passport-status">'+Object.entries(statusFields).map(([k,map])=>{
+  const legacy=d[k]==="unknown"?'<option value="unknown" disabled selected>'+esc(L(map.unknown[0]))+'</option>':"";
+  const choices=Object.fromEntries(Object.entries(map).filter(([id])=>id!=="unknown"));
+  return '<label>'+statusTitle(k)+'<select data-passport-status="'+k+'" data-doc-id="'+esc(d.id)+'">'+legacy+opts(choices,d[k])+'</select></label>';
+ }).join("")+'</div>';
+}
+function changeStatus(d,k,value){
+ if(!d||!Object.hasOwn(statusFields,k))return;
+ const map=statusFields[k],from=d[k];
+ if(from===value||value==="unknown"||!Object.hasOwn(map,value))return;
+ d[k]=value;
+ if(k==="stage")delete d.signedSourceChanged;
+ const action=statusTitle(k)+" · "+L(map[from][0])+" → "+L(map[value][0]);
+ d.audit.unshift({time:new Date().toISOString(),action,field:k,from,to:value,statusId:uid()});
+ persist();
+}
+function auditList(d){
+ const legacy=d.statusEvidence&&d.statusEvidence!=="Новый паспорт: этапы пока не подтверждены."?
+  '<div class="audit"><b>'+say("Ранее указанное основание","Previous status evidence")+'</b><br>'+esc(d.statusEvidence)+'</div>':"";
+ return d.audit.map(a=>{
+  const note=a.statusComment?'<p>'+esc(a.statusComment)+'</p>':a.statusId?button(say("Комментарий","Comment"),"statusNote","btn flat small",'data-entry="'+esc(a.statusId)+'"'):"";
+  return '<div class="audit"><b>'+esc(new Date(a.time).toLocaleString(language==="en"?"en-GB":"ru-RU"))+'</b><br>'+esc(a.action)+note+'</div>';
+ }).join("")+legacy||L('<div class="empty">Пользовательские изменения ещё не внесены.</div>');
 }
 function renderDoc(d){
  const checkCount=d.checks.filter(c=>c.done).length;
@@ -145,18 +170,17 @@ function renderDoc(d){
  if(tab==="form")body=draftPanel(d);
  if(tab==="photos")body='<section id="photoDesk" class="panel">Загрузка фотографий…</section>';
  if(tab==="issues")body=button("Рецензия рабочего паспорта","reviewPassport","btn secondary")+button("Проверить копию DOCX","reviewFile","btn secondary")+issueList([d]);
- if(tab==="checks"){body=L('<div class="panel"><div class="section-title"><h3>Итоговая проверка перед подписью</h3><span class="chip blue">')+checkCount+' / '+d.checks.length+'</span></div><div class="progress progress-large"><span style="width:'+progress(d)+L('%"></span></div><p class="note">Отметка требует указать основание: номер акта, фото, сверка с оригиналом, дата проверки или иной фактический реквизит.</p>');
- let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
- body+='</div>';}
+ if(tab==="checks"){body='<details class="panel optional-checks"><summary>'+L("Чек-лист")+' · <span data-check-count>'+checkCount+'</span> / '+d.checks.length+'</summary>';
+ let last=""; for(let c of d.checks){if(c.group!==last){last=c.group;body+='<div class="check-group">'+esc(L(c.group))+'</div>';}body+='<div class="check-item '+(c.done?"done":"")+'"><input type="checkbox" aria-label="'+esc(L(c.text))+'" id="check-'+esc(c.id)+'" data-check="'+esc(c.id)+'" '+(c.done?"checked":"")+'><label for="check-'+esc(c.id)+'"><span>'+esc(L(c.text))+'</span>'+(c.evidence?L('<div class="evidence">Основание: ')+esc(c.evidence)+'</div>':"")+'</label></div>';}
+ body+='</details>';}
  if(tab==="laboratory")body='<section class="panel"><h3>Результаты исследований</h3><form id="lab-form"><p>Метод или вид документа</p><input required name="title" maxlength="160"><p>Точка отбора, слой</p><input name="location"><p>Прибор, режим и условия измерения</p><input name="instrument"><p>Заключение и автор</p><textarea name="comment"></textarea><p>Спектр, карта, фотография или протокол</p><input type="file" name="attachment"><button class="btn primary">Сохранить</button></form><p>Вложения хранятся на устройстве отдельно от экспорта паспорта.</p><div id="lab-list"></div></section>';
  if(tab==="source")body=renderSource(d);
- if(tab==="audit"){body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+ (d.audit.length?d.audit.map(a=>'<div class="audit"><b>'+esc(new Date(a.time).toLocaleString((language==="en"?"en-GB":"ru-RU")))+'</b><br>'+esc(a.action)+'</div>').join(""):L('<div class="empty">Пользовательские изменения ещё не внесены.</div>'))+'</div>';}
- return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(L("Статус и реквизиты"),"editDoc","btn")+(d.stage!=="signed"?button(L("Отметить подписанным"),"markSigned","btn secondary"):"")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
- '<details class="report-progress"><summary>'+say("Статус, этапы и рабочая запись","Status, stages and notes")+' · '+esc(stages[d.stage][0])+' · '+checkCount+'/'+d.checks.length+'</summary>'+
- '<div class="panel"><div class="flex space-between"><div class="inline-summary">'+chip(physical[d.physical])+chip(stages[d.stage])+'</div><span class="tiny muted">'+openIssues(d).length+L(' открытых замечаний</span></div><p style="margin:5px 0 0">')+esc(d.statusEvidence==="Новый паспорт: этапы пока не подтверждены."?L(d.statusEvidence):d.statusEvidence)+'</p>'+(d.stage==="signed"?L('<p class="note" style="margin:8px 0 0">Статус подтверждён вручную. Замечания и чек-лист ведутся отдельно.</p>'):"")+'</div>'+
+ if(tab==="audit")body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+'<div id="auditEntries">'+auditList(d)+'</div></div>';
+ return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(say("Изменить реквизиты","Edit details"),"editDoc","btn")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
+ statusControls(d)+'<div id="statusRisk">'+(d.signedSourceChanged&&d.stage==="signed"?'<p class="notice">'+say("Источник изменён после отметки о подписи. Сверьте редакцию.","Source changed after signing. Check the revision.")+'</p>':"")+'</div><details class="report-progress"><summary>'+say("Этапы и рабочая запись","Stages and notes")+'</summary>'+
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Этапы реставрации и оформления</h3>')+button(L("Править"),"editMilestones","btn small")+'</div>'+d.milestones.map(m=>'<div class="milestone"><strong>'+esc(L(m.label))+'</strong>'+chip(milestones[m.status])+'<p>'+esc(m.evidence==="Не подтверждено."?L(m.evidence):m.evidence)+'</p></div>').join("")+'</div>'+
- L('<div class="panel"><div class="section-title"><h3>Перед подписью</h3>')+chip([progress(d)+"%","green"])+'</div><div class="progress progress-large"><span style="width:'+progress(d)+'%"></span></div><p class="note">'+checkCount+L(' из ')+d.checks.length+L(' пунктов подтверждено</p><div class="separator"></div><label class="field-label" for="docNotes">Рабочая запись</label><textarea id="docNotes" style="width:100%" placeholder="Например, уточнить у руководителя номер протокола…">')+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
- '</details><nav class="tabs report-tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":k==="checks"?" ("+checkCount+"/"+d.checks.length+")":"")+'</button>').join("")+'</nav>'+body;
+ '<div class="panel"><label class="field-label" for="docNotes">'+L("Рабочая запись")+'</label><textarea id="docNotes" style="width:100%">'+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
+ '</details><nav class="tabs report-tabs">'+Object.entries(tabs).map(([k,v])=>'<button class="tab '+(tab===k?"active":"")+'" data-action="tab" data-id="'+k+'">'+v+(k==="issues"?" ("+openIssues(d).length+")":"")+'</button>').join("")+'</nav>'+body;
 }
 function renderReference(section="home"){const platform=native?"embedded-mac":"embedded-windows";return '<iframe id="referenceFrame" title="'+esc(say("Материалы, исследования и библиотека","Materials, research and library"))+'" src="reference.html#'+language+'/'+theme+'/'+platform+'/'+section+'" loading="eager"></iframe>'; }
 let activeProfile="2.7.0 Preview";
@@ -214,35 +238,26 @@ const field=(label,name,value="",type="text",required=false)=>'<div class="field
 const area=(label,name,value="",required=false)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><textarea id="fld_'+name+'" name="'+name+'" '+(required?"required":"")+'>'+esc(value)+'</textarea></div>';
 const selectField=(label,name,mapping,value)=>'<div class="field"><label class="field-label" for="fld_'+name+'">'+esc(label)+'</label><select id="fld_'+name+'" name="'+name+'">'+opts(mapping,value)+'</select></div>';
 const must=(s,msg)=>{if(!String(s||"").trim())throw new Error(msg);};
-function newDoc(){modal(say("Новая картина","New painting"),L("Добавьте данные произведения. Все этапы и проверки начнутся неподтверждёнными."),field(L("Название / рабочее название"),"title","", "text",true)+field(L("Автор / уточнение"),"subtitle")+field(L("Датировка"),"year")+field(L("Инвентарный номер"),"inventory")+["museum","owner","materials","technique","size","conservator"].map(k=>{const [,ru,en]=draftFields.find(x=>x[0]===k);return field(say(ru,en),k)}).join("")+area(say("Состояние при поступлении","Initial condition"),"condition"),f=>{
- must(f.title,L("Введите название."));if(Object.values(f).some(v=>v.length>40000))throw Error("До 40 000 символов в одном поле.");let base=window.NEW_TEMPLATE;let d={id:uid(),title:f.title.trim(),subtitle:f.subtitle,year:f.year,inventory:f.inventory,sourceName:"",sourceLink:"",sourceText:"",physical:"unknown",stage:"draft",statusEvidence:"Новый паспорт: этапы пока не подтверждены.",notes:"",issues:[],checks:base.checks.map(c=>({...c,done:false,evidence:""})),milestones:base.milestones.map(m=>({label:m.label,status:"unknown",evidence:"Не подтверждено."})),audit:[]};d.form=Object.fromEntries(Object.entries(f).filter(([k])=>!keysForCard.includes(k)));state.documents.push(d);audit(d,L("Создан паспорт"));view=d.id;tab="form";update();});}
-function editDoc(d){modal(L("Статус и реквизиты"),L("Подписанный паспорт можно отметить независимо от замечаний, чек-листа и этапов. Для других изменений статуса укажите основание."),field(L("Название"),"title",d.title,"text",true)+field(L("Автор / сведения"),"subtitle",d.subtitle)+field(L("Датировка"),"year",d.year)+field(L("Инвентарный номер"),"inventory",d.inventory)+selectField(L("Статус физических работ"),"physical",physical,d.physical)+selectField(L("Статус паспорта"),"stage",stages,d.stage)+area(L("Фактическое основание статуса"),"statusEvidence",d.statusEvidence,true),f=>{
- must(f.title,L("Введите название."));must(f.statusEvidence,L("Укажите основание."));
- const markingSigned=f.stage==="signed"&&d.stage!=="signed";
- if((f.physical!==d.physical||(!markingSigned&&f.stage!==d.stage))&&f.statusEvidence.trim()===d.statusEvidence.trim())throw new Error(L("При изменении статуса добавьте новое фактическое основание."));
- if(markingSigned){f.statusEvidence=f.statusEvidence.trim()+L(" | Факт подписи отмечен пользователем вручную."); }
- Object.assign(d,f);audit(d,L("Изменены реквизиты / статус: ")+physical[d.physical][0]+" / "+stages[d.stage][0]);update();});}
-function markSigned(d){
- modal(L("Отметить паспорт подписанным"),L("Подтвердите, что документ действительно подписан. Замечания, этапы и чек-лист останутся без изменений."),field(L("Дата подписи (необязательно)"),"signedDate","","date")+area(L("Комментарий или реквизиты (необязательно)"),"signedNote"),f=>{
- const detail=[f.signedDate?L("Дата подписи: ")+f.signedDate:"",String(f.signedNote||"").trim()].filter(Boolean).join(". ");
- d.stage="signed";d.statusEvidence=(String(d.statusEvidence||"").trim()?d.statusEvidence+" | ":"")+L("Факт подписи отмечен пользователем вручную.")+(detail?" "+detail:"");
- audit(d,L("Паспорт отмечен подписанным пользователем")+(detail?": "+detail:"")+L("; замечания и проверки не изменены."));update();toast(L("Паспорт отмечен подписанным."));});
-}
-function editIssue(d,i){modal(L("Замечание"),L("Для закрытия укажите, чем подтверждена проверка или исправление."),field(L("Краткое название"),"title",i.title,"text",true)+selectField(L("Категория"),"category",Object.fromEntries(categories.map(c=>[c,L(c)])),i.category)+selectField(L("Приоритет"),"priority",priorities,i.priority)+area(L("Основание"),"evidence",i.evidence,true)+area(L("Действие"),"action",i.action,true)+selectField(L("Статус"),"status",issueStatuses,i.status)+area(L("Подтверждение / комментарий"),"resolution",i.resolution),f=>{
- must(f.title,L("Введите название."));must(f.evidence,L("Заполните основание."));must(f.action,L("Укажите действие."));if(f.status==="closed")must(f.resolution,L("Укажите подтверждение закрытия."));
+function newDoc(){modal(say("Новая картина","New painting"),"",field(L("Название / рабочее название"),"title","", "text",true)+field(L("Автор / уточнение"),"subtitle")+field(L("Датировка"),"year")+field(L("Инвентарный номер"),"inventory")+["museum","owner","materials","technique","size","conservator"].map(k=>{const [,ru,en]=draftFields.find(x=>x[0]===k);return field(say(ru,en),k)}).join("")+area(say("Состояние при поступлении","Initial condition"),"condition"),f=>{
+ must(f.title,L("Введите название."));if(Object.values(f).some(v=>v.length>40000))throw Error("До 40 000 символов в одном поле.");let base=window.NEW_TEMPLATE;let d={id:uid(),title:f.title.trim(),subtitle:f.subtitle,year:f.year,inventory:f.inventory,sourceName:"",sourceLink:"",sourceText:"",physical:"not_started",stage:"draft",statusEvidence:"",notes:"",issues:[],checks:base.checks.map(c=>({...c,done:false,evidence:""})),milestones:base.milestones.map(m=>({label:m.label,status:"unknown",evidence:"Не подтверждено."})),audit:[]};d.form=Object.fromEntries(Object.entries(f).filter(([k])=>!keysForCard.includes(k)));state.documents.push(d);audit(d,L("Создан паспорт"));view=d.id;tab="form";update();});}
+function editDoc(d){modal(say("Реквизиты","Details"),"",field(L("Название"),"title",d.title,"text",true)+field(L("Автор / сведения"),"subtitle",d.subtitle)+field(L("Датировка"),"year",d.year)+field(L("Инвентарный номер"),"inventory",d.inventory),f=>{
+ must(f.title,L("Введите название."));Object.assign(d,f);audit(d,say("Изменены реквизиты","Details updated"));update();});}
+function editIssue(d,i){modal(L("Замечание"),"",field(L("Краткое название"),"title",i.title,"text",true)+selectField(L("Категория"),"category",Object.fromEntries(categories.map(c=>[c,L(c)])),i.category)+selectField(L("Приоритет"),"priority",priorities,i.priority)+area(L("Основание"),"evidence",i.evidence)+area(L("Действие"),"action",i.action)+selectField(L("Статус"),"status",issueStatuses,i.status)+area(L("Подтверждение / комментарий"),"resolution",i.resolution),f=>{
+ must(f.title,L("Введите название."));
  Object.assign(i,f);audit(d,L("Замечание: ")+i.title+" — "+issueStatuses[i.status][0]);update();});}
-function addIssue(d){modal(L("Новое замечание"),L("Замечание будет открыто до подтверждения."),field(L("Название"),"title","","text",true)+selectField(L("Категория"),"category",Object.fromEntries(categories.map(c=>[c,L(c)])),categories[0])+selectField(L("Приоритет"),"priority",priorities,"high")+area(L("Раздел / наблюдение"),"evidence","",true)+area(L("Что исправить"),"action","",true),f=>{
-must(f.title,L("Введите название."));must(f.evidence,L("Введите основание."));must(f.action,L("Введите действие."));d.issues.push({id:uid(),...f,status:"open",resolution:""});audit(d,L("Добавлено замечание: ")+f.title);update();});}
-function editMilestones(d){modal(L("Этапы"),L("Не отмечайте этап подтверждённым только по наличию пункта программы."),d.milestones.map((m,i)=>'<div class="detail-text" style="margin-bottom:10px"><strong>'+esc(L(m.label))+'</strong>'+selectField(L("Статус"),"s"+i,milestones,m.status)+area(L("Фактическое основание"),"e"+i,m.evidence,true)+'</div>').join(""),f=>{
- for(let i=0;i<d.milestones.length;i++){must(f["e"+i],L("Заполните основание каждого этапа."));if(f["s"+i]!==d.milestones[i].status&&f["e"+i].trim()===d.milestones[i].evidence.trim())throw new Error(L("Для изменённого этапа добавьте новое основание."));}
+function addIssue(d){modal(L("Новое замечание"),"",field(L("Название"),"title","","text",true)+selectField(L("Категория"),"category",Object.fromEntries(categories.map(c=>[c,L(c)])),categories[0])+selectField(L("Приоритет"),"priority",priorities,"high")+area(L("Раздел / наблюдение"),"evidence","")+area(L("Что исправить"),"action",""),f=>{
+must(f.title,L("Введите название."));d.issues.push({id:uid(),...f,status:"open",resolution:""});audit(d,L("Добавлено замечание: ")+f.title);update();});}
+function editMilestones(d){modal(L("Этапы"),"",d.milestones.map((m,i)=>'<div class="detail-text" style="margin-bottom:10px"><strong>'+esc(L(m.label))+'</strong>'+selectField(L("Статус"),"s"+i,milestones,m.status)+area(L("Фактическое основание"),"e"+i,m.evidence)+'</div>').join(""),f=>{
  d.milestones=d.milestones.map((m,i)=>({...m,status:f["s"+i],evidence:f["e"+i]}));audit(d,L("Уточнены этапы"));update();});}
 function reviseSource(d,newText,newName,force=false){
  const repair=unreadable(d.sourceText);
  if(!force&&newText===d.sourceText&&(!newName||newName===d.sourceName))return false;
- if(!repair)for(const c of d.checks) if(c.done){audit(d,L("Перепроверка после изменения источника: ")+c.text+L(" — прежнее основание: ")+c.evidence);c.done=false;c.evidence="";}
- if(d.stage==="signed"){d.statusEvidence+=L(" | Источник изменён после отметки о подписи; сверить, относится ли подпись к новой редакции.");}
+ if(d.stage==="signed"){
+  const warning=say("Источник изменён после отметки о подписи. Сверьте редакцию.","Source changed after signing. Check the revision.");
+  audit(d,warning);d.signedSourceChanged=true;
+ }
  d.sourceText=newText;d.sourceFingerprint="";d.sourceArchiveID="";delete d.sourceBytes;delete d.sourceMethod;if(newName){d.sourceName=newName;d.sourceLink="";}
- audit(d,repair?L("Повторное извлечение после ошибки чтения. Сверьте документ с оригиналом. Сохранены прежние проверки."):L("Источник изменён. Чек-лист требуется перепроверить; фактические работы и замечания не изменены."));return true;
+ audit(d,repair?L("Повторное извлечение после ошибки чтения. Сверьте документ с оригиналом. Сохранены прежние проверки."):say("Источник обновлён. Отметки сохранены.","Source updated. Checks retained."));return true;
 }
 function applySourceImport(d,res){
  if(!res||typeof res.text!=="string"||typeof res.name!=="string")throw new Error(L("Не получен текст документа."));
@@ -279,7 +294,7 @@ async function runImport(d,refresh=false){
   const changed=applySourceImport(d,res);
   if(editorId===d.id&&!edBusy&&edText===edBefore)edReset(d);
   update();
-  toast(changed?L("Источник обновлён."): L("Текст не изменился. Чек-лист сохранён."));
+  toast(changed?L("Источник обновлён."): say("Текст не изменился.","Text unchanged."));
  }catch(e){job.finish("fail");throw e;}finally{job.finish();sourceBusy=false;render();}
 }
 async function bindWord(d){
@@ -296,10 +311,15 @@ async function openWord(d){
  }
  await call("openWord",{bookmark:d.sourceBookmark});
 }
-function toggleCheck(c,d){
- modal(c.done?L("Снять отметку"):L("Подтвердить проверку"),L(c.text),area(c.done?L("Причина снятия отметки"):L("Фактическое подтверждение"),"evidence",c.done?"":"",true),f=>{
- must(f.evidence,L("Укажите основание."));c.done=!c.done;c.evidence=c.done?f.evidence:"";audit(d,(c.done?L("Проверено: "):L("Отметка снята: "))+c.text+" — "+f.evidence);update();});}
-function report(){let out=L("# Контроль готовности реставрационных паспортов\n\nДата экспорта: ")+new Date().toLocaleDateString((language==="en"?"en-GB":"ru-RU"))+L("\n\n| Паспорт | Реставрация | Документ | Проверено | Открыто |\n| --- | --- | --- | --- | --- |\n");const pipe=s=>String(s||"").replace(/[|\n]/g," ");for(let d of state.documents){out+="| "+[d.title,physical[d.physical][0],stages[d.stage][0],d.checks.filter(c=>c.done).length+"/"+d.checks.length,openIssues(d).length].map(pipe).join(" | ")+" |\n";}for(let d of state.documents){out+="\n## "+d.title+"\n\n"+d.statusEvidence+L("\n\nИсточник: ")+d.sourceName+L("\n\n### Этапы\n")+d.milestones.map(m=>"- "+m.label+" — "+milestones[m.status][0]+": "+m.evidence).join("\n")+L("\n\n### Замечания\n")+d.issues.map(i=>"- **"+issueStatuses[i.status][0]+" / "+i.category+" / "+priorities[i.priority][0]+": "+i.title+L("**\n  - Основание: ")+i.evidence+L("\n  - Действие: ")+i.action+(i.resolution?L("\n  - Подтверждение: ")+i.resolution:"")).join("\n")+L("\n\n### Предподписной чек-лист\n")+d.checks.map(c=>"- ["+(c.done?"x":" ")+"] "+c.text+(c.evidence?" — "+c.evidence:"")).join("\n")+"\n\nРабочая запись: "+(d.notes||"—")+"\n";}return out;}
+function toggleCheck(c,d,el){
+ c.done=el.checked;
+ audit(d,(c.done?L("Проверено: "):L("Отметка снята: "))+c.text+(c.evidence?" — "+c.evidence:""));
+ if(!c.done){c.evidence="";el.closest(".check-item").querySelector(".evidence")?.remove()}
+ el.closest(".check-item").classList.toggle("done",c.done);
+ $("[data-check-count]").textContent=d.checks.filter(row=>row.done).length;
+ persist();
+}
+function report(){let out=L("# Контроль готовности реставрационных паспортов\n\nДата экспорта: ")+new Date().toLocaleDateString((language==="en"?"en-GB":"ru-RU"))+L("\n\n| Паспорт | Реставрация | Документ | Проверено | Открыто |\n| --- | --- | --- | --- | --- |\n");const pipe=s=>String(s||"").replace(/[|\n]/g," ");for(let d of state.documents){out+="| "+[d.title,physical[d.physical][0],stages[d.stage][0],d.checks.filter(c=>c.done).length+"/"+d.checks.length,openIssues(d).length].map(pipe).join(" | ")+" |\n";}for(let d of state.documents){out+="\n## "+d.title+"\n\n"+(d.statusEvidence?say("Ранее указанное основание · ","Previous evidence · ")+d.statusEvidence:"")+L("\n\nИсточник: ")+d.sourceName+L("\n\n### Этапы\n")+d.milestones.map(m=>"- "+m.label+" — "+milestones[m.status][0]+": "+m.evidence).join("\n")+L("\n\n### Замечания\n")+d.issues.map(i=>"- **"+issueStatuses[i.status][0]+" / "+i.category+" / "+priorities[i.priority][0]+": "+i.title+L("**\n  - Основание: ")+i.evidence+L("\n  - Действие: ")+i.action+(i.resolution?L("\n  - Подтверждение: ")+i.resolution:"")).join("\n")+L("\n\n### Чек-лист\n")+d.checks.map(c=>"- ["+(c.done?"x":" ")+"] "+c.text+(c.evidence?" — "+c.evidence:"")).join("\n")+"\n\nРабочая запись: "+(d.notes||"—")+"\n";}return out;}
 async function exportFile(filename,text){if(await call("export",{filename,text}))toast(L("Экспорт сохранён."));}
 
 function labEncode(buffer){
@@ -587,10 +607,19 @@ async function doAction(a,el){
  case "nav":
   nav(id);break;
  case "allIssues":case "settings":case "assistant":nav(a);break;
- case "tab":tab=id;render();if(id==="form")$(".tabs")?.scrollIntoView?.({block:"start"});break;
+ case "tab":tab=id;render();break;
  case "addDoc":newDoc();break;
  case "editDoc":editDoc(d);break;
- case "markSigned":markSigned(d);break;
+ case "statusNote":{
+  const entry=d.audit.find(item=>item.statusId===el.dataset.entry);
+  if(!entry||entry.statusComment)break;
+  modal(entry.action,"",area(say("Комментарий","Comment"),"comment"),f=>{
+   if(!f.comment.trim()||entry.statusComment)return;
+   entry.statusComment=f.comment.trim();entry.commentTime=new Date().toISOString();
+   persist();$("#auditEntries").innerHTML=auditList(d);
+  });
+  break;
+ }
  case "editMilestones":editMilestones(d);break;
  case "issueProtocols":{
   const terms=(i.title+" "+i.evidence).toLowerCase().match(/[а-яё]{5,}/g)||[];
@@ -602,7 +631,7 @@ async function doAction(a,el){
  case "editIssue":editIssue(d,i);break;
  case "addIssue":addIssue(d);break;
  case "revealIssue":nav(id);tab="issues";render();setTimeout(()=>document.getElementById("issue-"+el.dataset.issue)?.scrollIntoView({block:"start"}),30);break;
- case "saveNotes":d.notes=$("#docNotes").value;audit(d,L("Рабочая запись обновлена"));update();toast(L("Запись сохранена."));break;
+ case "saveNotes":d.notes=$("#docNotes").value;audit(d,L("Рабочая запись обновлена"));update();break;
  case "saveSource":if(archiveFor(d))throw new Error(L("Изменяйте полный текст через Word."));if(reviseSource(d,$("#sourceEdit").value)){update();toast(L("Текст сохранён. Проверьте новую редакцию."));}else toast(L("Изменений нет."));break;
  case "importSource":await runImport(d);break;
  case "refreshSource":await runImport(d,true);break;
@@ -646,7 +675,16 @@ async function doAction(a,el){
 document.addEventListener("click",e=>{let b=e.target.closest("[data-action]");if(!b||b.disabled)return;e.preventDefault();doAction(b.dataset.action,b).catch(err=>toast(err.message));});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr[data-action]")){e.target.click();}});
 document.addEventListener("input",e=>{if(e.target.id==="question")session().draft=e.target.value;if(e.target.id==="query"){query=e.target.value;const cursor=e.target.selectionStart;render();$("#query")?.focus();try{$("#query")?.setSelectionRange(cursor,cursor);}catch{}}});
-document.addEventListener("change",e=>{const el=e.target;if(el.id==="docFilter"){docFilter=el.value;render();}if(el.id==="issueFilter"){issueFilter=el.value;render();}if(el.id==="statusFilter"){statusFilter=el.value;render();}if(el.dataset.check){let d=getDoc(),c=d?.checks.find(c=>c.id===el.dataset.check);if(c){el.checked=c.done;toggleCheck(c,d);}}});
+document.addEventListener("change",e=>{const el=e.target;if(el.dataset.passportStatus){
+ const d=getDoc();
+ if(!d||el.dataset.docId!==d.id)return;
+ changeStatus(d,el.dataset.passportStatus,el.value);
+ el.querySelector('option[disabled]')?.remove();
+ if(el.dataset.passportStatus==="stage")$("#statusRisk").replaceChildren();
+ else $("#passportList .active .dot")?.classList.toggle("completed",d.physical==="completed");
+ if(tab==="audit")$("#auditEntries").innerHTML=auditList(d);
+ return;
+}if(el.id==="docFilter"){docFilter=el.value;render();}if(el.id==="issueFilter"){issueFilter=el.value;render();}if(el.id==="statusFilter"){statusFilter=el.value;render();}if(el.dataset.check){let d=getDoc(),c=d?.checks.find(c=>c.id===el.dataset.check);if(c){toggleCheck(c,d,el);}}});
 let editorId="", editorPart=null, edBusy=false, edStop=false, edMessage="", edResults=[], edText="", edBefore="", edKey="", edUndo=[], edFilter="Все";
 const edTerms=()=>Array.isArray(state.editorTerms)?state.editorTerms.filter(x=>typeof x?.from==="string"&&x.from.trim()&&typeof x.to==="string"):[];
 const edRules=[
@@ -1444,7 +1482,7 @@ function templatePanel(){
  availableForms().map(t=>'<div class="flex"><b>'+esc(t.name)+'</b>'+(t.id===formFile?.id?
  ' · Основной '+(t.id==="base"?"":button("Удалить","forgetForm","btn danger"))+(!formFile.fixed?button("Сопоставить поля","mapForm"):"")+button("Просмотр","blankPreview"):
  button("Сделать основным","pickForm","btn",'data-key="'+esc(t.id)+'"'))+'</div>').join("")+
- '<p class="note">Импортируйте пустую форму DOCX. Метки {{Название}}, подчёркивания и пустые ячейки можно связать с полями. Для таблицы назначьте столбцы одной повторяемой строки. Сохранённая копия остаётся на устройстве.</p>'+
+ '<details><summary>Как настроить форму</summary><p class="note">Импортируйте пустую форму DOCX. Метки {{Название}}, подчёркивания и пустые ячейки можно связать с полями. Для таблицы назначьте столбцы одной повторяемой строки. Сохранённая копия остаётся на устройстве.</p></details>'+
  button("Добавить DOCX","configureTemplate","btn primary")+'</section>';
 }
 const groupNames={work:"Операции",research:"Исследования",photos:"Иллюстрации",observations:"Наблюдения"};

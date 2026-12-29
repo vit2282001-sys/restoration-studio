@@ -69,7 +69,9 @@ window.PassportSpace=(()=>{
   const caption=el("div","context-label",say("Научный контекст","Evidence"));
   const body=el("div","context-content");
   panel.replaceChildren(caption,el("h3","",heading),body);
-  body.append(el("p","context-tip",tip));
+  const hint=el("details");
+  hint.append(el("summary","",say("Подсказка","Guidance")),el("p","context-tip",tip));
+  body.append(hint);
   const refresh=()=>fill(panel,d,key);
   const related=el("div","linked-evidence");
   if(key==="after"){
