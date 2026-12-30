@@ -263,12 +263,13 @@ window.StudioReview=(()=>{
    if(anchor&&["До","После","В процессе"].some(stage=>anchor.text.toLowerCase().includes(stage.toLowerCase()+" реставрации")&&p.stage&&stage!==p.stage))add("stage",anchor,"Этап фотосъёмки расходится с подписью",p.name+" · "+p.stage,"Сверьте дату, этап и подпись.");
    if(anchor){
     const ref=anchor.text.match(/операци[яиюе]\s*№?\s*(\d+)/i);
-    const ops=[...p.links||[],...(p.shapes||[]).flatMap(s=>s.links||[])].filter(v=>v.startsWith("work:"));
+    const ordinal=id=>doc.operationInfo?.findIndex(m=>String(m.id)===id.slice(5))??-1;
+    const ops=[...p.links||[],...(p.shapes||[]).flatMap(s=>s.links||[])].filter(v=>v.startsWith("work:")).map(id=>ordinal(id)<0?id:"work:"+ordinal(id));
     if(ref&&ops.length&&!ops.includes("work:"+(Number(ref[1])-1)))add("capture",anchor,"Номер операции расходится с привязкой снимка",p.name+" · "+ops.map(v=>Number(v.slice(5))+1).join(", "),"Сверьте номер строки и связь картограммы.",2);
    }
    for(const obj of [p,...p.shapes||[]])for(const id of obj.links||[]){
     const [k,i]=id.split(":");
-    if((["research","work","photos"].includes(k)&&!get(k).some(f=>f.row===+i))||(k==="lab"&&!context.labs?.some(l=>l.id===i))||(k==="issue"&&!doc.issues?.some(x=>x.id===i)))add("link",anchor||{text:p.name,label:"Фототека",selector:"",key:"photoLink"},"Не найдена связанная запись · "+id,p.name+(obj===p?" · фото":" · картограмма"),"Проверьте связь в фототеке. Отсутствие связи не опровергает выполнение.",2);
+    if((["research","work","photos"].includes(k)&&!get(k).some(f=>k==="work"?String(doc.operationInfo?.[f.row]?.id??f.row)===i:f.row===+i))||(k==="lab"&&!context.labs?.some(l=>l.id===i))||(k==="issue"&&!doc.issues?.some(x=>x.id===i)))add("link",anchor||{text:p.name,label:"Фототека",selector:"",key:"photoLink"},"Не найдена связанная запись · "+id,p.name+(obj===p?" · фото":" · картограмма"),"Проверьте связь в фототеке. Отсутствие связи не опровергает выполнение.",2);
    }
   }
   return {tips,all};

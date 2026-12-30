@@ -12,7 +12,8 @@ window.Album=(()=>{
   const kind=x.map?"Картограмма":x.kind||(p.view==="Оборот"?"Общий вид":p.view==="Другое"?"":p.view)||"";
   const values={вид:[kind,side].filter(Boolean).join(" "),этап:({До:"до реставрации","В процессе":"в процессе реставрации",После:"после реставрации"})[p.stage]||"",участок:p.site,операция:info("work"),повреждение:info("issue"),проба:info("lab"),освещение:({Прямое:"Прямое освещение",Скользящее:"Скользящее освещение",Проходящее:"Проходящий свет",УФ:"УФ",ИК:"ИК"})[p.light]||"",направление:p.direction,дата:p.date,фотограф:p.author,автор:d.subtitle,название:d.title,датировка:d.year,масштаб:x.scale};
   if(values.освещение&&p.direction&&!t.pattern.includes("{направление}"))values.освещение+=" "+p.direction;
-  return t.pattern.replace(/\{([^}]+)\}/g,(_,k)=>values[k]||"").split(/\.\s+|\.$/).map(s=>s.trim()).filter(Boolean).map(s=>s[0].toUpperCase()+s.slice(1)+".").join(" ");
+  const base=t.pattern.replace(/\{([^}]+)\}/g,(_,k)=>values[k]||"").split(/\.\s+|\.$/).map(s=>s.trim()).filter(Boolean).map(s=>s[0].toUpperCase()+s.slice(1)+".").join(" ");
+  return [base,p.spectrum,p.excitation&&"Возбуждение · "+p.excitation,p.emission&&"Регистрация · "+p.emission,p.path,p.polarization,p.wavelength,p.filters,p.conditions].filter(Boolean).join(" · ");
  }
  function wrap(text,width,t){
   measure.font=t.size+"pt "+t.font;
@@ -35,7 +36,8 @@ window.Album=(()=>{
   const W=t.landscape?297:210,H=t.landscape?210:297,w=W-t.left-t.right,h=H-t.top-t.bottom,line=t.size*mm*t.interval;
   if(w<80||h<80||line<3||!Number.isFinite(w+h+line)||![t.cols,t.rows].every(v=>Number.isInteger(v)&&v>0&&v<=5))throw Error("Проверьте поля и размер шрифта");
   const pages=[],items=[],errors=[],seen=new Set();
-  for(const section of t.sections)for(const x of a.items.filter(i=>i.section===section)){
+  for(const x of t.original?a.items:t.sections.flatMap(section=>a.items.filter(i=>i.section===section))){
+   const section=x.section;
    const p=list.find(p=>p.id===x.photo);
    if(!p||seen.has(x.id)){errors.push("Недоступный снимок или повтор ID · "+x.id);continue}
    seen.add(x.id);
@@ -116,6 +118,7 @@ window.Album=(()=>{
   }
   f.albumRows=model.items.map(v=>[v.p.date||"",v.label,"1",v.p.name]);
   f.photosRows=rows.concat(f.albumRows);
+  d.illustrationLinks=model.items.map(v=>({id:v.p.id,text:v.label,file:v.p.name}));
   for(const link of f.albumReferences||[]){
    const target=model.items.find(v=>v.x.id===link.id);
    if(!target)throw Error("Разорвана ссылка на иллюстрацию · "+link.last);
@@ -220,7 +223,7 @@ window.Album=(()=>{
    const t=a.t,x=chosen(),y=center.scrollTop,rl=right.scrollTop,ll=left.scrollTop;
    q("header").innerHTML=btn("left","☰")+'<select data-param="book">'+options(books.map(b=>b.name),books.indexOf(a))+'</select>'+btn("new","+ Вариант")+btn("undo","↶")+btn("redo","↷")+btn("minus","−")+Math.round(zoom*100)+"%"+btn("plus","+")+btn("sync","В паспорт")+btn("docx","DOCX")+(native?btn("pdf","PDF"):"")+btn("right","Параметры")+btn("close","Закрыть");
    const stages=["","До","В процессе","После","Исследования","Картограммы"],kinds=["",...new Set(list.map(p=>p.view).filter(Boolean))];
-   left.innerHTML='<h3>Структура</h3>'+t.sections.map((s,i)=>'<div>'+esc(s)+btn("up:"+i,"↑")+btn("down:"+i,"↓")+'</div>').join("")+'<h3>Фототека</h3>'+pick("stage","Этап",["Все",...stages.slice(1)],stages.indexOf(stage))+pick("kind","Съёмка",["Все",...kinds.slice(1)],kinds.indexOf(kind))+btn("add","Добавить выборку")+'<div class="gList">'+visible().map(p=>'<div><button data-g="image:'+list.indexOf(p)+'"><img loading="lazy" src="'+esc(p.thumb)+'">'+esc(p.name)+'</button>'+(p.shapes.length?btn("map:"+list.indexOf(p),"+ Картограмма"):"")+'</div>').join("")+'</div>';
+   left.innerHTML='<h3>Структура</h3>'+t.sections.map((s,i)=>'<div>'+esc(s)+btn("up:"+i,"↑")+btn("down:"+i,"↓")+'</div>').join("")+'<h3>Фототека</h3>'+pick("stage","Этап",["Все",...stages.slice(1)],stages.indexOf(stage))+pick("kind","Съёмка",["Все",...kinds.slice(1)],kinds.indexOf(kind))+btn("order",t.original?"По порядку добавления":"По этапам")+btn("add","Добавить выборку")+'<div class="gList">'+visible().map(p=>'<div><button data-g="image:'+list.indexOf(p)+'"><img loading="lazy" src="'+esc(p.thumb)+'">'+esc(p.name)+'</button>'+(p.shapes.length?btn("map:"+list.indexOf(p),"+ Картограмма"):"")+'</div>').join("")+'</div>';
    left.scrollTop=ll;right.scrollTop=rl;model=null;
    try{model=plan(a,list,d,links)}catch(e){status.textContent=e.message}
    const item=model?.items.find(i=>i.x===x);
@@ -307,7 +310,9 @@ window.Album=(()=>{
     }finally{busy=false}
     return
    }
+   if(k==="order"&&a.items.length&&!confirm("Перестроить порядок и нумерацию иллюстраций?"))return;
    update(()=>{
+    if(k==="order")t.original=!t.original;
     if(k==="add")for(const p of visible()){if(!a.items.some(v=>!!v.map===(stage==="Картограммы")&&v.photo===p.id))add(p,stage==="Картограммы")}
     if(k==="image"||k==="map")add(list[i],k==="map"||stage==="Картограммы");
     if(k==="remove")a.items.splice(a.items.indexOf(x),1);

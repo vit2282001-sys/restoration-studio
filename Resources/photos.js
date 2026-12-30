@@ -1,7 +1,7 @@
 "use strict";
 window.PhotoDesk=(()=>{
  const db=()=>window.StudioResearchStore,key=d=>"photos:"+d.id,asset=h=>"original:"+h;
- const meta={stage:["Этап","До","В процессе","После"],view:["Вид","Общий вид","Фрагмент","Оборот","Кромки","Торцы","Другое"],light:["Освещение","Прямое","Скользящее","Проходящее","УФ","ИК","Другое"],direction:["Направление"],site:["Участок"],date:["Дата"],author:["Фотограф"],notes:["Примечание"]};
+ const meta={stage:["Этап","До","В процессе","После"],view:["Вид","Общий вид","Фрагмент","Оборот","Кромки","Торцы","Другое"],spectrum:["Диапазон / режим","Видимый","УФ-люминесценция","Отражённый УФ","ИК","Другое"],excitation:["Источник возбуждения"],emission:["Регистрируемое излучение"],path:["Ход света","Отражённый","Проходящий"],polarization:["Поляризация","Параллельная","Скрещённая","Без поляризации","Другое"],wavelength:["Длина волны с единицами"],filters:["Фильтры"],conditions:["Дополнительные условия"],light:["Освещение","Прямое","Рассеянное","Боковое","Скользящее","Проходящее","УФ","ИК","Другое"],direction:["Направление"],site:["Участок"],date:["Дата"],author:["Фотограф"],notes:["Примечание"]};
  const names=["Основа","Грунт","Красочный слой","Покровные слои","Записи и поновления","Лабораторные пробы","Исследования","Вмешательства"];
  const palette=["#f8c440","#43cebc","#f56065","#83b2ff","#e999f8","#ffffff","#92ef78","#fe973d"];
  const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
@@ -46,7 +46,7 @@ window.PhotoDesk=(()=>{
   for(const l of labs)if(l.id)out.push(["lab:"+l.id,"Проба / исследование · "+l.title,[l.location,l.instrument,l.fragment,l.comment,l.status,l.source,l.page&&"стр. "+l.page,l.quote,l.limits].filter(Boolean).join("\n"),l]);
   for(const i of d.issues)out.push(["issue:"+i.id,"Замечание · "+i.title,i.evidence]);
   for(const k of ["work","research","photos"])records(d,k).forEach((row,i)=>{
-   if(row.some(v=>v.trim()))out.push([k+":"+i,({work:"Операция",research:"Исследование",photos:"Иллюстрация"})[k]+" "+(i+1)+" · "+row.filter(Boolean)[0].slice(0,70),row.filter(Boolean).join("\n")]);
+   if(row.some(v=>v.trim()))out.push([k+":"+(k==="work"?d.operationInfo?.[i]?.id??i:i),({work:"Операция",research:"Исследование",photos:"Иллюстрация"})[k]+" "+(i+1)+" · "+row.filter(Boolean)[0].slice(0,70),row.filter(Boolean).join("\n")]);
   });
   return out;
  }
@@ -57,19 +57,28 @@ window.PhotoDesk=(()=>{
   if(tab!==page||getDoc()?.id!==d.id)return;
   if(!root){
    for(const i of d.issues){const node=document.getElementById("issue-"+i.id);if(node)attach(node,"issue:"+i.id,list)}
-   for(const e of main.querySelectorAll("[data-grid][data-col='0']"))attach(e.parentElement,e.dataset.grid+":"+e.dataset.row,list);
+   for(const e of main.querySelectorAll("[data-grid][data-col='0']"))attach(e.parentElement,e.dataset.grid+":"+(e.dataset.grid==="work"?d.operationInfo?.[e.dataset.row]?.id??e.dataset.row:e.dataset.row),list);
+   for(const e of main.querySelectorAll('[data-grid="photos"][data-col="1"]')){
+    const link=d.illustrationLinks?.find(l=>l.text===e.value&&l.file===records(d,"photos")[+e.dataset.row][3]);
+    if(link&&list.some(x=>x.id===link.id)){
+     const open=document.createElement("button");open.type="button";open.className="btn small";open.textContent="Открыть кадр";
+     open.onclick=()=>{PhotoDesk.target=link.id;tab="photos";render()};
+     e.parentElement.after(open);
+    }
+   }
    return;
   }
   const labs=await db().get(labKey(d))||[];
   if(!root.isConnected)return;
+  if(importing){root.textContent="Импорт фотографий…";return}
   const links=recordsFor(d,labs);
   let linkFilter=request?.doc===d.id?request.k:"";request=null;
-  let p=list.find(x=>linked(x,linkFilter))||list[0],compare="",tool="pan",points=[],selected=p?.shapes.find(s=>s.links.includes(linkFilter))?.id||"",layer=selected?p.layers.findIndex(l=>l.id===p.shapes.find(s=>s.id===selected).layer):0,sort="",query="",filter={},cleanup=[],version=0;
+  let p=list.find(x=>x.id===PhotoDesk.target)||list.find(x=>linked(x,linkFilter))||list[0],compare="",tool="pan",points=[],selected=p?.shapes.find(s=>s.links.includes(linkFilter))?.id||"",layer=selected?p.layers.findIndex(l=>l.id===p.shapes.find(s=>s.id===selected).layer):0,sort="",query="",filter={},cleanup=[],version=0;
   const q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
   const opt=(v,s,active)=>'<option value="'+esc(v)+'" '+(active===v?'selected':'')+'>'+esc(s)+'</option>';
   const btn=(k,s,active=false)=>'<button type="button" class="btn small '+(active?'primary':'')+'" data-f="'+esc(k)+'">'+esc(s)+'</button>';
   const choices=(rows,active,empty)=>opt("",empty,active)+rows.map(([k,title])=>opt(k,title,active)).join("");
-  const input=(k,title,v,type="text")=>'<label>'+esc(title)+'<input type="'+type+'" data-meta="'+k+'" value="'+esc(v)+'"></label>';
+  const input=(k,title,v="",type="text")=>'<label>'+esc(title)+'<input type="'+type+'" data-meta="'+k+'" '+(k==="direction"?'list="directions"':"")+' value="'+esc(v)+'"></label>';
   const options=(k,value,any)=>choices(meta[k].slice(1).map(s=>[s,s]),value,any?meta[k][0]:"Не указано");
   function release(){version++;cleanup.splice(0).forEach(fn=>fn())}
   current={dispose(){release();root.onclick=root.onchange=root.oninput=null}};
@@ -106,10 +115,27 @@ window.PhotoDesk=(()=>{
     inner.style.clipPath="inset("+[dy+y*k,W-dx-r*k,H-dy-b*k,dx+x*k].map(x=>x+"px").join(" ")+")";
    }
   }
+  function conflicts(){
+   const msg=q("#conflicts");if(!msg)return;
+   const byHash=new Map(),bad=[];
+   for(const x of list){
+    if(!byHash.has(x.hash))byHash.set(x.hash,[]);
+    const prior=byHash.get(x.hash);
+    for(const y of prior){
+     const diff=Object.keys(meta).filter(k=>!["notes","site","author"].includes(k)&&x[k]&&y[k]&&x[k]!==y[k]);
+     if(diff.length)bad.push((list.indexOf(y)+1)+" и "+(list.indexOf(x)+1)+" · "+diff.map(k=>meta[k][0]).join(", "));
+     if(bad.length>=20)break;
+    }
+    prior.push(x);if(bad.length>=20)break;
+   }
+   msg.textContent=bad.length?"Одинаковый файл. Сверьте позиции фототеки · "+bad.join(" / "):"";
+  }
   function draw(){
    release();viewers.length=0;
-   root.innerHTML='<div class="pTools"><label class="btn primary">+ Импорт фото<input id="pFiles" hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/tiff,image/avif,image/heic,image/heif,.heic,.heif"></label><button class="btn" data-f="album">Сформировать фотоприложение</button><b id="pCount"></b><input id="pSearch" style="width:145px" placeholder="Поиск по описанию" value="'+esc(query)+'">'+["stage","view","light"].map(k=>'<select aria-label="'+meta[k][0]+'" data-filter="'+k+'">'+options(k,filter[k],true)+'</select>').join("")+'<select id="pSort">'+choices([["name","Имя"],["date","Дата"],["stage","Этап"]],sort,"Вручную")+'</select>'+btn("clear",linkFilter?"Все связи":"Сбросить")+btn("full",root.classList.contains("full")?"Свернуть":"Во весь экран")+'</div><div role="status" id="pStatus"></div><div class="pLayout"><div class="pStrip"></div><div style="min-width:0">'+(p?'<div class="pTools">'+btn("up","↑")+btn("down","↓")+'<select style="max-width:45%" id="pCompare">'+choices(list.filter(x=>x!==p).map(x=>[x.id,[x.stage,x.light,x.name].filter(Boolean).join(" · ")]),compare,"Сопоставить с…")+'</select>'+btn("export","Картограмма SVG")+btn("original","Оригинал")+'</div><div class="pViews"></div><div id="pTools" class="pTools"></div><div class="pCaption"></div>':'<h3>Фотодокументация</h3>Выберите один или несколько снимков. Оригиналы сохраняются без изменений.')+'</div><aside class="pProps"></aside></div>';
-   strip();if(!p)return;
+   root.innerHTML='<div class="pTools"><label class="btn primary">+ Импорт фото<input id="pFiles" hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/tiff,image/avif,image/heic,image/heif,.heic,.heif"></label><button class="btn" data-f="album">Сформировать фотоприложение</button><b id="pCount"></b><input id="pSearch" style="width:145px" placeholder="Поиск по описанию" value="'+esc(query)+'">'+["stage","view","light","spectrum","path","polarization"].map(k=>'<select aria-label="'+meta[k][0]+'" data-filter="'+k+'">'+options(k,filter[k],true)+'</select>').join("")+'<select id="pSort">'+choices([["name","Имя"],["date","Дата"],["stage","Этап"]],sort,"Вручную")+'</select>'+btn("clear",linkFilter?"Все связи":"Сбросить")+btn("full",root.classList.contains("full")?"Свернуть":"Во весь экран")+'</div><div role="status" id="pStatus"></div><div class="pLayout"><div class="pStrip"></div><div style="min-width:0">'+(p?'<div class="pTools">'+btn("up","↑")+btn("down","↓")+'<select style="max-width:45%" id="pCompare">'+choices(list.filter(x=>x!==p).map(x=>[x.id,[x.stage,x.light,x.name].filter(Boolean).join(" · ")]),compare,"Сопоставить с…")+'</select>'+btn("export","Картограмма SVG")+btn("original","Оригинал")+'</div><div class="pViews"></div><div id="pTools" class="pTools"></div><div class="pCaption"></div>':'<h3>Фотодокументация</h3>Выберите один или несколько снимков. Оригиналы сохраняются без изменений.')+'</div><aside class="pProps"></aside></div>';
+   q(".pTools").insertAdjacentHTML("beforeend",'<button class="btn small" data-op="list">Перечень иллюстраций</button><button class="btn small" data-op="map">Картограммы</button><datalist id="directions">'+["Слева","Справа","Сверху","Снизу","Комбинированное"].map(v=>'<option>'+v+'</option>').join("")+'</datalist>');
+   q("#pStatus").insertAdjacentHTML("afterend",'<div id="conflicts" role="status"></div>');
+   conflicts();strip();if(!p)return;
    tools();props();stage(p,true).catch(report);if(get(compare))stage(get(compare),false).catch(report);
   }
   async function stage(photo,primary){
@@ -287,13 +313,15 @@ window.PhotoDesk=(()=>{
   }
   function reset(){filter={};linkFilter=query=sort=""}
   function go(k){
-   const [kind,id]=k.split(":");
+   const [kind,keyId]=k.split(":");
+   const index=kind==="work"?d.operationInfo?.findIndex(x=>String(x.id)===keyId):-1;
+   const id=index>=0?String(index):keyId;
    tab=kind==="issue"?"issues":kind==="lab"?"laboratory":"form";
    render();
    const find=()=>kind==="lab"?[...document.querySelectorAll("[data-photo-record]")].find(x=>x.dataset.photoRecord===k):kind==="issue"?document.getElementById("issue-"+id):document.querySelector('[data-grid="'+kind+'"][data-row="'+id+'"]');
    let n=0;
    function locate(){const node=find();if(!node){if(n++<40)setTimeout(locate,60);return}
-    const section=node.closest("details");if(section)section.open=true;
+    for(let section=node.closest("details");section;section=section.parentElement.closest("details"))section.open=true;
     node.focus();node.scrollIntoView({block:"center"});node.animate([{outline:"3px solid #e8ad41"},{outline:"3px solid transparent"}],1800);
    }locate();
   }
@@ -360,7 +388,7 @@ window.PhotoDesk=(()=>{
     return modal("Изменить выборку · "+rows.length,"Отметьте поля для замены у всех снимков текущей выборки.",
      keys.map(k=>'<label style="display:block"><input type="checkbox" name="'+k+'"> '+esc(meta[k][0])+' · '+esc(p[k])+'</label>').join(""),async f=>{
       for(const x of rows)for(const k of keys)if(f[k])x[k]=p[k];
-      await save();strip();
+      await save();strip();conflicts();
      });
    }
    if(cmd==="up"||cmd==="down"){
@@ -376,7 +404,7 @@ window.PhotoDesk=(()=>{
    if(t.id==="pSearch"){query=t.value;strip()}
    if(t.id==="pLabel"){mark().label=t.value;paint();save()}
    if(t.dataset.meta){
-    p[t.dataset.meta]=t.value;strip();save();
+    p[t.dataset.meta]=t.value;conflicts();strip();save();
     const label=q(".pStage span");if(label)label.textContent=[p.name,p.stage,p.light,p.w+" × "+p.h].filter(Boolean).join(" · ");
    }
   };
@@ -401,8 +429,8 @@ window.PhotoDesk=(()=>{
    importing=true;let done=0,errors=[];
    try{
     for(const file of files){
-     if(!root.isConnected)break;
-     q("#pStatus").textContent="Импорт · "+file.name;
+     if(!root.isConnected&&!files.fromDocx)break;
+     if(root.isConnected)q("#pStatus").textContent="Импорт · "+file.name;
      try{
       if(/\.nef$/i.test(file.name))throw Error("Для NEF выберите проявленный TIFF или JPEG");
       const data=await file.arrayBuffer(),h=await hash(data),type=media(data);
@@ -411,7 +439,7 @@ window.PhotoDesk=(()=>{
        const img=new Image();await loadImage(img,url);
        const w=img.naturalWidth,hgt=img.naturalHeight,ratio=Math.min(1,300/Math.max(w,hgt)),c=document.createElement("canvas");
        c.width=Math.max(1,Math.round(w*ratio));c.height=Math.max(1,Math.round(hgt*ratio));c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-       const item={schema:1,id:uid(),hash:h,name:file.name,w,h:hgt,thumb:c.toDataURL("image/jpeg",.8),links:[],layers:names.map(makeLayer),shapes:[]};
+       const item={schema:1,id:uid(),hash:h,name:file.name,notes:file.caption||"",w,h:hgt,thumb:c.toDataURL("image/jpeg",.8),links:[],layers:names.map(makeLayer),shapes:[]};
        if(!await db().get(asset(h)))await db().put(asset(h),blob);
        list.push(item);try{await save()}catch(e){list.pop();throw e}done++;
       }finally{URL.revokeObjectURL(url)}
@@ -419,6 +447,7 @@ window.PhotoDesk=(()=>{
     }
    }finally{
     importing=false;
+    if(!root.isConnected&&getDoc()?.id===d.id&&tab==="photos")render();
     if(root.isConnected){reset();selectPhoto(p||list[0]);q("#pStatus").textContent="Добавлено: "+done+(errors.length?" · Пропущено: "+errors.join(", "):"")}
    }
   }
@@ -445,6 +474,20 @@ window.PhotoDesk=(()=>{
    return call("export",{filename:filename+".svg",text});
   }
   draw();
+  delete PhotoDesk.target;const destination=PhotoDesk.destination;delete PhotoDesk.destination;
+  if(PhotoDesk.pendingWork){
+   const target=PhotoDesk.pendingWork;
+   const connect=document.createElement("button");connect.className="btn small";
+   connect.textContent="Привязать выбранный снимок к операции";
+   connect.onclick=()=>{if(p&&!p.links.includes(target)){p.links.push(target);save();props();toast("Снимок привязан")}};
+   q(".pTools").append(connect);
+   delete PhotoDesk.pendingWork;
+  }
+  if(destination==="album")await action("album");
+  if(destination==="map")q("#pTools")?.scrollIntoView({block:"center"});
+  if(PhotoDesk.incoming?.id===d.id){
+   const files=PhotoDesk.incoming.files;delete PhotoDesk.incoming;files.fromDocx=true;await importFiles(files);
+  }
  }
  function loadImage(img,url){
   return new Promise((ok,fail)=>{

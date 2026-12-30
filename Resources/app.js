@@ -42,6 +42,7 @@ function validate(s){
  const ids=new Set();
  for(const d of s.documents){
   if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||typeof d.physical!=="string"||!Object.hasOwn(physical,d.physical)||typeof d.stage!=="string"||!Object.hasOwn(stages,d.stage)||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
+  if(d.operationInfo!==undefined&&(!Array.isArray(d.operationInfo)||new Set(d.operationInfo.map(m=>m?.id)).size!==d.operationInfo.length||d.operationInfo.some(m=>!m||["title","trial","sources"].some(k=>m[k]!=null&&(typeof m[k]!=="string"||m[k].length>40000))||!(Number.isSafeInteger(m.id)||typeof m.id==="string"&&/^[a-zA-Z0-9-]+$/.test(m.id))||["plan","research"].some(k=>m[k]!=null&&(!Array.isArray(m[k])||m[k].some(x=>typeof x!=="string"))))))throw Error("Некорректные связи операций");
   if(d.reviewHistory!==undefined&&(!Array.isArray(d.reviewHistory)||d.reviewHistory.some(h=>!h||[h.before,h.after,h.selector,h.original,h.current].some(x=>typeof x!=="string"||x.length>40000))))throw Error("Некорректная история правок.");
   if(d.reviewDecisions!==undefined&&(!Array.isArray(d.reviewDecisions)||d.reviewDecisions.some(h=>!h||typeof h.key!=="string"||typeof h.comment!=="string")))throw Error("Некорректные решения рецензента.");
   if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.entries(d.form).some(([k,x])=>{
@@ -93,7 +94,7 @@ function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).
 function metric(n,label,sub,extra=""){return '<div class="metric '+extra+'"><div class="big">'+esc(n)+'</div><div class="label">'+esc(label)+'</div><div class="sub">'+esc(sub)+'</div></div>';}
 function renderOverview(){
  if(!state.documents.length)return header("Restoration Studio",L("Реестр паспортов"),L("Начните с карточки произведения."))+
- L('<section class="panel"><div class="actions">')+button(L("Создать первый паспорт"),"addDoc","btn primary")+button(L("Восстановить из копии"),"importBackup","btn secondary")+'</div></section>';
+ L('<section class="panel"><div class="actions">')+'<button class="btn" data-op="import">Создать из DOCX</button>'+button(L("Создать первый паспорт"),"addDoc","btn primary")+button(L("Восстановить из копии"),"importBackup","btn secondary")+'</div></section>';
  const docs=state.documents, completion=docs.filter(d=>d.physical==="completed").length, critical=docs.flatMap(d=>openIssues(d)).filter(i=>i.priority==="critical").length, signed=docs.filter(d=>d.stage==="signed").length;
  const filtered=docs.filter(d=>(docFilter==="all"||d.stage===docFilter)&&[d.title,d.subtitle,d.inventory,d.sourceName].join(" ").toLowerCase().includes(query.toLowerCase()));
  const rows=filtered.map(d=>'<tr class="clickable" tabindex="0" data-action="nav" data-id="'+esc(d.id)+'"><td><button class="link doc-title" data-action="nav" data-id="'+esc(d.id)+'">'+esc(d.title)+'</button><span class="secondary-text">'+esc(d.subtitle)+'</span></td><td>'+chip(physical[d.physical])+'</td><td>'+chip(stages[d.stage])+'</td><td>'+openIssues(d).length+'</td></tr>').join("");
@@ -187,7 +188,7 @@ let activeProfile="2.7.0 Preview";
 function settings(){return header(L("Приложение"),L("Настройки"),say("Реестр и проверка текста работают локально.","The register and text review run locally."))+(native||/Electron/.test(globalThis.navigator?.userAgent)?"<p>Профиль · "+esc(activeProfile)+"</p>":"")+preferencesPanel()+(native?'<div class="panel"><h3>'+say("Полная копия профиля macOS","Full macOS profile backup")+'</h3><p>'+say("Выберите папку назначения. Копия содержит личные данные и связанные оригиналы без шифрования. Восстанавливайте только собственные копии в новый профиль. Для переноса требуется macOS 14 или новее.","Choose a destination folder. Private data and linked originals are stored unencrypted. Restore only trusted copies into a new profile. Requires macOS 14 or later.")+'</p><div class="flex">'+button(say("Создать копию","Back up"),"profileBackup","btn primary")+button(say("Восстановить отдельно","Restore separately"),"profileRestore","btn")+button(say("Открыть профиль","Open profile"),"profileOpen","btn")+'</div></div>':"")+(window.StudioWorkspace?.settingsBlock()||"")+
  templatePanel()+
  '<section class="panel"><label><input id="completionToggle" type="checkbox" '+(state.completionOff?"":"checked")+'> '+say("Подсказки при наборе","Writing suggestions")+'</label><span class="tiny muted"> · '+say("Tab — вставить, Esc — скрыть","Tab to accept, Esc to dismiss")+'</span></section>'+
- L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Фотографии и картограммы входят в ZIP «Проекты и вложения» и в полную копию профиля. JSON их не содержит. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
+ L('<div class="panel"><div class="section-title"><h3>Резервные копии</h3></div><p class="muted">JSON включает короткие тексты, начальные фрагменты больших документов, замечания, чек-листы и историю. Фотографии и картограммы входят в ZIP «Все проекты и вложения» и в полную копию профиля. JSON их не содержит. Импорт заменяет локальный реестр после подтверждения. Экспорт отчёта создаёт Markdown.</p><div class="flex">')+button("Проекты и вложения","projectsZip","btn")+button("Все проекты и локальные PDF","fullZip","btn")+button("Восстановить ZIP","restoreZip","btn")+button(L("Экспорт JSON"),"exportBackup","btn primary")+button(L("Импорт JSON"),"importBackup","btn")+button(L("Папка данных"),"openDataFolder","btn")+button(L("Экспорт отчёта"),"exportReport","btn")+'</div></div>';}
 
 function refreshPassportFilter(){
  const list=$("#passportList");
@@ -217,7 +218,7 @@ function renderSidebar(){
  };
 }
 function render(){window.PhotoDesk?.close();renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
- if(getDoc()&&tab==="form")window.PassportSpace?.mount(getDoc());
+ if(getDoc()&&tab==="form"){window.PassportSpace?.mount(getDoc());window.PassportEditor?.mount(getDoc())}
  if(getDoc()&&["photos","form","issues","laboratory"].includes(tab))window.PhotoDesk?.mount(getDoc()).catch(e=>toast(e.message));
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",(["materials","methods","library"].includes(view)||view==="treatments"));
  if(!native&&document.querySelectorAll){
@@ -463,12 +464,25 @@ async function storeRows(db,name,rows){
   tx.oncomplete=()=>ok(keys.result.map((k,i)=>[k,vals.result[i]]));tx.onabort=()=>fail(tx.error)
  })}finally{db.close()}
 }
-async function projectArchive(full,blob=false){
+async function projectArchive(full,blob=false,one=null,withForm=true){
  await window.PhotoDesk?.flush();
- const records=await storeRows(await portableDatabase(),"settings");
+ let records=await storeRows(await portableDatabase(),"settings");
+ const originalForms=records.find(([k])=>k==="word-template")?.[1];
+ records=records.filter(([k])=>k!=="word-template");
+ if(one){
+  const hashes=new Set((records.find(([k])=>k==="research:photos:"+one.id)?.[1]||[]).map(x=>x.hash));
+  records=records.filter(([k])=>["research:lab:","research:photos:","research:albums:"].some(prefix=>k===prefix+one.id)||k.startsWith("research:original:")&&hashes.has(k.slice(18)));
+ }
  const entries=[];
  await window.PhotoDesk?.archive(records,entries);
- const content={schema:"studio.workspace.1",projects:JSON.parse(JSON.stringify(state,portableField)),records,full};
+ const content={schema:"studio.workspace.1",projects:JSON.parse(JSON.stringify(one?{schema:1,documents:[one]}:state,portableField)),records,full};
+ const active=formFile?.id;
+ if(one&&withForm&&!active)throw Error("Бланк Word не выбран. Выберите бланк или снимите флажок включения формы.");
+ if(withForm){
+  const lib=originalForms?.items&&!native?originalForms:wordLibrary;
+  content.forms={items:one?availableForms().filter(x=>x.id===active):[...lib.items],active:active||lib.active};
+  if(active==="base"&&standardBlank&&!content.forms.items.some(x=>x.id==="base"))content.forms.items.push(standardBlank);
+ }
  for(const [k,rows] of records)if(String(k).startsWith("research:lab:"))for(const row of rows)if(row.attachment){
   const key="attachments/"+entries.length;
   entries.push({name:key,data:row.attachment.bytes});row.attachment.bytes=key
@@ -495,6 +509,20 @@ async function restoreProjects(bytes){
  const data=JSON.parse(new TextDecoder().decode(get("workspace.json")),portableField);
  if(data.schema!=="studio.workspace.1"||state.documents.length)throw Error("Для восстановления нужен пустой реестр и архив Studio");
  const next=validate(data.projects);
+ const stored=data.forms||data.records.find(([k])=>k==="word-template")?.[1];
+ const lib=stored?.data?{active:"legacy",items:[{...stored,id:"legacy"}]}:stored;
+ data.records=data.records.filter(([k])=>k!=="word-template");
+ let incoming=null;
+ if(lib?.items?.length){
+  if(wordLibrary.items.length)throw Error("В профиле уже есть шаблоны. Выберите пустой профиль.");
+  for(const item of lib.items){
+   if(typeof item.id!=="string"||typeof item.name!=="string")throw Error("Некорректный шаблон");
+   const checked=await decodeTemplate(item);
+   if(item.id==="base"&&!checked.fixed)throw Error("Основная форма не совпадает");
+  }
+  incoming={active:lib.active,items:lib.items.filter(x=>!standardBlank||x.id!=="base")};
+  if(!availableForms(incoming).some(x=>x.id===incoming.active))throw Error("Отсутствует активный шаблон Word");
+ }
  const existing=new Map(await storeRows(await portableDatabase(),"settings"));
  await window.PhotoDesk?.restore(data.records,get,existing);
  const settings=data.records.filter(([k])=>!existing.has(k));
@@ -516,7 +544,12 @@ async function restoreProjects(bytes){
   if(data.articles)await storeRows(await StudioResearchStore.pdfDatabase(),"articles",data.articles)
  }
  await storeRows(await portableDatabase(),"settings",settings);
- await call("save",{state:next});state=next;render()
+ if(incoming){
+  if(native)await rawCall("formsWrite",incoming);else await call("templateSave",incoming);
+  await restoreTemplate();
+ }
+ await call("save",{state:next});state=next;render();
+ if(!incoming)toast("Архив без бланка Word. Проверьте шаблон в настройках.")
 }
 if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
  if(e.data?.kind==="diagnostic-result"&&e.source&&e.source===$("#referenceFrame")?.contentWindow&&typeof e.data.summary==="string"&&e.data.summary.length<9000&&studioMaterials.records.some(r=>r.id===e.data.id)){
@@ -653,7 +686,7 @@ async function doAction(a,el){
 
  case "exportReport":await exportFile(L("Реставрационные_паспорта.md"),report());break;
  case "projectsZip":case "fullZip":{
-  const archive=await projectArchive(a==="fullZip",true);
+  const archive=await projectArchive(a==="fullZip",true,el?.singleDoc,el?.includeForm!==false);
   if(!native){
    const link=document.createElement("a");link.download=a+".zip";link.href=URL.createObjectURL(archive);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);break
   }
@@ -815,7 +848,7 @@ document.addEventListener("change",e=>{
 // Draft fields are separate from the imported text, evidence, and signature status.
 const formSections=[
  ["Паспортные данные","Object details",[
-  ["museum","Организация","Institution"],["owner","Владелец","Owner"],["record","Номер паспорта","Report number"],["act","Акт приёма и дата","Intake record and date"],
+  ["museum","Учреждение реставрации","Institution"],["department","Подразделение / мастерская","Department"],["repository","Место хранения","Repository"],["education","Образовательная организация","School"],["client","Заказчик","Client"],["staff","Участники · должность и ФИО, каждый с новой строки","Participants"],["owner","Владелец","Owner"],["record","Номер паспорта","Report number"],["act","Акт приёма и дата","Intake record and date"],
   ["materials","Материал, основа","Material and support"],["size","Размеры с единицами измерения","Dimensions with units"],["conservator","Реставратор","Conservator"],["supervisor","Руководитель","Supervisor"]]],
  ["Описание произведения","Description",[
   ["image","Композиция, сюжет, колорит","Composition, subject, palette"],["marks","Подписи, надписи, маркировки","Inscriptions and markings"],["history","Бытование и прежние вмешательства","Provenance and previous treatments"]]],
@@ -898,15 +931,34 @@ function model14(parts,d){
  for(const [r,c,k] of [[2,0,"arrival"],[2,1,"kindCode"],[1,2,"accession"],[4,2,"inventory"]])put(cell(0,r,c),v(k));
  put(cell(12,1,0),v("kind"));
  ["title","subtitle","year","materials","technique","size"].forEach((k,i)=>put(cell(19,i,0),v(k)));
- put(cell(19,1,1),v("notes"));
+ put(cell(19,5,1),v("notes"));
+ for(const idx of [27,112])if(!d.keepFormBreaks)all(b[idx],"pageBreakBefore").forEach(n=>n.remove());
+ for(const idx of [3,8,9])b[idx].remove();
+ const institution=[v("museum"),v("department"),v("education"),v("client")&&"Заказчик · "+v("client")].filter(Boolean).join("\n");
+ if(institution)write(b[7],institution,true);
+ const team=[v("supervisor")&&["Руководитель работ",v("supervisor")],v("conservator")&&["Реставратор",v("conservator")],
+ ...v("staff").split("\n").filter(x=>x.trim()).map(x=>{const m=x.match(/^(.+?)\s*[·:]\s*(.+)$/);return m?[m[1],m[2]]:["Исполнитель",x]})].filter(Boolean);
+ const sampleRole=children(b[120],"tr").at(-1);
+ children(b[120],"tr").forEach(n=>n.remove());
+ for(const [role,name] of team.length?team:[["Исполнитель",""]]){
+  const tr=sampleRole.cloneNode(true);b[120].append(tr);
+  children(tr,"tc").forEach((c,j)=>{
+   const [p,...extra]=children(c,"p");extra.forEach(x=>x.remove());
+   children(p,"r").forEach(x=>x.remove());write(p,[role,"",name][j],true);
+  });
+ }
  if(v("record"))write(b[6],"№ "+v("record"));
- write(b[15],join("museum","owner"));write(b[22],v("basis"));
+ write(b[15],join("repository","owner"));write(b[22],v("basis"));
  write(b[24],v("transferDate")&&"Памятник передан в реставрацию "+v("transferDate"),true);
  write(b[25],v("act")&&"Акт о передаче "+v("act"),true);
  write(b[28],join("image","marks","history"));
  write(b[31],v("frame")&&"\nРама: "+v("frame"));
  for(const [i,[k]] of Object.entries(conditionLabels))write(b[i],v(k));
  write(b[63],v("condition"));write(b[65],v("examiner"));
+ write(b[68],v("rationale")||"Обоснование программы",true);
+ write(b[79],"Утверждение программы",true);
+ write(b[84],"Согласование изменений",true);
+ if(v("decision"))b[101].remove();
  write(b[69],v("protocol")&&"Протокол: "+v("protocol"),true);
  const steps=v("plan")?v("plan").split(/\r?\n/):[];
  const proto=b[72].cloneNode(true);
@@ -917,16 +969,24 @@ function model14(parts,d){
   if(/^\s*(?:\d+[.)]|[•–-])\s|^\s*$/.test(step))all(p,"numPr").forEach(x=>x.remove());
   write(p,step,true);
  }
- write(b[77],v("rationale"));write(b[78],v("special"));write(b[79],v("approval")&&"\n"+v("approval"));
+ b[77].remove();write(b[78],v("special"));write(b[79],v("approval")&&"\n"+v("approval"));
  write(b[83],v("deviation")&&"\n"+v("deviation"));
  write(b[96],v("after"));write(b[102],v("decision"));write(b[107],v("storage"));
  for(const [i,k,label] of [[108,"humidity","Относительная влажность: "],[109,"temperature","Температура воздуха: "],[114,"recipient","После реставрации памятник передан в "],[115,"returnAct","Акт о передаче "],[116,"copies","Копии паспорта переданы в "]]){
-  if(v(k))write(b[i],label+v(k),true);
+  if(v(k)){
+   const prefix=k==="copies"&&/передан/i.test(v(k))?"Копии паспорта ":k==="humidity"&&/влажност/i.test(v(k))?"":label;
+   write(b[i],prefix+v(k),true);
+  }
  }
- write(b[113],v("appendix"));put(cell(120,3,2),v("supervisor"));put(cell(120,4,2),v("conservator"));
+ write(b[113],v("appendix"));
  for(const [i,start,key] of [[61,1,"research"],[89,2,"work"],[93,2,"photos"],[125,1,"observations"]]){
-  const rows=records(d,key).filter(row=>row.some(s=>s.trim()));
-  if(!rows.length)continue;
+  const rawRows=records(d,key);
+  const rows=rawRows.filter((row,i)=>row.some(s=>s.trim())||key==="work"&&["title","trial","sources"].some(k=>d.operationInfo?.[i]?.[k]));
+  if(!rows.length){
+   // The clean blank reserves three tall empty inspection rows. Retain a writable row.
+   if(key==="observations")children(b[i],"tr").slice(start+1).forEach(r=>r.remove());
+   continue;
+  }
   const old=children(b[i],"tr"),sample=old[start];
   old.slice(start).forEach(r=>r.remove());
   for(const header of old.slice(0,start)){
@@ -942,7 +1002,8 @@ function model14(parts,d){
     if(!props){props=create("trPr");tr.prepend(props)}
     props.prepend(create("cantSplit"));
    }
-   const values=key==="work"?[[row[0],...row.slice(2,4).map((s,j)=>s&&["Материалы: ","Рецептура: "][j]+s)].filter(Boolean).join("\n"),row[1],
+   const m=key==="work"?d.operationInfo?.[rawRows.indexOf(row)]||{}:{};
+   const values=key==="work"?[[m.title,row[0],m.trial&&"Пробы: "+m.trial,m.sources&&"Источники: "+m.sources,...row.slice(2,4).map((s,j)=>s&&["Материалы: ","Рецептура: "][j]+s)].filter(Boolean).join("\n"),row[1],
     [row[5]&&"Руководитель: "+row[5],row[4]&&"Исполнитель: "+row[4]].filter(Boolean).join("\n")]:row.slice();
    if(key!=="observations")values.unshift((n+1)+".");
    cells.forEach((c,j)=>{
@@ -975,12 +1036,13 @@ function trialEntry(d){
   if(getDoc()!==d||JSON.stringify(rows)!==JSON.stringify(records(d,"work")))throw Error("Журнал изменился");
   const text=[f.kind,f.number,f.site,f.result].filter(Boolean).join(" · ");
   if([text,f.date,f.materials,f.recipe].some(v=>v.length>40000))throw Error("Поле слишком длинное");
-  if(rows.length===1&&!rows[0].some(Boolean))rows.pop();
+  if(rows.length===1&&!rows[0].some(Boolean)&&!d.operationInfo?.[0])rows.pop();
   rows.push([text,f.date,f.materials,f.recipe,"",""]);
   d.form={...d.form,workRows:rows};audit(d,"Запись реставрационной пробы");update();
  });
 }
 function gridEditor(d,k){
+ if(window.PassportEditor)return PassportEditor.editor(d,k);
  const labels=grids[k][1];
  return '<div style="overflow:auto"><table class="passport-table" style="width:100%"><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
  records(d,k).map((row,i)=>'<tr>'+row.map((v,j)=>'<td data-label="'+esc(labels[j])+'"><textarea maxlength="40000" style="width:100%;min-width:100px" rows="4" aria-label="'+labels[j]+' '+(i+1)+'" data-grid="'+k+'" data-row="'+i+'" data-col="'+j+'">'+esc(v)+'</textarea></td>').join("")+'</tr>').join("")+
@@ -996,6 +1058,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("click",e=>{
  const k=e.target.dataset?.more,d=getDoc();
  if(!Object.hasOwn(grids,k)||!d||tab!=="form")return;
+ if(window.PassportEditor)return PassportEditor.reorder(d,e.target,k,"add");
  const rows=records(d,k);
  rows.push(grids[k][1].map(()=>""));
  d.form={...d.form,[k+"Rows"]:rows};persist();
@@ -1038,13 +1101,13 @@ function draftPanel(d){
  (formFile?say("Используется сохранённый бланк:","Saved template in use:"):say("Шаблон Word настраивается один раз в разделе «Настройки».","Set up the Word template once in Settings."))+'</p>'+
  '<div class="flex">'+(formFile?'<b>'+esc(formFile.name)+'</b>'+button(say("Настройки шаблона","Template settings"),"settings","btn secondary"):button(say("Открыть настройки","Open settings"),"settings","btn secondary"))+'</div>'+
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
- '</details><div class="flex passport-tools">'+
+ '</details><div class="flex passport-tools"><button class="btn" data-op="import">Создать из DOCX</button><button class="btn" data-op="preset">Реквизиты организации</button><button class="btn" data-op="project">Архив произведения</button>'+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
  button(say("Сверить со справочником","Check against glossary"),"deskDraft","btn secondary")+button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
  (native&&window.StudioWorkspace?.aiAllowed()?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
  button("Просмотр","viewWord")+button("DOCX","wordForm","btn primary")+(native?button("PDF","pdfForm"):"")+'</div>'+
  (window.StudioWorkspace?.draftHints()||"")+
- formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+(i?'<textarea rows="5" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>':'<input type="text" maxlength="400" data-form="'+key+'" value="'+esc(formValue(d,key))+'">')+'</label>').join("")+'</div></details>').join("")+
+ formSections.map(([r,e,fields],i)=>'<details class="form-section" '+(!i?"open":"")+'><summary>'+(i+1)+'. '+say(r,e)+'</summary><div class="'+(!i?"pref-grid":"")+'">'+fields.map(([key,ru,en])=>Object.hasOwn(grids,key)?'<h4>'+say(ru,en)+'</h4>'+gridEditor(d,key):'<label class="form-line">'+say(ru,en)+'<textarea rows="'+(i?2:1)+'" maxlength="40000" data-form="'+key+'">'+esc(formValue(d,key))+'</textarea>' +'</label>').join("")+'</div></details>').join("")+
  '<p class="note">'+say("Проверьте бланк перед экспортом. Его текст, подписи и изображения сохранятся.","Export saves a copy. Existing text and images are retained. Use a clean blank form.")+'</p></section>';
 }
 function autoForm(d){
@@ -1098,9 +1161,9 @@ function valueFor(d,k){
  if(Object.hasOwn(grids,k))return records(d,k).map(row=>row.filter(v=>v.trim()).join(" · ")).filter(Boolean).join("\n");
  return formValue(d,k);
 }
-async function unpackForm(bytes){
+async function unpackForm(bytes,source=false){
  const fail=()=>{throw Error("Нужен обычный DOCX без пароля, макросов и встроенных программ.")};
- if(bytes.length>24*1024*1024||bytes.length<22)fail();
+ if(bytes.length>(source?220:24)*1024*1024||bytes.length<22)fail();
  const a=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),u=i=>a.getUint16(i,true),v=i=>a.getUint32(i,true);
  let end=bytes.length-22;
  while(end>=0&&v(end)!==0x06054b50)end--;
@@ -1113,7 +1176,7 @@ async function unpackForm(bytes){
   const name=decoder.decode(bytes.subarray(pos+46,pos+46+u(pos+28)));
   if(!name||name in parts||/^(\/|.*\\)|(^|\/)\.\.(\/|$)|vbaProject|activeX|embeddings\/|_xmlsignatures/i.test(name)||v(h)!==0x04034b50)fail();
   const start=h+30+u(h+26)+u(h+28);
-  if((total+=n)>48000000||start+len>bytes.length||![0,8].includes(method))fail();
+  if((total+=n)>(source?320000000:48000000)||start+len>bytes.length||![0,8].includes(method))fail();
   let data=bytes.subarray(start,start+len);
   if(method===8&&n){
    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();

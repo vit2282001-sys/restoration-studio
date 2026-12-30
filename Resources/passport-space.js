@@ -5,7 +5,7 @@ window.PassportSpace=(()=>{
  const sections=[
   ["museum","Реквизиты","Details"],["image","Описание","Description"],["support","Сохранность","Condition"],
   ["research","Исследования","Studies"],["plan","Программа","Plan"],["work","Ход работ","Treatment"],
-  ["after","Заключение","Outcome"],["photos","Фото","Photos"]
+  ["after","Заключение","Outcome"],["photos","Иллюстрации","Illustrations"]
  ];
  const profiles={
   museum:["Материалы и основа","Укажите, какие сведения получены при осмотре, а какие взяты из учётной записи.","Связующее","condition",""],
@@ -59,9 +59,10 @@ window.PassportSpace=(()=>{
  }
  function relevant(d,key,defaults){
   if(!["plan","work","research"].includes(key))return defaults;
-  const text=[d.form?.materials,d.form?.condition,d.form?.paint,d.form?.support,d.form?.plan,d.form?.rationale,d.form?.varnish,...records(d,"work").flat()].join(" ");
-  const links=[[/тангк/iu,"sizeback"],[/воско.смол/iu,"organogel"],[/деструкц.{0,30}древес/iu,"woodpair"],[/прорыв|разрыв/iu,"butt"],[/кромк/iu,"edge"],[/лак(?:[а-яё]*)(?:$|[^а-яё])/iu,"thin"],[/стекл/iu,"glass"],[/доск|дерев/iu,"wood"],[/кракелюр/iu,"cupping"],[/тониров/iu,"retouch"],[/дублиров/iu,"lining"]];
-  return [...new Set([...links.filter(([pattern])=>pattern.test(text)).map(x=>x[1]),...defaults])].slice(0,3);
+  const selected=document.activeElement?.closest?.(".operation")?.dataset.operation;
+  const text=key==="work"&&selected!=null?records(d,"work")[+selected].join(" "):[d.form?.materials,d.form?.condition,d.form?.paint,d.form?.support,d.form?.plan,d.form?.rationale,d.form?.varnish,...records(d,"work").flat()].join(" ");
+  const links=[[/тангк/iu,"sizeback"],[/воско.смол/iu,"organogel"],[/деструкц.{0,30}древес/iu,"woodpair"],[/прорыв|разрыв/iu,"butt"],[/кромк/iu,"edge"],[/(?:^|[^а-яё])лак(?:[а-яё]*)(?:$|[^а-яё])/iu,"thin"],[/стекл/iu,"glass"],[/деревянн[а-яё]*\s+(?:основ|панел|доск)|основ[а-яё]*\s*(?:из древесин|[·:—-]?\s*доск)|(?:^|[^а-яё])доск[аиу]\s+(?:из|состоит)/iu,"wood"],[/кракелюр/iu,"cupping"],[/тониров/iu,"retouch"],[/дублиров/iu,"lining"]];
+  return [...new Set([...links.filter(([pattern])=>pattern.test(text)).map(x=>x[1]),...(text.trim()?[]:defaults)])].slice(0,3);
  }
  function fill(panel,d,key){
   const [heading,tip,term,ids,treat]=profiles[key];
@@ -187,11 +188,12 @@ window.PassportSpace=(()=>{
     const active=btn.dataset.jump===key||(!["plan","research","photos","after"].includes(btn.dataset.jump)&&match?.closest("details")===input.closest("details"))||(btn.dataset.jump==="after"&&key==="storage");
     btn.setAttribute("aria-pressed",String(active));
    }
-   if(!panel.hidden&&panel.dataset.key!==key){fill(panel,d,key);panel.scrollTop=0}
+   if(!panel.hidden&&(panel.dataset.key!==key||key==="work")){fill(panel,d,key);panel.scrollTop=0}
   };
   function jump(key,focus=true){
    const input=fieldFor(key);if(!input)return;
-   const section=input.closest("details");
+   const section=input.closest(".form-section");
+   if(focus&&input.closest(".operation"))input.closest(".operation").open=true;
    for(const item of sectionsInForm)item.open=item===section;
    activate(input);
    if(focus){

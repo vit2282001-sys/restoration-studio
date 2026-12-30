@@ -89,3 +89,10 @@
 ## I.2 · до разработки
 
 [Apple HIG, Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons) и [WCAG, On Input](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html) сопоставлены с прежней общей формой и существующей очередью сохранения. Выбраны два нативных select без смены контекста и перерисовки полей. Сохраняем стабильные коды, журналируем переходы только по change, не выводим факт подписи из готовности. Встроенные HTML и WebKit не добавляют сторонних зависимостей. Неизвестный этап старого паспорта не означает, что работы не начаты.
+
+## I.3 · до реализации
+
+- [Связанные записи Airtable](https://support.airtable.com/articles/3370222027-linking-records-in-airtable) дают переход к подробностям из списка. Используем раскрываемые операции, текстовые снимки пунктов плана и связи поверх прежних строк. При изменении плана нужна повторная сверка. Собственные HTML-контролы работают в WKWebView и Chromium без облачной базы и лицензии на коммерческую сетку.
+- [Open XML](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.pagebreakbefore?view=openxml-3.0.1) различает принудительные разрывы и удержание абзацев. Вместо зависимости от .NET SDK (MIT) используем уже поставляемые fflate (MIT), DOMParser, таблицы и отношения DOCX. Точный макет проверяем средствами Word и LibreOffice. Произвольные поля требуют сверки.
+- [IPTC](https://iptc.org/Standards/Photo%20Metadata/) и [British Museum, с. 7](https://www.britishmuseum.org/sites/default/files/2020-06/British-Museum_Egypt_Sudan_Newsletter5_2018.pdf#page=7) помогают разделить описание кадра, отражение и люминесценцию. Отдельные локальные параметры и проверка по хешу без изменения EXIF.
+- [Data Package](https://specs.frictionlessdata.io/guides/data-package/) описывает ресурсы через манифест. Сохраняем совместимость workspace.1, проверяем активный бланк перед восстановлением. Никаких внешних сервисов и новых зависимостей.
