@@ -78,7 +78,7 @@ function header(eyebrow,title,subtitle,actions=""){
  return '<header class="header"><div><h2>'+esc(title)+'</h2>'+(show&&subtitle?'<p>'+esc(subtitle)+'</p>':"")+'</div><div class="actions">'+actions+'</div></header>';
 }
 function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
-let passportQuery="", passportsCollapsed=false;
+let passportQuery="", passportsCollapsed=true;
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);
  const section=(title,rows)=>L('<div class="nav-group"><span class="nav-label">'+title+'</span><nav class="nav">')+rows+'</nav></div>';
  const work=navRow("overview","▤",say("Главная панель","Dashboard"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("archive","▧",say("Архив паспортов","Project archive"))+navRow("profile","◎",say("Профиль","Profile"));

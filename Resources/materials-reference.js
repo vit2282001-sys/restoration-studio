@@ -5293,4 +5293,6 @@ window.studioMaterials = {
 for(const card of window.studioMaterials.records){
  card.chronology={discovery:null,industry:null,firstArt:null,europe:null,russia:null,significance:card.dating,limits:card.limits};
  card.reviewHistory=[{date:"2026-12-21",status:card.verification,sources:card.bibliography.map(x=>x.key),scope:card.auditScope}];
+ card.verification="Не проверено";
+ card.auditScope="Архивная оценка сохранена в истории. См. основания отдельных наблюдений.";
 }

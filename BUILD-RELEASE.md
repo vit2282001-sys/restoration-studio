@@ -62,3 +62,9 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 Для данной установки используйте STUDIO_WORKING_INSTALLATION=1 bash install-macos.command после закрытия и сверки полной копии профиля. Установщик дополнительно архивирует старый пакет и сверяет распаковку. Проверить codesign --verify --deep --strict, версию и коммит в меню. Для тестов используйте --build-only с распаковкой во временном закрытом каталоге.
 
 Для расширенной изолированной проверки запустить STUDIO_I1=/путь/к/закрытому/каталогу python QA/photos.py с копией чистой формы base.docx. Скрипт создаёт passport.docx, album.docx и combined.docx. Не использовать каталог рабочих документов. Для повторной проверки файла публикаций и мониторинга выполнить node Tests/pdf-library.cjs, python QA/research.py и python QA/monitor.py.
+
+## I.4 · проверка источников на изолированной копии
+
+Из корня запустить `python3 -B QA/pack.py`, `python3 -B Tests/standalone_pack.py`, `node Tests/science-review.cjs`, `python3 -B QA/science-i4.py`, `python3 -B QA/sidebar.py` и `python3 -B QA/status.py`. Браузерные проверки используют Playwright. Расширенная проверка `node Tests/science-review.cjs "$CATALOG" "$LEDGER"` принимает локальный JSON с items из встроенного и управляемого фондов, создаёт TSV связей вне Git. Отдельно выполнить `node Tests/protocols.cjs "$CATALOG"`.
+
+Для снимка I.4 задать STUDIO_QA_COUNT=212, STUDIO_QA_ARTICLES=92 и STUDIO_QA_PROFILE на изолированное восстановление. Запустить бинарный файл с `--test-reference --test-migration --test-i4`. Проверяются локальные PDF, глава EPUB с якорем, HTML и переход от методики. Числа описывают контрольный снимок. Рабочий профиль для тестов не использовать.

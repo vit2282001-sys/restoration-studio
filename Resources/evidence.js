@@ -25,7 +25,7 @@ window.StudioEvidence = (() => {
   ["Современное искусство","contemporary art","современн[а-я]* искусств[а-я]*|contemporary art"]
  ]);
  group("material",[
-  ["Холст","canvas","холст[а-я]*|canvas(?:es)?"],["Древесина","wood","дерев[а-я]*|древесин[а-я]*|доск[аиу]|wood(?:en)?"],
+  ["Холст","canvas","холст[а-я]*|canvas(?:es)?"],["Древесина","wood","дерев(?:[оаеу]|ом|янн[а-я]*)|древесин[а-я]*|доск[аиу]|wood(?:en)?"],
   ["Бумага","paper conservation","бумаг[а-я]*|бумажн[а-я]*|paperboard|paper (?:substrate|support|conservation|fibers?|fibres?|objects?|pulp)|(?:on|of handmade|historic|handmade|japanese) paper"],["Текстиль","textile","ткан[а-я]*|текстил[а-я]*|textiles?|fabric"],
   ["Пергамент","parchment","пергамент[а-я]*|parchment"],["Штукатурка","plaster","штукатур[а-я]*|plaster"],
   ["Левкас","gesso","левкас[а-я]*|gesso"],["Грунт","ground layer","грунт[а-я]*|ground layers?"],
@@ -148,6 +148,15 @@ window.StudioEvidence = (() => {
   if(result.test(s))return kind==="method"?"выполнено по тексту":"результат";
   return "упоминание";
  }
+ function roleOf(fragment){
+  const words=norm(fragment).split(" ");
+  const roles=[[/^подрамник/,"подрамник"],[/^(?:рам(?:а|ы|у|е|ой|ам|ами|ах)$|багет|обрамлен)/,"рама"],
+   [/^(?:мастерск|инструмент|шпател|пробирк|пипетк|палитр|предметно|стакан|кювет)/,"оборудование"],
+   [/^(?:реставрационн|дублировочн|поновлен)/,"реставрационное добавление"],
+   [/^(?:левкас|грунт)/,"грунт"],[/^(?:красочн|живописн)/,"красочный слой"],
+   [/^(?:покрыт|лаков|покровн)/,"покрытие"],[/^(?:основ[ауые]|холст|доск[аиуе])/,"основа"]];
+  return roles.find(([pattern])=>words.some(w=>pattern.test(w)))?.[1]||"";
+ }
  function extract(text) {
   const found=[];
   for(const {kind,label,re} of rules) {
@@ -158,10 +167,11 @@ window.StudioEvidence = (() => {
     const refuted=uncertain.test(fragment)&&/,\s*(?:но|однако)\s+(?:исследования?|анализ|результаты)?\s*(?:эт[оау]|гипотезу|этого)?\s*не подтверд/iu.test(tail);
     const trade=/торгов(?:ое|ым) назван|на этикетке|маркировк/iu.test(fragment);
     const status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
+    const role=roleOf(fragment);
     const layer=[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
     if(label==="Пигменты"&&rules.some(r=>r.kind==="pigment"&&r.label!==label&&[...text.slice(end,end+50).matchAll(r.re)].some(m=>/^\s*$/u.test(text.slice(end,end+m.index)))))continue;
     const period=/в (?:1[5-9][0-9]{2}) году|ранее|прежн|предыдущ|прошл[а-я]+ реставрац/iu.test(fragment)?"историческое упоминание":"период не установлен";
-    found.push({kind,end,period,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
+    found.push({kind,end,period,role,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
    }
   }
   found.sort((a,b)=>a.start-b.start||b.end-a.end);
@@ -172,7 +182,7 @@ window.StudioEvidence = (() => {
    return true;
   });
  }
- const eligible=e=>!["требует проверки","отрицание","литература","не подтверждено","маркировка"].includes(e.status);
+ const eligible=e=>!["рама","подрамник","оборудование"].includes(e.role)&&e.period!=="историческое упоминание"&&!["предположение","требует проверки","отрицание","литература","не подтверждено","маркировка"].includes(e.status);
  const unique = xs=>[...new Set(xs)];
  function keywords(entities) {
   const ids=new Set(entities.filter(eligible).map(e=>e.label));
@@ -245,8 +255,8 @@ window.StudioEvidence = (() => {
       const fragment=context(sample,Math.min(120,candidate.index),Math.min(120,candidate.index)+candidate[0].length);
       if(!eligible({status:classify(fragment,test.kind)}))continue;
       // Preserve the original quotation and page offsets despite hyphenation and line breaks.
-      const windowText=norm(sample.replace(/[\u00ad-]\s*\n/g,""));
-      const n=words.filter(w=>windowText.includes(w)).length;
+      const windowText=new Set(roots(sample.replace(/[\u00ad-]\s*\n/g,"")));
+      const n=words.filter(w=>windowText.has(w)).length;
       if(n>overlap){hit=candidate;overlap=n}
       if(n===words.length)break;
      }

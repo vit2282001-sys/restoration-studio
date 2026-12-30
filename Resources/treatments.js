@@ -110,6 +110,13 @@ window.StudioTreatments=(()=>{
  const articleDOI={"N":"10.3390/heritage9050176","Q":"10.3390/polym13162651"};
  Object.assign(books,{"N": ["Investigations with Dibasic Esters: A Green Approach to Varnish Removal from Oil Paintings", 2026, "M. Potenza, P. Cremonesi, A. Casoli"], "Q": ["Removal of a Past Varnish Treatment from a 19th-Century Belgian Wall Painting by Means of a Solvent-Loaded Double Network Hydrogel", 2021, "E. Al-Emam, V. Beltran, S. De Meyer, G. Nuyts, V. Wetemans, K. De Wael, J. Caen, K. Janssens"]});
  Object.assign(lengths,{N:17,Q:20});
+ Object.assign(books,{
+  V:["Художественное наследие. Исследования. Реставрация. Хранение. № 4 (16) 2025",2025,"ГосНИИР"],
+  X:["The Structural Conservation of Panel Paintings",1998,"G. Hanlon, V. Daniel"],
+  U:["Gilding Notes: The Traditional English Method",2025,"J. Wetherall"],
+  O:["Microfading Tester: Light Sensitivity Assessment and Role in Lighting Policy",2021,"V. Laudato Beltran et al."]
+ });
+ Object.assign(lengths,{V:100,X:582,U:51,O:128});
  function resolve(ref,catalog){
   const [title,year,author]=books[ref[0]],page=Number(ref.slice(1));
   const matches=catalog.filter(p=>(!articleDOI[ref[0]]||p.doi===articleDOI[ref[0]])&&p.title?.startsWith(title)&&Number(p.year)===year&&p.pageCount===lengths[ref[0]]&&p.pageCount>=page);

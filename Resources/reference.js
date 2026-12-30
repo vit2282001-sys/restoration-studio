@@ -1449,10 +1449,25 @@ const Diagnostics=(()=>{
   const box=node("section","","observations");body.append(box);
   box.append(node("h3","Диагностика · предварительные признаки без экспертной проверки"));
   if(p){
-   methodSection(box,"Частицы · поляризационный микроскоп",p.micro);
+   methodSection(box,p.page?"Частицы · поляризационный микроскоп":"Диагностический ориентир",p.micro);
+   if(r.microchemical){
+    const chem=disclosure(box,"Микрохимические признаки · отделённая проба");
+    chem.append(node("p",r.microchemical.text));evidenceLink(chem,r.microchemical.locator);
+   }
+   if(r.powderPlate){
+    const powder=disclosure(box,"Сравнить сухой пигмент в таблице образцов");
+    powder.append(node("p","Стереосъёмка порошка. Общая шкала 5 мм приведена в первой строке таблицы на PDF 4. Сравнение не устанавливает состав отдельных зёрен."));
+    evidenceLink(powder,r.powderPlate);
+    if(r.powderPlate.pdf!==4)evidenceLink(powder,StudioScienceReview.locate("pub167",4,{table:2}));
+   }
+   if(r.plates){
+    const slides=disclosure(box,"Микрофотографии в издании · "+r.plates.length);
+    for(const c of r.plates){slides.append(node("p",c.text));evidenceLink(slides,c.locator)}
+   }
    if(p.impurity)methodSection(box,"Возможные примеси",p.impurity);
    methodSection(box,p.elements?"Элементные ориентиры":"Дифференциальная проверка",[p.elements,p.check].filter(Boolean).join(" · "));
-   original(box,p.page);
+   evidenceLink(box,p.locator);
+   for(const c of r.claims)for(const issue of c.conflicts)box.append(node("p",issue.text,"negative"));
    const c=E.constants[r.id];
    if(c){
     methodSection(box,"Оптические константы минеральной фазы",c[1]+" Приведены справочные данные минерала. Они не заменяют измерения препарата с учётом среды, ориентации и длины волны.");
@@ -1478,9 +1493,9 @@ const Diagnostics=(()=>{
    if(m)a.append(button(m.title,()=>{ $("#reader").close();openResearchMethod(m)}));
    if(id==="microchem")scienceLink(a,{url:E.aic+"#page=5",title:"AIC · Spot Tests"});
   }
-  const gaps=[!p&&"Оптика частиц",!tests.some(t=>t.id!=="torsion")&&"Реакция для материала",p&&!E.constants[r.id]&&"Количественные оптические константы",r.id!=="smalt"&&"Микрофотография с масштабом"].filter(Boolean);
+  const gaps=[!p&&"Оптика частиц",!r.microchemical&&!tests.some(t=>t.id!=="torsion")&&"Реакция для материала",p&&!E.constants[r.id]&&"Количественные оптические константы",!r.plates&&r.id!=="smalt"&&"Микрофотография с масштабом"].filter(Boolean);
   if(!p)box.append(node("small","Обработка микроскопических данных не завершена. ","sub"));
-  if(gaps.length)box.append(node("small","Нет данных в карточке · "+gaps.filter(g=>g!=="Оптика частиц").join(", "),"sub"));
+  if(gaps.length)disclosure(box,"Пробелы данных").append(node("p",gaps.join(" · "),"sub"));
   if(r.id==="indigo")box.append(node("p","Неприменимо · прямая идентификация индиго по РФА. Писарева, с. 42–43."));
   if(r.id==="smalt"){
    box.append(button("Микрошлифы · рис. 3–4, с. 6",()=>Reader.source("10.3390/arts10020025",6)));
@@ -1524,10 +1539,12 @@ const Diagnostics=(()=>{
   body.append(node("p","Предварительный отбор. Проверьте, относятся ли наблюдения к одному слою и зерну. Рассмотрите смесь, загрязнение, продукты деградации и реставрационные добавки. Совпадение формулы или групповой пробы не подтверждает идентификацию. Период сравнивается с началом справочной хронологии."),form,results);
   const profiles=Object.values(E.profiles),values=k=>[...new Set(profiles.map(x=>x[k]).filter(Boolean))];
   const opts={color:palette,layer:["Красочный слой","Грунт","Покрытие","Основа"],form:values("form"),optics:values("optics"),test:E.tests.map(t=>t.signal),element:[...new Set(profiles.flatMap(p=>p.elements.split(" ").filter(Boolean)))].sort(),compound:[...new Set(records.map(r=>r.formula).filter(Boolean))].sort(),period:[1000,1400,1500,1600,1700,1800,1850,1900,1950,2000,2025],impurity:values("impurity")};
-  const input={};
+  const input={},qualifiers={};
   function run(){
-   const f=Object.fromEntries(Object.keys(input).map(k=>[k,input[k].value]));
-   results.replaceChildren();if(!Object.values(f).some(Boolean))return;
+   const f=Object.fromEntries(Object.keys(input).map(k=>[k,qualifiers[k].value==="present"?input[k].value:""]));
+   const pending=Object.keys(input).filter(k=>qualifiers[k].value!=="present"&&qualifiers[k].value!=="unexamined")
+    .map(k=>[labels[k],input[k].value,StudioScienceReview.states[qualifiers[k].value]].filter(Boolean).join(" · "));
+   results.replaceChildren();if(pending.length)results.append(node("p","Вне положительного отбора · "+pending.join(" / "),"sub"));if(!Object.values(f).some(Boolean))return;
    const matches=records.map(r=>evaluate(r,f)).filter(x=>x.yes.length);
    results.append(node("h3","Кандидаты · "+matches.length));
    for(const section of ["Характерные признаки и аналитические данные","Характерное сочетание морфологии и оптики","Групповые аналитические признаки","Отдельные микроскопические признаки","Только общие признаки и контекст"]){
@@ -1539,7 +1556,7 @@ const Diagnostics=(()=>{
     if(conflicts.length)item.append(node("strong","Существенное расхождение для однородного исходного слоя · "+conflicts.join(", "),"negative"));
     const check=p?.check||r.methods||"Сопоставить пробу с эталоном и уточнить слой.";
     item.append(node("p","Следующее исследование · "+check),node("small","Подтверждение требует независимого исследования и заключения специалиста."));
-    if(p)original(item,p.page);
+    if(p)evidenceLink(item,p.locator);
     const sources=(r.bibliography||[{key:r.source}]).map(x=>studioMaterials.sources[x.key]).filter(Boolean);
     if(sources[0])scienceLink(item,sources[0]);
     const t=E.tests.find(t=>t.signal===f.test&&t.ids.includes(r.id));if(t)scienceLink(item,{url:t.url,title:t.source});
@@ -1550,9 +1567,12 @@ const Diagnostics=(()=>{
   for(const [k,name] of Object.entries(labels)){
    const l=node("label",name),s=node("select","");s.id="sign-"+k;s.add(new Option("Не задано",""));
    for(const v of opts[k])s.add(new Option(String(v),String(v)));
-   input[k]=s;s.onchange=run;l.append(s);form.append(l);
+   const state=node("select","");state.setAttribute("aria-label",name+" · результат");
+   for(const [code,label] of Object.entries(StudioScienceReview.states))state.add(new Option(label,code));
+   state.value="unexamined";qualifiers[k]=state;
+   input[k]=s;s.onchange=()=>{state.value=s.value?"present":"unexamined";run()};state.onchange=run;l.append(s,state);form.append(l);
   }
-  form.append(button("Сбросить",()=>{for(const s of Object.values(input))s.value="";run()}));
+  form.append(button("Сбросить",()=>{for(const s of Object.values(input))s.value="";for(const s of Object.values(qualifiers))s.value="unexamined";run()}));
  }
  return {list,methods,find};
 })();
@@ -1600,6 +1620,46 @@ function search(){
  renderPage();
 }
 function materialCategoryName(category){return window.StudioMaterialUI?.label(category,language==="en")||category}
+function evidenceLink(box,loc,withTitle=false){
+ const source=studioMaterials.sources[loc.key];
+ const row=node("div","","science-citation"),label=StudioScienceReview.describe(loc);
+ if(withTitle)scienceLink(box,source);
+ const local=loc.web?Reader.offline.has(loc.web):!!loc.sha256&&STUDIO_OPEN_PDF_CATALOG.some(x=>x.sha256===loc.sha256);
+ if(local){
+  const btn=node("button",label+" →","btn small"),error=node("small","","sub");
+  btn.type="button";btn.dataset.evidence=loc.key;
+  btn.onclick=async()=>{error.textContent="";btn.disabled=true;try{await Reader.at(loc,source)}catch(e){error.textContent=e.message}finally{btn.disabled=false}};
+  row.append(btn,error);
+ }else{
+  const a=external(node("a",label+" ↗","science-link"));
+  const url=new URL(StudioScienceReview.editions[loc.key]?.url||source.url);
+  if(loc.pdf&&/\.pdf$/i.test(url.pathname))url.hash="page="+loc.pdf;
+  else if(loc.section&&!url.hash)url.hash=":~:text="+encodeURIComponent(loc.section);
+  a.href=url.href;row.append(a);
+ }
+ box.append(row);
+ return local;
+}
+function reviewBasis(box,r){
+ if(!r.claims?.length)return;
+ const detail=disclosure(box,"Основания сверки · "+r.claims.length);
+ detail.append(node("p","Сверка относится только к перечисленным наблюдениям. Экспертное заключение не зарегистрировано.","sub"));
+ for(const c of r.claims){
+  detail.append(node("strong",c.text));
+  const local=evidenceLink(detail,c.locator,true);
+  detail.append(node("p",[
+   c.bibliography?"Библиография сверена с изданием":"Библиография требует сверки",
+   local?"Полный текст в библиотеке":"Наличие локальной копии не подтверждено",
+   c.checked?"Утверждение сверено":"Содержательная проверка открыта",
+   c.independent.length?"Есть второе независимое основание":"Независимое подтверждение не зафиксировано",
+   c.conflicts.length?"Есть расхождение":"Систематическая проверка противоречий не завершена"
+  ].join(" · "),"sub"));
+  for(const other of c.independent)evidenceLink(detail,other,true);
+  for(const issue of c.conflicts){
+   detail.append(node("p",issue.text,"negative"));evidenceLink(detail,issue.locator,true);
+  }
+ }
+}
 function scienceBadge(rec){
  const states=window.studioMaterials.verificationStates;
  let idx=states.indexOf(rec.verification);
@@ -1644,10 +1704,18 @@ function openMaterial(rec){
  body.append(grid);
  Diagnostics.methods(body,rec);
  protocolLinks(body,protocols.methods.filter(r=>r.materials.some(k=>resolveMaterial(k)?.id===rec.id)));
- body.prepend(scienceBadge(rec));
- body.append(node("h3",say("Библиография","Bibliography")));
+ body.prepend(scienceBadge(rec));reviewBasis(body,rec);
+ if(rec.technologyBase){
+  const base=rec.technologyBase;
+  body.append(button("Основания по материалу · "+base.name,()=>openMaterial(base)));
+ }
+ const cites=rec.claims?disclosure(body,say("Библиография","Bibliography")):body;
  const keys=rec.bibliography||(rec.analysisName?[]:[{key:rec.source}]);
- for(const item of keys)scienceLink(body,studioMaterials.sources[item.key],item.locator);
+ for(const item of keys){
+  const ev=item.evidence;
+  scienceLink(cites,studioMaterials.sources[item.key],ev?ev.reason:item.locator);
+  if(ev?.target)evidenceLink(cites,ev.target);
+ }
  if(rec.analysisName){
   const key=({"GC-MS":"gcms",Microscopy:"optical","LC-MS/MS":"lcms"})[rec.analysisName]||rec.analysisName.toLowerCase();
   const method=STUDIO_RESEARCH_METHODS.find(r=>r.id===key);
@@ -1734,7 +1802,7 @@ function openProtocol(r){
  body.append(node("p",r.group+" → "+r.operation,"sub"),node("strong",p.authors+" · "+p.year+" · "+p.org));
  methodSection(body,"Область применения",r.base+" · "+r.damage);
  methodSection(body,"Материалы",r.material);
- methodSection(body,"Полнота описания",protocols.levels.filter((_,i)=>r.proof[i]).join(" · ")||"Цифровой процесс");
+ methodSection(body,"Полнота описания",protocols.levels.filter((_,i)=>r.proof[i]).join(" · ")||(r.id==="exhibit-dose"?"Режим экспонирования":"Цифровой процесс"));
 
  methodSection(body,"Разработка",r.developer);
  body.append(node("p","Редакционная карточка · без экспертной проверки","sub"));
@@ -1742,7 +1810,7 @@ function openProtocol(r){
  for(const c of protocols.changes.filter(x=>x.method===r.id))methodSection(body,"Авторская адаптация · "+protocols.locator(c.ref),c.author+" · "+c.text);
  for(const c of protocols.cases.filter(x=>x.method===r.id))methodSection(body,"Применение · "+protocols.locator(c.ref),c.title);
  methodSection(body,"Публикация",p.authors+". "+p.title+". "+p.edition);
- scienceLink(body,{title:p.doi?"DOI "+p.doi:"Издание · "+p.year,url:p.url});
+ scienceLink(body,{title:p.doi?"DOI "+p.doi:"Издание · "+p.year,url:p.doi?"https://doi.org/"+p.doi:p.url});
  if(["early","H25"].includes(r.source)){
   methodSection(body,"Сопоставление редакций · 1979 и 2013","С. 118–119 оригинала 1979 г. уже содержат 5 % ПВБ в этиловом спирте, ширину полос и 80 °C. Поздняя глава (EPUB 25–26) называет также изопропиловый спирт. Это различие текстов, дата изменения не установлена. На с. 120 раннее ограничение для ветхого хрупкого холста относится к методу в целом, в позднем тексте (EPUB 27) оно сформулировано для кромок. Это не разрешение применять метод при ветхости.");
   methodSection(disclosure(body,"Пагинация"),"Позиции в издании","1979 · печатные с. 117–121, PDF 119–123. 2013 · с. 93–113 по ссылке в № 2 за 2023 г., с. 14. Позиции EPUB относятся только к текстовой копии.");
@@ -1876,7 +1944,7 @@ function renderResearchMethods(rawQuery){
  const out=$("#results");out.replaceChildren();$("#clip").hidden=true;$("#outside").hidden=true;$("#msg").textContent="";$("#page").textContent="";$("#prev").disabled=true;$("#next").disabled=true;
  const q=normalize(rawQuery),group=$("#methodGroup").value,all=window.STUDIO_RESEARCH_METHODS||[];
  const terms=q?q.split(" ").filter(Boolean):[];
- const fields=r=>[r.title,r.family,r.equipment,r.verification,r.principle,r.applications,r.targets,r.sample,r.nondestructive,r.limits,r.interpretation,r.factors,r.complements,...r.sources.flatMap(k=>[window.STUDIO_RESEARCH_SOURCES[k]?.title||"",window.STUDIO_RESEARCH_SOURCES[k]?.kind||""])].join(" ");
+ const fields=r=>[r.title,r.family,r.equipment,r.result,r.access,r.claims?.[0]?.text,r.verification,r.principle,r.applications,r.targets,r.sample,r.nondestructive,r.limits,r.interpretation,r.factors,r.complements,...r.sources.flatMap(k=>[window.STUDIO_RESEARCH_SOURCES[k]?.title||"",window.STUDIO_RESEARCH_SOURCES[k]?.kind||""])].join(" ");
  const list=all.filter(r=>(!$("#methodStatus").value||r.verification===$("#methodStatus").value)&&(!group||r.group===group)&&terms.every(t=>normalize(fields(r)).includes(t)));
  $("#count").textContent=say("Методов: ","Methods: ")+all.length+" · "+say("показано: ","shown: ")+list.length;
  if(!list.length){out.append(node("p",say("По заданным условиям методы не найдены.","No methods match these filters.")));return}
@@ -1891,19 +1959,30 @@ function renderResearchMethods(rawQuery){
 }
 function openResearchMethod(r){
  const body=$("#reading"),dialog=$("#reader");$("#readTitle").textContent=r.title;body.replaceChildren();
- const labels=[["family","Тип исследования"],["equipment","Оборудование"],["principle",say("Научный принцип","Scientific principle")],["applications",say("Применение в реставрации","Conservation applications")],["targets",say("Материалы и компоненты","Materials and components")],["sample",say("Требования к образцу","Sample requirements")],["nondestructive",say("Неразрушающий характер","Non-destructive status")],["limits",say("Ограничения","Limitations")],["interpretation",say("Интерпретация и точность","Interpretation and precision")],["factors",say("Факторы и возможные ошибки","Factors and possible errors")],["complements",say("Сочетание с другими методами","Complementary methods")]];
+ const labels=[["result","Что фиксировать"],["access","Доступность и контроль"],["family","Тип исследования"],["equipment","Оборудование"],["principle",say("Научный принцип","Scientific principle")],["applications",say("Применение в реставрации","Conservation applications")],["targets",say("Материалы и компоненты","Materials and components")],["sample",say("Требования к образцу","Sample requirements")],["nondestructive",say("Неразрушающий характер","Non-destructive status")],["limits",say("Ограничения","Limitations")],["interpretation",say("Интерпретация и точность","Interpretation and precision")],["factors",say("Факторы и возможные ошибки","Factors and possible errors")],["complements",say("Сочетание с другими методами","Complementary methods")]];
  const grid=node("div","","material-detail-grid");
  const extra=disclosure(body,"Оборудование, интерпретация и ограничения");
  for(const [key,label] of labels)methodSection(["equipment","interpretation","factors","complements"].includes(key)?extra:grid,label,r[key]);
  body.prepend(grid);
- body.append(node("h3",say("Научные источники","Scientific sources")),node("p","Сверка содержания — "+r.verification+". Библиография — полная сверка не зафиксирована. Экспертное заключение отсутствует.","sub"));
+ body.prepend(scienceBadge(r));
+ reviewBasis(body,r);
+ body.append(node("h3",say("Научные источники","Scientific sources")));
  for(const key of r.sources)scienceLink(body,window.STUDIO_RESEARCH_SOURCES[key]);
  dialog.showModal();dialog.scrollTop=0;
 }
 $("#methodGroup").onchange=search;
+function reviewMatches(r,value){
+ if(!value)return true;
+ if(value==="independent")return r.claims?.some(c=>c.independent.length);
+ if(value==="conflict")return r.claims?.some(c=>c.conflicts.length);
+ if(value==="unresolved")return r.bibliography?.some(b=>b.evidence&&!b.evidence.target);
+ if(value==="plates")return !!r.plates?.length;
+ return (r.verification||"Не проверено")===value;
+}
 for(const field of ["#materialStatus","#methodStatus"]){
  const select=$(field);
  select.replaceChildren(new Option(say("Любой статус проверки","All verification states"),""),...studioMaterials.verificationStates.map((v,i)=>new Option(say(v,["Not verified","Checked against sources","Reviewed by specialist","Partially supported","Needs clarification"][i]),v)));
+ if(field==="#materialStatus")for(const [id,label] of [["independent","Два источника для одного утверждения"],["conflict","Есть расхождение"],["unresolved","Без точной привязки"],["plates","Срезы древесины с масштабом"]])select.add(new Option(label,id));
  select.onchange=search;
 }
 
@@ -1923,8 +2002,8 @@ function renderMaterials(){
  if(!pigments)familySelect.value="";
  if(pigments&&familySelect.value)list=list.filter(r=>pigmentGroup(r)===familySelect.value);
  if(query&&resolveMaterial(rawQuery)&&!category)list=[resolveMaterial(rawQuery)];
- else if(query){list=list.map(r=>({r,rank:window.StudioSearch?window.StudioSearch.score(rawQuery,{title:r.name,meta:[r.id,...(r.aliases||[]),r.verification,r.category,r.group,r.summary,r.latinName,r.pigmentColor?.label,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")}):Number(normalize([r.name,r.category,r.group,r.latinName,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")).includes(query))})).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank).map(x=>x.r)}
- if($("#materialStatus").value)list=list.filter(r=>(r.verification||"Не проверено")===$("#materialStatus").value);
+ else if(query){list=list.map(r=>({r,rank:window.StudioSearch?window.StudioSearch.score(rawQuery,{title:r.name,meta:[r.id,...(r.aliases||[]),...r.claims?.map(c=>c.text)||[],r.verification,r.category,r.group,r.summary,r.latinName,r.pigmentColor?.label,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")}):Number(normalize([r.name,r.category,r.group,r.latinName,r.formula,r.origin,r.period,r.dating,r.methods,r.limits,r.notes].join(" ")).includes(query))})).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank).map(x=>x.r)}
+ if($("#materialStatus").value)list=list.filter(r=>reviewMatches(r,$("#materialStatus").value));
  if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name,"ru"));
  else if(!query)list.sort((a,b)=>(a.dateOrder==null||b.dateOrder==null?Number(a.dateOrder==null)-Number(b.dateOrder==null):sort==="reverse"?b.dateOrder-a.dateOrder:a.dateOrder-b.dateOrder)||a.name.localeCompare(b.name,"ru"));
  $("#pigmentNote").hidden=!list.some(r=>r.pigmentColor);

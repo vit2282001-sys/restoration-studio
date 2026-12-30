@@ -189,18 +189,50 @@ const Reader=(()=>{
   if(context)tools.append(button("Методика",()=>{keepModal=true;view.close();openProtocol(context)}),button("Связанные материалы",()=>{keepModal=true;view.close();related(context)}));
  }
  view.addEventListener("close",()=>{if(view.open)return;remember();if(context&&!keepModal&&modal.open)modal.close();keepModal=false;current=null;context=null;pane.replaceChildren();pane.hidden=true;frame.hidden=false;frame.removeAttribute("src");if(activePdfUrl.startsWith("blob:"))URL.revokeObjectURL(activePdfUrl);activePdfUrl="";activePdfRecord=null});
- async function openBook(rec,fragment="",title=""){
+  // A locator is scoped to the exact edition. Never use a rendered EPUB screen number.
+ async function at(loc,source){
+  await ready;
+  if(loc.web){
+   if(!offline.has(loc.web))throw Error("Локальная копия раздела отсутствует. Доступна ссылка издателя.");
+   const rec=await acquire({...source,url:loc.web});
+   await pdfOpen(rec,1);
+   const term=loc.section.trim().toLowerCase();
+   const heading=[...pane.querySelectorAll("h1,h2,h3,h4,h5,h6,dt")].find(h=>h.textContent.trim().toLowerCase().startsWith(term));
+   if(heading){heading.scrollIntoView({block:"start"});return}
+   const offset=pane.textContent.toLowerCase().indexOf(term);
+   if(offset>=0){mark(pane.textContent.slice(offset,offset+term.length),offset);return}
+   status("Указатель не найден в этой версии. Открыта публикация.");return;
+  }
+  if(native())await StudioLocal.loadManaged(nativeRequest);
+  const hits=STUDIO_OPEN_PDF_CATALOG.filter(p=>p.sha256===loc.sha256);
+  if(hits.length!==1)throw Error("В библиотеке нет однозначной копии этого издания");
+  const rec=hits[0];
+  if(loc.epub){
+   if(rec.originalFormat!=="epub"||rec.originalHash!==loc.epub.hash)throw Error("Не совпадает редакция EPUB");
+   return openBook(rec,loc.epub.quote||"","",loc.epub.href);
+  }
+  if(!Number.isInteger(loc.pdf)||loc.pdf<1||loc.pdf>rec.pageCount)throw Error("Страница вне издания");
+  await pdfOpen({...rec,bundled:true},loc.pdf);
+  if(!view.open)throw Error(q("#pdfStatus").textContent||"Проверьте доступность файла");
+ }
+ async function openBook(rec,fragment="",title="",href=""){
   const data=bytes(await nativeRequest("libraryEpub",{hash:rec.originalHash})),pages=epub(data);
   const candidates=[...fragment.split("\n").map(x=>x.trim()).filter(x=>x.length>26&&x.includes(" ")).map(x=>x.slice(0,64)),title,fragment.slice(0,60)].filter(Boolean);
   const descriptions=pages.map(p=>normalize(p.text));
-  let start=null;
-  for(const key of candidates){
+  const chapter=href&&new URL(href,"https://epub.invalid/");
+  let start=chapter&&pages.find(p=>decodeURIComponent(new URL(p.base).pathname)===decodeURIComponent(chapter.pathname));
+  if(chapter&&!start)throw Error("Глава отсутствует в этой редакции");
+  if(!start)for(const key of candidates){
    const text=normalize(key);if(text.length<18)continue;
    const matches=pages.filter((p,i)=>descriptions[i].includes(text));
    if(matches.length===1){start=matches[0];fragment=key;break}
   }
   await pdfOpen({...rec,managed:false,localOnly:false,id:rec.originalHash,originalFormat:null,format:"EPUB",blob:new Blob([data],{type:"application/epub+zip"}),filename:rec.originalHash+".epub",textPages:pages,pageCount:pages.length},start?.page);
-  if(start){const i=pane.textContent.toLowerCase().indexOf(fragment.toLowerCase());if(i>=0)mark(pane.textContent.slice(i,i+fragment.length))}
+  if(chapter?.hash){
+   const el=[...pane.querySelectorAll("[data-anchor]")].find(x=>x.dataset.anchor===decodeURIComponent(chapter.hash.slice(1)));
+   if(el)el.scrollIntoView();else status("Якорь не найден. Открыта глава.");
+  }
+  if(start&&fragment){const i=pane.textContent.toLowerCase().indexOf(fragment.toLowerCase());if(i>=0)mark(pane.textContent.slice(i,i+fragment.length))}
   if(fragment&&!start)status("Фрагмент не найден однозначно. Используйте поиск по книге.");
  }
  function findText(){
@@ -447,5 +479,5 @@ const Reader=(()=>{
    }
   }catch(e){q("#msg").textContent=e.message}
  });
- return {source,findText,indexPDF:data=>nativeRequest("articleIndexPDF",{data:packed(data)}),index,begin,render,selected,article,openBook,method,tabs,offline,local,extract,epub,htmlPage,acquire,ready};
+ return {at,source,findText,indexPDF:data=>nativeRequest("articleIndexPDF",{data:packed(data)}),index,begin,render,selected,article,openBook,method,tabs,offline,local,extract,epub,htmlPage,acquire,ready};
 })();

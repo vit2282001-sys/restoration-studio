@@ -14,6 +14,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
   p.goto((Path.cwd()/'Resources/index.html').as_uri())
   p.wait_for_selector('#ri-personal,.passport-header')
   p.locator('#saveLabel').wait_for()
+  assert p.locator("#passportBody").is_hidden()
   return ctx,p
  ctx,p=launch()
  p.click('[data-action=addDoc]')
@@ -64,6 +65,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
  assert old['stage']=='signed' and old['physical']=='paused'
  ctx.close()
  ctx,p=launch()
+ p.click('#passportToggle')
  p.locator('#passportList .doc').first.click()
  assert p.evaluate('()=>getDoc()')==old
  assert p.input_value(work)=='paused' and p.input_value(doc)=='signed'

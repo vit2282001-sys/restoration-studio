@@ -58,7 +58,9 @@
  function technologyEntries(records){
   return technologies.map(([id,ru,en,baseId,summary])=>{
    const base=records.find(r=>r.id===baseId);if(!base)return null;
-   return {...base,id:"technology-"+id,name:ru,category:"technology",technologyBase:base,summary,group:"Историческая технология",origin:base.origin,notes:base.notes};
+   // Evidence about the base material is accessible through its own card.
+   const {claims,bibliography,verification,auditScope,reviewHistory,review,plates,microchemical,powderPlate,...fields}=base;
+   return {...fields,verification:"Не проверено",auditScope:"Подтверждение свойств материала не распространяется на историческую технологию.",bibliography:[],id:"technology-"+id,name:ru,category:"technology",technologyBase:base,summary,group:"Историческая технология",origin:base.origin,notes:base.notes};
   }).filter(Boolean);
  }
  function entries(records,category=""){

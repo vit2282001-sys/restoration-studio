@@ -57,13 +57,88 @@ window.PassportSpace=(()=>{
     }finally{save.disabled=false}
    });
  }
- function relevant(d,key,defaults){
-  if(!["plan","work","research"].includes(key))return defaults;
-  const selected=document.activeElement?.closest?.(".operation")?.dataset.operation;
-  const text=key==="work"&&selected!=null?records(d,"work")[+selected].join(" "):[d.form?.materials,d.form?.condition,d.form?.paint,d.form?.support,d.form?.plan,d.form?.rationale,d.form?.varnish,...records(d,"work").flat()].join(" ");
-  const links=[[/тангк/iu,"sizeback"],[/воско.смол/iu,"organogel"],[/деструкц.{0,30}древес/iu,"woodpair"],[/прорыв|разрыв/iu,"butt"],[/кромк/iu,"edge"],[/(?:^|[^а-яё])лак(?:[а-яё]*)(?:$|[^а-яё])/iu,"thin"],[/стекл/iu,"glass"],[/деревянн[а-яё]*\s+(?:основ|панел|доск)|основ[а-яё]*\s*(?:из древесин|[·:—-]?\s*доск)|(?:^|[^а-яё])доск[аиу]\s+(?:из|состоит)/iu,"wood"],[/кракелюр/iu,"cupping"],[/тониров/iu,"retouch"],[/дублиров/iu,"lining"]];
-  return [...new Set([...links.filter(([pattern])=>pattern.test(text)).map(x=>x[1]),...(text.trim()?[]:defaults)])].slice(0,3);
+ // A mention belongs to its clause and layer. Keep the catalogue accessible even without a match.
+ function topics(input,field,materials=false){
+  const found=new Set();
+  for(const clause of input.replace(/[^.;!\n?]+[?]?/gu,s=>/\?|предположительно|возможно|вероятно|допускается,? что|по предварительной оценке|по описи|по архивным данным|не исключено|в прошлом|ранее|в публикации|в источнике/iu.test(s)?".":s).toLowerCase().replace(/ё/g,"е").split(/[.,;:!?\n]|(?:^|\s)(?:но|однако|тогда как|а также|зато|а)\s/u)){
+   const words=clause.match(/[а-я]+/gu)||[];
+   const has=re=>words.some(w=>re.test(w));
+   if(!words.length||has(/^(?:не|нет|без|исключен[а-я]*|отсутств[а-я]*|возможно|вероятно|предполож[а-я]*|предполага[а-я]*|гипотез[а-я]*|ранее|прежде|историческ[а-я]*|архив[а-я]*|описи|опис[ьи]|упомин[а-я]*)$/))continue;
+   if(has(/^(?:подрамник|рам(?:а|ы|у|е|ой|ам|ами|ах)$|обрамлен|багет|инструмент|шпател|палитр|мастерск|кист[ьи]|посуд|стакан|предметно|пробирк|пластинк|пипетк|упаковк|витрин)/))continue;
+   const canvas=has(/^(холст|полотн|ткан|нит[ьие]|кромо?к)/);
+   const support=field==="support"||has(/^(основ[аыуеой]|панел|доск[аиуе]|дощеч)/);
+   const ground=has(/^(грунт|левкас)/)||field==="ground";
+   const paint=has(/^(живопис|красочн|краск)/)||field==="paint";
+   const coating=has(/^лак(?:[ауеои]|ом|ов[а-я]*|и[рч][а-я]*)?$/)||field==="varnish";
+   const loss=has(/^(утрат|восполн|задел|выкрош)/);
+   const damage=has(/^(деструкц|деструкт|ослабл|разруш|рыхл|укрепл|трухл)/);
+   if(has(/^(?:реставрационн|дублировочн)/)&&has(/^(?:вставк|заплат|добав|грунт|холст|доск)/))continue;
+   if(materials){
+    if(support){
+     for(const [re,id] of [[/^топол/,"poplar-panel"],[/^дубов/,"oak-panel"],[/^липов/,"linden-panel"],[/^соснов/,"pine-panel"]])
+      if(has(re))found.add(id);
+    }
+    if(canvas){
+     if(has(/^(льнян|лен$)/))found.add("linen-canvas");
+     if(has(/^хлоп/))found.add("cotton-canvas");
+    }
+    if(has(/^фунори$/))found.add("funori");
+    if(has(/^осетров/)&&has(/^кле/))found.add("isinglass");
+    if(has(/^шеллак/))found.add("shellac");
+    if(has(/^даммар/)&&coating)found.add("dammar-resin");
+    if(has(/^левкас/))found.add("levkas");
+    continue;
+   }
+   if(support&&damage&&has(/^(деревянн|древес|доск[ауие]|топол[ея]|липов|дубов)/))found.add("wood");
+   if(support&&has(/^стекл/)&&has(/^(чешу|отсло|шелуш)/))found.add("glass");
+   if((canvas||field==="support"&&!has(/^(доск|стекл|бумаг|дерев|надпис|этикет|наклей|стикер|пленк)/))&&!ground&&!coating&&has(/^(прорыв|разрыв|разорван)/))found.add("butt");
+   if(has(/^кромо?к/)&&(loss||damage||has(/^(деформ|дублир|разрыв)/)))found.add("edge");
+   if(canvas&&has(/^дублир/))found.add("lining");
+   if(ground&&loss)found.add("ground");
+   if((paint||ground)&&has(/^кракелюр/)&&has(/^(жестк|приподнят|покороб|домик)/))found.add("cupping");
+   if(paint&&has(/^(фактур|рельеф|пастозн)/)&&has(/^(очист|расчист|загрязн)/))found.add("relief");
+   if(coating&&has(/^(снят|удален|утоньш|пожелт|потемне|помутне)/))found.add("thin");
+   if(has(/^(тониров|ретуш)/)&&(loss||paint||ground))found.add("retouch");
+   if(has(/^(запис[ьи]|поновлен)/)&&has(/^(расчист|раскрыт|удален)/))found.add("overpaint");
+   if(has(/^тангк/)&&has(/^(укрепл|прокле|оборот)/))found.add("sizeback");
+   if(/воско[ -]?смол/.test(clause)&&has(/^(удален|снят|остатк)/))found.add("organogel");
+  }
+  return [...found];
  }
+ const currentRow=new WeakMap();
+ const fieldGroups={
+  support:["support","supportDamage","edges","edgeDamage","supportDirt","supportSummary"],
+  ground:["ground","groundDamage","groundLoss"],
+  paint:["paint","paintDamage","paintLoss","overpaint"],
+  varnish:["varnish","coatingDamage","deposits"]
+ };
+ function contextKey(k){
+  if(profiles[k])return k;
+  if(aliases[k])return aliases[k];
+  for(const [section,fields] of Object.entries(fieldGroups))if(fields.includes(k))return section;
+  return ({paintRepair:"paint",signature:"paint",coatingRepair:"varnish"})[k]||
+   (Object.values(conditionLabels).some(([name])=>name===k)?"support":"museum");
+ }
+ function relevant(d,key,defaults,materials=false){
+  const f=d.form||{}, row=currentRow.get(d);
+  if(!["support","ground","paint","varnish","research","work","plan","condition"].includes(key))return defaults;
+  if(key==="work"||key==="research"){
+   const i=row?.key===key?row.index:0;
+   const cells=records(d,key)[i]||[];
+   return topics(key==="work"?[d.operationInfo?.[i]?.title,cells[0],materials?cells[2]:"",materials?cells[3]:""].join(". "):cells.join(". "),key,materials);
+  }
+  const field=last.get(d.id)||key;
+  // Never borrow observations from the support for the stretcher, labels or prior interventions.
+  if(fieldGroups[key]&&!fieldGroups[key].includes(field))return [];
+  const fields=key==="plan"?(f.plan?.trim()?["plan"]:["condition",...Object.values(fieldGroups).flat()]):[field];
+  return [...new Set(fields.flatMap(name=>{
+   const scope=contextKey(name);
+   const area=({edgeDamage:"Кромки ",edges:"Кромки ",overpaint:"Запись "})[name]||"";
+   const value=f[name]?.trim();
+   return value?topics(area+value,scope,materials):[];
+  }))];
+ }
+
  function fill(panel,d,key){
   const [heading,tip,term,ids,treat]=profiles[key];
   panel.dataset.key=key;
@@ -157,7 +232,7 @@ window.PassportSpace=(()=>{
   tools.append(control("Рецензия паспорта",()=>reviewPanel(d)));
   body.append(tools);
   if(["plan","work"].includes(key)){
-   const materials=[...new Set(treatments.flatMap(r=>r.materials))];
+   const materials=relevant(d,key,[],true);
    for(const id of materials){
     const material=window.studioMaterials.records.find(m=>m.id===id);
     if(material)tools.append(control(material.name,()=>reference("materials",material.id)));
@@ -179,16 +254,17 @@ window.PassportSpace=(()=>{
   const sectionsInForm=[...form.querySelectorAll(".form-section")];
   const fieldFor=k=>form.querySelector('[data-form="'+k+'"],[data-grid="'+k+'"]');
   const activate=input=>{
-   const k=input.dataset.form||input.dataset.grid;
-   const detail=Object.entries(conditionLabels).find(([,v])=>v[0]===k);
-   const key=profiles[k]?k:aliases[k]||(detail?(+detail[0]<45?"support":+detail[0]<48?"ground":+detail[0]<54?"paint":"varnish"):"museum");
+   const k=input.dataset.form||input.dataset.grid||(input.dataset.extra?"work":"museum");
+   const key=contextKey(k),previous=last.get(d.id);
+   const row=input.dataset.row??input.closest(".operation")?.dataset.operation;
+   if(row!=null)currentRow.set(d,{key,index:Number(row)});
    last.set(d.id,k);
    for(const btn of toolbar.querySelectorAll("[data-jump]")){
     const match=fieldFor(btn.dataset.jump);
     const active=btn.dataset.jump===key||(!["plan","research","photos","after"].includes(btn.dataset.jump)&&match?.closest("details")===input.closest("details"))||(btn.dataset.jump==="after"&&key==="storage");
     btn.setAttribute("aria-pressed",String(active));
    }
-   if(!panel.hidden&&(panel.dataset.key!==key||key==="work")){fill(panel,d,key);panel.scrollTop=0}
+   if(!panel.hidden&&(panel.dataset.key!==key||previous!==k||key==="work"||key==="research")){fill(panel,d,key);panel.scrollTop=0}
   };
   function jump(key,focus=true){
    const input=fieldFor(key);if(!input)return;
@@ -217,9 +293,9 @@ window.PassportSpace=(()=>{
   const visibility=()=>{
    panel.hidden=collapsed;toggle.setAttribute("aria-expanded",String(!collapsed));
    toggle.textContent=collapsed?"＋ Контекст":"− Контекст";
-   if(!collapsed)fill(panel,d,aliases[last.get(d.id)]|| (profiles[last.get(d.id)]?last.get(d.id):"museum"));
+   if(!collapsed)fill(panel,d,contextKey(last.get(d.id)));
   };
-  form.addEventListener("focusin",e=>{if(e.target.matches("[data-form],[data-grid]"))activate(e.target)});
+  form.addEventListener("focusin",e=>{if(e.target.matches("[data-form],[data-grid],[data-extra]"))activate(e.target)});
   form.addEventListener("click",e=>{
    const section=e.target.closest(".form-section");
    if(section&&!section.open&&e.target.matches("summary"))activate(section.querySelector("[data-form],[data-grid]"));
@@ -227,15 +303,15 @@ window.PassportSpace=(()=>{
   const restore=last.get(d.id)||"museum";
   let timer;
   form.addEventListener("input",event=>{
-   if(!event.target.matches("[data-form],[data-grid]"))return;
+   if(!event.target.matches("[data-form],[data-grid],[data-extra]"))return;
    clearTimeout(timer);
    const key=panel.dataset.key;
    timer=setTimeout(()=>{
     if(!panel.isConnected||panel.hidden||panel.dataset.key!==key||panel.matches(":focus-within")||panel.querySelector("details[open]"))return;
-    if(["plan","work","research","after"].includes(key))fill(panel,d,key);
+    if(["plan","work","research","after","condition","support","paint","ground","varnish"].includes(key))fill(panel,d,key);
    },450);
   });
   panel.hidden=true;jump(restore,false);visibility();
  }
- return {mount,openSaved,reference};
+ return {topics,mount,openSaved,reference};
 })();

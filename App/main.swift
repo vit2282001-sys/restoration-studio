@@ -108,6 +108,30 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         document.querySelector('#pdfDismiss').click();
         if (\(CommandLine.arguments.contains("--test-migration") ? "true" : "false")) {
           const userItems=STUDIO_OPEN_PDF_CATALOG.filter(x=>x.managed);
+          if (\(CommandLine.arguments.contains("--test-i4") ? "true" : "false")) {
+            await Reader.ready;
+            if(Reader.index.size!==92)return "i4-offline-index";
+            for(const [id,page] of [["spruce-panel",49],["funori",24],["rabbit-skin-glue",3]]){
+              openMaterial(resolveMaterial(id));
+              const link=document.querySelector("#reading .observations > .science-citation [data-evidence]");
+              if(!link)return "no-evidence-link-"+id;
+              await link.onclick();
+              if(!document.querySelector("#pdfViewer").open || +document.querySelector("#pdfPage").value!==page || !document.querySelector("#pdfFrame").src.startsWith("blob:"))return "wrong-evidence-"+id;
+              document.querySelector("#pdfDismiss").click();document.querySelector("#reader").close();
+            }
+            const epub=resolveMaterial("rabbit-skin-glue").claims.find(x=>x.locator.epub).locator;
+            await Reader.at(epub,studioMaterials.sources[epub.key]);
+            if(!Array.from(document.querySelectorAll("#bookText [data-anchor]")).some(x=>x.dataset.anchor===epub.epub.href.split("#")[1]))return "epub-anchor";
+            document.querySelector("#pdfDismiss").click();
+            const doc=resolveMaterial("cotton-canvas").claims[0].locator;
+            await Reader.at(doc,studioMaterials.sources[doc.key]);
+            if(!document.querySelector("#bookText").textContent.includes("Mercerized cotton"))return "offline-fibres";
+            document.querySelector("#pdfDismiss").click();
+            await Reader.method(StudioProtocols.methods.find(m=>m.id==="gel-soil"));
+            if(!document.querySelector("#pdfViewer").open || +document.querySelector("#pdfPage").value!==11)return "gel-page";
+            document.querySelector("#pdfDismiss").click();
+            if(document.querySelector("#reader").open)document.querySelector("#reader").close();
+          }
           if (\(CommandLine.arguments.contains("--test-d2") ? "true" : "false")) {
             const scan=StudioTreatments.resolve("J120",userItems);
             if(!scan.record||scan.record.pageCount!==276||!scan.record.textPages.some(x=>x.page===120))return 'missing-1979';
@@ -169,7 +193,7 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
         }
         if (\(CommandLine.arguments.contains("--test-reader") ? "true" : "false")) {
           await Reader.ready;
-          if(Reader.index.size!==63) return 'missing-articles';
+          if(Reader.index.size!==\(Int(ProcessInfo.processInfo.environment["STUDIO_QA_ARTICLES"] ?? "") ?? 63)) return 'missing-articles';
           const which="\(ProcessInfo.processInfo.environment["STUDIO_READER_TEST"].flatMap{["book","pdf","article","download","web","smalt","map","archive","related"].contains($0) ? $0:nil} ?? "article")";
           document.querySelector('#treatments').click();
           if(which==="download"){

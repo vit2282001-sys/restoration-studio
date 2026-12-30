@@ -6,6 +6,13 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.goto((Path.cwd() / 'Resources/index.html').as_uri())
     page.wait_for_function('() => ready')
+    expect(page.locator('#passportBody')).to_be_hidden()
+    for name in ['archive','library','materials','methods','overview']:
+        page.click('[data-action=nav][data-id="'+name+'"]')
+        expect(page.locator('#passportToggle')).to_have_attribute('aria-expanded','false')
+    page.click('#passportToggle')
+    page.evaluate('async()=>{render();persist();await saveQueue}')
+    expect(page.locator('#passportBody')).to_be_visible()
     for width, height in [(1440, 900), (1024, 700), (780, 450), (650, 650), (390, 520)]:
         page.set_viewport_size({'width': width, 'height': height})
         for count in (3, 10, 50, 100):
@@ -36,6 +43,7 @@ with sync_playwright() as pw:
                 return label.scrollWidth>label.clientWidth &&
                     row.getBoundingClientRect().bottom <= document.querySelector('#passportList').getBoundingClientRect().bottom+1;
             }"""), (width,height,count)
+    page.click('#passportToggle')
     page.get_by_role('button', name='Добавить паспорт').click()
     expect(page.locator('#modalForm [name=title]')).to_be_visible()
     browser.close()

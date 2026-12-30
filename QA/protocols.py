@@ -36,7 +36,7 @@ with sync_playwright() as pw:
   p.get_by_text('Сбросить выбор',exact=True).click()
  p.select_option('#treatmentStatus','operations')
  p.wait_for_timeout(450)
- assert p.locator(".treatment-card").count()==54==p.evaluate("StudioProtocols.operations.length")
+ assert p.locator(".treatment-card").count()==58==p.evaluate("StudioProtocols.operations.length")
  p.goto((src/'index.html').as_uri())
  p.wait_for_function('()=>ready')
  p.evaluate("""()=>{state.documents=[{id:'d1',title:'Учебный',physical:'unknown',stage:'draft',checks:[],issues:[],milestones:[],audit:[],sourceText:'',form:{support:'Прорыв',plan:'Сохранить',rationale:'Исходное'}}];view='d1';tab='form';render()}""")
