@@ -299,9 +299,8 @@ window.StudioWorkspace=(()=>{
    const [i,choice]=k.split("|"),d=getDoc(docId),row=report?.findings[i];
    if(!row||!d||$("#ri-text").value!==draft)throw Error("Повторите проверку паспорта");
    const comment=$("#conclusion-"+i).value.trim();
-   if(choice==="Изменить"&&!comment)throw Error("Введите исправление");
-   await addLab(d,{title:choice+" · "+row.entry.label,comment,fragment:row.entry.fragment,status:row.entry.status,source:row.hit?E.citation(row.hit.record):"Источник не найден",page:row.hit?.page,quote:row.hit?.quote,limits:row.limit});
-   toast("Решение сохранено в исследованиях паспорта");return
+   ReviewLedger.bibliography(d,row.entry,row.hit,draft,choice,comment);
+   toast("Решение сохранено в журнале рецензирования");return
   }
   if(id==="from"){select(getDoc(k));return nav("review")}
   if(id==="skip"){await save(defaults());return nav("overview")}

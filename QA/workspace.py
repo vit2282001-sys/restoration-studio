@@ -46,7 +46,7 @@ with sync_playwright() as pw:
         p.click('[data-context-save]:visible')
         p.fill('#fld_comment','Проверить по изданию')
         p.click('#modalForm button[type=submit]')
-        p.wait_for_function('async()=> (await StudioResearchStore.get("lab:test-e"))?.length===1')
+        p.wait_for_function('async()=>getDoc().readingLinks?.length===1 && !(await StudioResearchStore.get("lab:test-e"))?.length')
         p.click('[data-jump=support]')
         p.fill('[data-form=paint]','Осмотр. '*2200)
         p.click('[data-jump=photos]')

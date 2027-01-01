@@ -45,7 +45,7 @@ with sync_playwright() as pw:
  p.select_option('#fld_doc','demo')
  p.screenshot(path=str(out/'link.png'))
  p.click('#modalForm button[type=submit]')
- p.wait_for_function("async()=> (await StudioResearchStore.get('lab:demo'))?.[0]?.quote==='Первый фрагмент'")
+ p.wait_for_function("async()=>getDoc('demo').readingLinks?.[0]?.quote==='Первый фрагмент' && !(await StudioResearchStore.get('lab:demo'))?.length")
  f.click('#pdfDismiss')
  assert f.input_value('#q')=='Исследование микрошлифа'
  f.click('#treatments')

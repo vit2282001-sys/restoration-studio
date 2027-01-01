@@ -46,14 +46,14 @@ window.PassportSpace=(()=>{
  }
  function attach(d,key,item,refresh){
   const title=profiles[key][0],citation=item.citation;
-  modal("Прикрепить к исследованиям",d.title+" · "+title,
+  modal("Сохранить в подборку паспорта",d.title+" · "+title,
    "<strong>"+esc(item.title)+"</strong><p>"+esc(citation)+"</p>"+area("Комментарий","comment",""),async f=>{
     if(getDoc()!==d)throw Error("Паспорт изменился");
     const save=$("#modalForm button[type=submit]");save.disabled=true;
     try{
-     await addLab(d,{title:"Научная справка · "+item.title,source:citation,comment:f.comment,fragment:item.note,
+     ReviewLedger.reference(d,{title:"Научная справка · "+item.title,source:citation,comment:f.comment,fragment:item.note,
       contextRef:{key,section:item.section,id:item.id,label:title},status:"Для проверки"});
-     refresh();toast("Ссылка сохранена в исследованиях");
+     refresh();toast("Ссылка сохранена в подборке");
     }finally{save.disabled=false}
    });
  }
@@ -162,7 +162,7 @@ window.PassportSpace=(()=>{
   body.append(related);
   StudioResearchStore.get(labKey(d)).then(rows=>{
    if(!related.isConnected)return;
-   const linked=(rows||[]).filter(r=>key==="after"||key==="research"||r.contextRef?.key===key);
+   const linked=[...ReviewLedger.research(d,rows),...(rows||[]).filter(x=>ReviewLedger.legacy(x)==="source"),...(d.readingLinks||[])].filter(r=>key==="after"||key==="research"||r.contextRef?.key===key);
    if(!linked.length)return;
    const box=el("details");box.open=key==="after"||key==="research";
    box.append(el("summary","","Связанные записи · "+linked.length));

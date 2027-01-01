@@ -43,7 +43,7 @@ window.PhotoDesk=(()=>{
  async function backlinks(d,p){await queue;if(!p.isConnected)return;backCache??=db().get(key(d));attach(p,p.dataset.photoRecord,await backCache||[])}
  function recordsFor(d,labs){
   const out=[];
-  for(const l of labs)if(l.id)out.push(["lab:"+l.id,"Проба / исследование · "+l.title,[l.location,l.instrument,l.fragment,l.comment,l.status,l.source,l.page&&"стр. "+l.page,l.quote,l.limits].filter(Boolean).join("\n"),l]);
+  for(const l of ReviewLedger.research(d,labs))if(l.id)out.push(["lab:"+l.id,"Проба / исследование · "+l.title,[l.location,l.instrument,l.fragment,l.comment,l.status,l.source,l.page&&"стр. "+l.page,l.quote,l.limits].filter(Boolean).join("\n"),l]);
   for(const i of d.issues)out.push(["issue:"+i.id,"Замечание · "+i.title,i.evidence]);
   for(const k of ["work","research","photos"])records(d,k).forEach((row,i)=>{
    if(row.some(v=>v.trim()))out.push([k+":"+(k==="work"?d.operationInfo?.[i]?.id??i:i),({work:"Операция",research:"Исследование",photos:"Иллюстрация"})[k]+" "+(i+1)+" · "+row.filter(Boolean)[0].slice(0,70),row.filter(Boolean).join("\n")]);

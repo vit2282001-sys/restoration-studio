@@ -44,6 +44,7 @@ function validate(s){
   if(typeof d.id!=="string"||ids.has(d.id)||typeof d.title!=="string"||!d.title.trim()||typeof d.physical!=="string"||!Object.hasOwn(physical,d.physical)||typeof d.stage!=="string"||!Object.hasOwn(stages,d.stage)||!Array.isArray(d.issues)||!Array.isArray(d.checks)||!Array.isArray(d.milestones)||!Array.isArray(d.audit))throw new Error(L("Некорректная запись паспорта."));
   if(d.operationInfo!==undefined&&(!Array.isArray(d.operationInfo)||new Set(d.operationInfo.map(m=>m?.id)).size!==d.operationInfo.length||d.operationInfo.some(m=>!m||["title","trial","sources"].some(k=>m[k]!=null&&(typeof m[k]!=="string"||m[k].length>40000))||!(Number.isSafeInteger(m.id)||typeof m.id==="string"&&/^[a-zA-Z0-9-]+$/.test(m.id))||["plan","research"].some(k=>m[k]!=null&&(!Array.isArray(m[k])||m[k].some(x=>typeof x!=="string"))))))throw Error("Некорректные связи операций");
   if(d.reviewHistory!==undefined&&(!Array.isArray(d.reviewHistory)||d.reviewHistory.some(h=>!h||[h.before,h.after,h.selector,h.original,h.current].some(x=>typeof x!=="string"||x.length>40000))))throw Error("Некорректная история правок.");
+  window.ReviewLedger?.validate(d);
   if(d.reviewDecisions!==undefined&&(!Array.isArray(d.reviewDecisions)||d.reviewDecisions.some(h=>!h||typeof h.key!=="string"||typeof h.comment!=="string")))throw Error("Некорректные решения рецензента.");
   if(d.form!==undefined&&(!d.form||typeof d.form!=="object"||Array.isArray(d.form)||Object.entries(d.form).some(([k,x])=>{
    if(k==="albumRows")return !Array.isArray(x)||x.some(r=>!Array.isArray(r)||r.length!==4||r.some(v=>typeof v!=="string"||v.length>40000));
@@ -340,7 +341,7 @@ async function addLab(d,data){
 }
 async function confirmDiagnostic(data){
  const choices=[];
- for(const doc of state.documents)for(const sample of await StudioResearchStore.get(labKey(doc))||[])choices.push({doc,sample});
+ for(const doc of state.documents)for(const sample of ReviewLedger.research(doc,await StudioResearchStore.get(labKey(doc))))choices.push({doc,sample});
  if(!choices.length)return toast("Сначала зарегистрируйте лабораторную пробу в паспорте");
  const options=choices.map(({doc,sample},index)=>'<option value="'+index+'">'+esc(doc.title+" · "+sample.title+" · "+(sample.location||sample.time||""))+'</option>').join("");
  modal("Гипотеза · прикрепление к пробе","Проверьте признаки и выбранную пробу. Результат не является идентификацией.",
@@ -361,10 +362,12 @@ async function showLabs(d){
   try{await addLab(d,Object.fromEntries(new FormData(form)));if(form.isConnected)render()}
   catch(err){toast(err.message);form.querySelector("button").disabled=false}
  };
- for(const row of await window.StudioResearchStore.get(labKey(d))||[]){
+ const rows=await StudioResearchStore.get(labKey(d))||[];
+ ReviewLedger.show(d,list,rows);
+ for(const row of ReviewLedger.research(d,rows)){
   const p=document.createElement("p");
   p.textContent=[row.time,row.title,row.location,row.instrument,row.fragment,row.status,row.source,row.page&&"стр. "+row.page,row.quote,row.limits,row.publicationTarget?.label,row.comment].filter(Boolean).join(" · ");
-  if(!row.contextRef&&!row.publicationKey){
+  if(!ReviewLedger.kind(d,row)||ReviewLedger.kind(d,row)==="lab"){
    const copy=document.createElement("button");copy.className="btn";copy.textContent="В таблицу исследований";
    copy.onclick=()=>{
     const result=[row.location,row.fragment,row.status,row.limits,row.comment].filter(Boolean).join("\n");
@@ -583,12 +586,12 @@ async function linkPublication(publication){
   for(const [index,stage] of doc.milestones.entries()){
    add("Этап · "+stage.label,{kind:"milestone",index,stageLabel:stage.label});
   }
-  for(const lab of await StudioResearchStore.get(labKey(doc))||[]){
+  for(const lab of ReviewLedger.research(doc,await StudioResearchStore.get(labKey(doc)))){
    if(!lab.publicationKey)add("Исследование · "+lab.title,{kind:"laboratory",id:lab.id||null,time:lab.time});
   }
   targetsByDoc.set(doc.id,choices);
  }
- modal("Сохранить в исследованиях",publication.citation.slice(0,150),
+ modal("Подборка источников паспорта",publication.citation.slice(0,150),
   selectField("Паспорт","doc",docs,"")+selectField("Связь","relation",Object.fromEntries(["Произведение","Паспорт","Материал","Проба","Метод","Мероприятие","Заключение"].map(x=>[x,x])),"Паспорт")+
   selectField("Исследование или этап","target",{"":"Без конкретного объекта"},"")+field(publication.format?("Раздел · "+publication.format):"Страница PDF","page",String(publication.page||""),"number")+area("Комментарий","comment",""),async f=>{
    const doc=getDoc(f.doc);
@@ -597,8 +600,8 @@ async function linkPublication(publication){
    const key=String(publication.key||"").slice(0,10000),page=f.page?Number(f.page):null;
    if(page!==null&&(!Number.isSafeInteger(page)||page<1))throw Error("Проверьте страницу");
    const type=target?.kind==="milestone"?"Мероприятие":target?.kind==="laboratory"?"Исследование":f.relation;
-   await addLab(doc,{title:"Публикация · "+type,publicationKey:key,publicationFormat:publication.format||"PDF",publicationLocation:publication.location||"",publicationTarget:target,source:publication.citation.slice(0,4000),comment:f.comment,page,quote:String(publication.quote||"").slice(0,4000)});
-   if(key)await StudioResearchStore.put("libraryLinks",[...(await StudioResearchStore.get("libraryLinks")||[]),{key,page,doc:doc.id,title:doc.title,type,target,comment:f.comment}]);
+   const added=ReviewLedger.reference(doc,{title:"Публикация · "+type,publicationKey:key,publicationFormat:publication.format||"PDF",publicationLocation:publication.location||"",publicationTarget:target,source:publication.citation.slice(0,4000),comment:f.comment,page,quote:String(publication.quote||"").slice(0,4000)});
+   if(added&&key)await StudioResearchStore.put("libraryLinks",[...(await StudioResearchStore.get("libraryLinks")||[]),{key,page,doc:doc.id,title:doc.title,type,target,comment:f.comment}]);
    toast("Публикация прикреплена")
   });
  const docSelect=$("#fld_doc"),targetSelect=$("#fld_target");
@@ -1444,11 +1447,11 @@ async function reviewPanel(doc){
    addSource(source,null);
   }
   const [photos,labs]=await Promise.all(["photos:"+doc.id,labKey(doc)].map(k=>StudioResearchStore.get(k)));
-  for(const l of labs||[]){
+  for(const l of ReviewLedger.research(doc,labs)){
    const text=[l.instrument,l.fragment,l.comment].filter(Boolean).join(". ");
    if(text)fields.push({key:"labEntry",section:"Исследования и вложения",label:l.title||"Проба",text,index:l.id});
   }
-  result=editorialReview(fields,doc,{photos,labs});
+  result=editorialReview(fields,doc,{photos,labs:ReviewLedger.research(doc,labs)});
  }catch(error){
   if(active()){$("#modalBody h3").textContent="Ошибка анализа";$("#modalBody p").textContent=error.message;}
   return;
