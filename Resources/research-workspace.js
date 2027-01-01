@@ -92,7 +92,7 @@ window.StudioWorkspace=(()=>{
   runId++;origin=null;docId=d?.id||"";draft=d?docText(d):"";report=null;remote=[];networkInfo="";
  }
  let origin=null,limit=12;
- const available=hit=>hit.page&&/^[a-z0-9_-]+$/i.test(hit.record.id||"");
+ const available=hit=>hit.page&&/^[a-z0-9_-]+$/i.test(hit.record.id||"")&&report.localIDs.has(hit.record.id);
  async function excerpt(doc,input){
   const start=input.selectionStart,end=input.selectionEnd;
   if(start===end)return toast("Выделите фрагмент в поле паспорта.");
@@ -328,6 +328,7 @@ window.StudioWorkspace=(()=>{
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
   if(current!==runId||text!==draft||view!=="review")return;
   report=E.review(text,[...local,...remote],subject);
+  report.localIDs=new Set(local.map(p=>p.id));
   report.version=base64(new Uint8Array(digest));report.location=origin?JSON.stringify(origin):"text";
   limit=12;render();
  }

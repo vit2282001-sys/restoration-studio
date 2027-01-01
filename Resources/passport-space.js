@@ -95,7 +95,7 @@ window.PassportSpace=(()=>{
    if(support&&has(/^стекл/)&&has(/^(чешу|отсло|шелуш)/))found.add("glass");
    if((canvas||field==="support"&&!has(/^(доск|стекл|бумаг|дерев|надпис|этикет|наклей|стикер|пленк)/))&&!ground&&!coating&&has(/^(прорыв|разрыв|разорван)/))found.add("butt");
    if(has(/^кромо?к/)&&(loss||damage||has(/^(деформ|дублир|разрыв)/)))found.add("edge");
-   if(canvas&&has(/^дублир/)&&!window.StudioEvidence?.extract(input).some(x=>x.label==="Дублирование"&&x.performed===false))found.add("lining");
+   if(canvas&&has(/^дублир/)&&!has(/^планиров/))found.add("lining");
    if(ground&&loss)found.add("ground");
    if((paint||ground)&&has(/^кракелюр/)&&has(/^(жестк|приподнят|покороб|домик)/))found.add("cupping");
    if(paint&&has(/^(фактур|рельеф|пастозн)/)&&has(/^(очист|расчист|загрязн)/))found.add("relief");

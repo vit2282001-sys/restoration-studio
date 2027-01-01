@@ -78,7 +78,7 @@ window.StudioReview=(()=>{
   if(/не отказал|не отменен/.test(s))return "упоминание";
   if(/отказал|решено не |исключен[аоы]? из программ|отменен/.test(s))return "отказ";
   if(/нет (?:данных|сведений)|нет оснований|неизвестно|сведени[яй] отсутствуют|данных недостаточно|не установлено,/.test(s))return "нет сведений";
-  if(/не исключ|предполож|возможн|гипотез|вероятно|под вопросом|может |возможно|\?/.test(s))return /пигмент|проб|диагноз|белил|присутств|наличи|содерж|состав/.test(s)?"диагностическая гипотеза":"предположение";
+  if(/не исключ|предполаг|предполож|возможн|гипотез|вероятн|под вопросом|может |допускается,? что|\?/.test(s))return /пигмент|проб|диагноз|белил|присутств|наличи|содерж|состав/.test(s)?"диагностическая гипотеза":"предположение";
   if(/(?:^|\s)не (?:был[аио]? )?(?:обнаруж|подтверж|идентифицир|доказан|определен|провод|выполн|выяв|содерж|установ|использ|примен|проведен)|отсутству|не удалось|не доказан/.test(s))return "отрицание";
   if(/при предыдущем исследован|предыдущ|предшеств|прежн|при прошл|ранее|старой реставрац/.test(s)||["history","paintRepair","coatingRepair"].includes(key))return "прежняя реставрация";
   if(/изменени[ея] программ|взамен|вместо|заменен/.test(s)||key==="deviation")return "изменение программы";
@@ -131,12 +131,14 @@ window.StudioReview=(()=>{
     if(!sample)continue;
     const status=mode(clause,field.key),hyp=/предположение|гипотеза/.test(status);
     if((!hyp&&tentative(status))||/не\s+(?:подтверж|выяв|обнаруж|установ|идентифиц|доказ|содерж)|не доказан|нет основан|отрицательн/iu.test(clause))continue;
-    const layer=layers.find(([re])=>re.test(clause))?.[1]||"";
+    const scope=field.row!=null&&ids.length===1?source:clause;
+    const named=layers.filter(([re])=>re.test(scope));
+    const layer=layers.find(([re])=>re.test(clause))?.[1]||(named.length===1?named[0][1]:"");
     const key=sample+"|"+material.id;
     const record={field,text:field.text.slice(start-left.length,end+right.length).trim(),start:start-left.trimStart().length,status,layer,sample,material,key,conclusion,hyp};
     const positive=/установлен|выявлен|идентифицирова[нл]|обнаружен|подтвержд[её]н|подтвердил|содержит|присутствует|определ[её]н/iu.test(clause);
     if(hyp&&!conclusion||!hyp&&positive&&conclusion)claims.push(record);
-    if(!conclusion&&!hyp&&positive&&ids.length===1&&/раманов|раман-спектр|raman|рентгенодифрак|рентгенофаз|дифракци[яи]|xrd|ик-фурье|ftir|хроматограф/iu.test(field.row!=null?source:clause)&&!/заплан|не выполня|не провод|требуется|рекоменд|не удалось/iu.test(source)){
+    if(!conclusion&&!hyp&&positive&&ids.length===1&&named.length<=1&&/раманов|раман-спектр|raman|рентгенодифрак|рентгенофаз|дифракци[яи]|xrd|ик-фурье|ftir|хроматограф/iu.test(scope)&&!/заплан|не выполня|не провод|требуется|рекоменд|не удалось/iu.test(source)){
      proof.add(key+"|"+layer);
     }
    }
@@ -291,7 +293,11 @@ window.StudioReview=(()=>{
    ["outcome",["work"],["after","decision"],/дублирован|тонирован|укреплен|расчищен/i]
   ];
   const sample=s=>(s.field.row==null?s.text:row(s.field)).match(/проб[аыуе]\s*№?\s*(\d+)/iu)?.[1];
-  const different=(a,b)=>sample(a)&&sample(b)&&sample(a)!==sample(b);
+  const different=(a,b)=>{
+   if(sample(a)&&sample(b)&&sample(a)!==sample(b))return true;
+   const layer=x=>x.text.match(/грунт|красочн|покровн|поновлен/iu)?.[0].toLowerCase();
+   return layer(a)&&layer(b)&&layer(a)!==layer(b);
+  };
   for(const [code,left,right,re] of comparisons){
    const term=s=>s.text.match(re)?.[0].toLowerCase().slice(0,4);
    const usable=all.filter(s=>(left.includes(s.key)||right.includes(s.key))&&term(s)&&(!tentative(s.status)||s.status==="отрицание"));
