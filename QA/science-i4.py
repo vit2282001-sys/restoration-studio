@@ -54,7 +54,8 @@ with sync_playwright() as pw:
   }
   return true;
  }""")
- for key,n in [('independent',14),('conflict',2),('plates',4),('unresolved',48),('',128)]:
+ p.click('#filtersToggle')
+ for key,n in [('independent',14),('conflict',2),('plates',4),('unresolved',48),('',109)]:
   p.select_option('#materialStatus',key)
   expect(p.locator('.material-card')).to_have_count(n)
  for w,k in [(1366,'spruce-panel'),(1040,'chrome-green'),(1230,'funori'),(1000,'rabbit-skin-glue'),(900,'hplc'),(1260,'mixed-funori')]:

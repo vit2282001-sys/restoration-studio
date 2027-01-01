@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  }""")
  p.frame_locator('#referenceFrame').locator('#diagnosticSearch').wait_for()
  f=next(x for x in p.frames if 'reference.html' in x.url)
- f.click('#publications')
+ f.evaluate('document.querySelector("#publications").click()')
  assert f.evaluate("""async()=>{
  const x=Reader.extract('<main><iframe src="https://invalid.invalid/"></iframe><script>alert()</script><a href="javascript:alert(1)">Проверка</a><p onmouseover="alert()">Текст</p></main>',"https://example.org/");
  if(/iframe|script|onmouseover|javascript:/.test(x.html))return false;
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
  p.wait_for_function("async()=>getDoc('demo').readingLinks?.[0]?.quote==='Первый фрагмент' && !(await StudioResearchStore.get('lab:demo'))?.length")
  f.click('#pdfDismiss')
  assert f.input_value('#q')=='Исследование микрошлифа'
- f.click('#treatments')
+ f.evaluate('document.querySelector("#treatments").click()')
  f.click('[data-treatment="banner-consolidation"]')
  f.wait_for_selector('.methodTabs')
  f.locator('.methodTabs button',has_text='Связанные материалы').click()

@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  assert p.locator('.treatment-card').count()==p.evaluate("StudioProtocols.methods.length")
  print(p.evaluate('()=>[document.querySelector("#treatmentTools").offsetHeight,document.body.scrollWidth]'))
  p.screenshot(path=str(out/'catalog.png'))
+ p.click("#filtersToggle")
  p.click(".protocol-advanced summary")
  p.select_option('#protocol-author',label='Л. И. Яшкина')
  p.wait_for_timeout(450)

@@ -215,6 +215,7 @@ def test(tmp, pw):
     wait_for(lambda:p.locator('.pdf-cover img').first.evaluate('x=>x.naturalHeight>0'))
     print('Restart and standalone OK',errors,flush=True)
     p.click('#materials')
+    p.click('#filtersToggle')
     p.select_option('#materialStatus','Проверено по источникам')
     p.fill('#q','Фунори')
     expect(p.locator('.material-card')).to_have_count(0)

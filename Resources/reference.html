@@ -175,6 +175,91 @@ dialog{overscroll-behavior:contain}
 #results .compact-entry:not(.sample-entry) .col-0{min-width:0}
 #reading .matches button{white-space:normal;text-align:left}
 #openLibraryDialog[open] #openSourceList,#openLibraryDialog[open] #openLibraryCategories{min-height:0;max-height:14dvh;overflow:auto}
+</style><style>
+/* Compact, keyboard navigable catalogues */
+#library.compact{width:auto;align-self:stretch;margin:0;max-width:none;padding:12px 18px;display:flex;flex-direction:column;height:100dvh;overflow:auto;container-type:inline-size}
+#library.compact>*{flex:none}
+#library.compact.embedded>.top,#library.embedded #modes :is(#materials,#treatments),
+body[data-catalog=materials] .embedded #modes,body[data-catalog=treatments] .embedded #modes,
+body:is([data-catalog=research],[data-catalog=micro]) .embedded #modes button:not(#research,#micro),
+body:is([data-catalog=pdfs],[data-catalog=publications],[data-catalog=shelf]) .embedded #modes :is(#research,#micro),
+#library.compact:not(.expanded) :is(.density,#materialTools,#treatmentTools,#researchTools,#catalogTools,#wikiTools,.suggestions,#personal),
+body:not([data-catalog=treatments]) .compare-bar, .catalog-switch:empty{display:none!important}
+#library.compact h1{font-size:24px;margin:2px 0 10px}
+#library.compact #q{padding:8px 11px;font-size:15px;flex:1 1 158px}
+#library.compact .catalog-query{gap:6px;max-width:100%}
+#library.compact .catalog-query button{min-height:34px;padding:6px 9px;font-size:13px}
+#library .catalog-switch{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#library .catalog-switch button,.catalog-rail button{background:transparent;color:inherit;border:none;text-align:left;font:inherit;cursor:pointer}
+#library .catalog-switch [aria-pressed=true],#library .catalog-rail [aria-pressed=true]{background:var(--accent2);color:var(--accent);font-weight:650}
+#library.compact .bar{margin:6px 0;padding:4px 0;border:none;font-size:13px}
+#library.compact #msg:empty{display:none}
+#library.compact #msg{margin:3px 0;font-size:13px}
+#library.compact #pigmentNote{order:10;font-size:12px;line-height:1.35;margin:5px 0 0;color:var(--muted)}
+#library.compact #results{min-height:180px;flex:1 0 180px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);padding:0;gap:0;align-content:start;margin:0}
+#library.compact #results:not(.dense-grid){display:block}
+#library.compact #results .compact-entry{min-width:0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);align-items:center;text-align:left;gap:12px;margin:0;min-height:41px;border-radius:0;padding:7px 10px;border:0;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;box-shadow:none;font-size:14px;line-height:1.36;transform:none}
+#library.compact #results .compact-entry:is(:hover,[aria-current=true],:focus-within){background:var(--accent2)}
+#library.compact #results .compact-entry[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
+#library .entry-title{padding:0;text-align:left;background:none;border:none;min-height:0;color:inherit;display:inline;font-size:14px;overflow-wrap:anywhere}
+#results .compact-entry>span{min-width:0;max-width:none}
+#results .compact-entry>span:not(.col-0){color:var(--muted)}
+#library.compact #results .compact-entry.material-card:not(.sample-entry){grid-template-columns:26px minmax(210px,1fr) minmax(0,1.25fr) 32px}
+#results .material-card .col-0{grid-column:2}
+#results .material-card .col-1{grid-area:1/1}
+#results .material-card .col-2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;grid-column:3}
+#results .material-card .col-3{text-align:right;font-variant-numeric:tabular-nums;grid-column:4}
+#library.compact .bar:has(#count):after{color:var(--muted)}
+body[data-catalog=materials] #library.compact .bar:after{content:"Источники";margin-left:auto}
+#results .compact-entry .material-swatch{display:block;width:25px;height:20px;border-radius:4px;border:1px solid #8886}
+#results .catalog-state{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#library.compact #results .sample-entry{display:flex;flex-flow:column-reverse;align-items:stretch;justify-content:end;gap:5px}
+#library .sample-entry .material-swatch{width:100%;height:64px}
+#library .compare-bar{margin:8px 0 0}
+#library.compact :is(.row,.tools)>select{min-width:0!important;max-width:100%}
+#library.compact #results .compact-entry .col-0 label{display:flex;align-items:center;gap:6px;margin:4px 0 0;color:var(--muted)}
+#library button:focus-visible,#reader :focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+#reader[open]>.top{flex-wrap:wrap;gap:6px;padding:10px 14px;max-height:34dvh;overflow:auto}
+#reader #readTitle{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
+#reader #reading{padding:12px 16px}
+#reading .material-detail-grid section{padding:0}
+#reading .references section{padding:8px 0;border-bottom:1px solid var(--line)}
+#reading .method-more{padding:8px 0;border-top:1px solid var(--line);margin:0}
+#reading .observations{padding:0;border:0}
+#reading .observations>h3{margin:9px 0 0}
+#reading .negative{color:var(--orange)}
+#reader.docked[open]{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:var(--inspect);border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;z-index:10}
+body{--inspect:clamp(380px,36vw,510px)}
+@media(min-width:1040px){body:has(#reader.docked[open]) #library{margin-right:var(--inspect)}}
+@media(max-width:1039px){#reader.docked[open]{width:min(560px,100%);box-shadow:0 0 0 100vw #1116}}
+@media(min-width:770px){
+ body[data-catalog=materials] #library.compact{margin-left:211px}
+ #library .catalog-rail{position:fixed;inset:0 auto 0 0;width:211px;overflow:auto;background:var(--surface);border-right:1px solid var(--line);padding:10px}
+}
+.catalog-rail>strong{display:block;padding:9px 7px 5px;color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+.catalog-rail button{display:flex;align-items:center;width:100%;padding:6px 7px;gap:8px;border-radius:6px;line-height:1.28;font-size:14px}
+.catalog-rail button.family{padding:5px 7px 5px 19px}
+.catalog-rail button:hover{background:var(--bg)}
+.catalog-rail small{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.catalog-dot{width:14px;height:14px;border:1px solid #8886;border-radius:3px}
+@media(max-width:769px){
+ #library.compact{padding:8px}
+ #library .catalog-rail{display:flex;overflow:auto;gap:3px;padding-bottom:5px;order:-1}
+ .catalog-rail button,.catalog-rail button.family{white-space:nowrap;padding:6px;width:auto;flex:none;border:1px solid var(--line)}
+ .catalog-rail>strong{display:none}
+}
+@container(max-width:535px){
+ #library.compact #results .compact-entry.material-card:not(.sample-entry){grid-template-columns:25px minmax(0,1fr) 25px}
+ #results .material-card .col-2{display:none}
+ #results .material-card .col-3{grid-column:3}
+ #library.compact #results .compact-entry:not(.material-card){grid-template-columns:minmax(0,1fr);gap:4px}
+}
+body:is([data-catalog=publications],[data-catalog=shelf]) #library.compact #results .compact-entry{grid-template-columns:repeat(2,minmax(0,1fr)) auto auto}
+body:is([data-catalog=publications],[data-catalog=shelf]) #results .compact-entry .col-0{grid-column:1/-1}
+</style><style>#library.compact #results .compact-entry>.row,#library.compact #results .compact-entry>p{grid-column:1/-1}
+#library.compact #results .compact-entry>.row{font-size:13px}
+#library.compact #results .compact-entry>.row details[open]{width:100%}
+@container(max-width:535px){body #library.compact #results .compact-entry:not(.material-card){grid-template-columns:1fr}}
 </style></head>
 <body><div id="library">
 <div class="top"><span class="kicker">RESTORATION STUDIO</span><button class="btn small" id="close"></button></div>

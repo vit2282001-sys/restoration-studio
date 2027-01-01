@@ -26,7 +26,7 @@ with sync_playwright() as pw:
  p.wait_for_function('async()=> (await StudioResearchStore.get("feed-log"))?.length===4')
  assert 'Обработано 0 ' in p.evaluate('StudioResearchStore.get("feed-log")')[0]
  p.evaluate('nav("methods")')
- p.frame_locator('#referenceFrame').locator('#treatments').click()
+ p.click('[data-id=treatments]')
  p.wait_for_selector('.nav-row.active[data-id=treatments]')
  assert not errors
  print("D2 OK")

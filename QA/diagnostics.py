@@ -12,6 +12,7 @@ with sync_playwright() as pw:
  def shot(k):p.screenshot(path=str(out/(k+'.png')))
  p.wait_for_selector('.material-card')
  print(p.locator('.material-card').count())
+ p.click('#filtersToggle')
  p.select_option('#catalogMode','list')
  shot('list')
  p.check('#catalogGrouping')
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
  assert p.locator('table').first.locator('th').count()==4
  p.reload()
  p.wait_for_selector('table')
+ p.click('#filtersToggle')
  assert p.input_value('#catalogMode')=='table'
  p.uncheck('#catalogGrouping')
  shot('table')
@@ -50,7 +52,9 @@ with sync_playwright() as pw:
  assert p.input_value('#sign-element')=='Sb'
  p.keyboard.press('Escape')
  for k in ['micro','research','treatments','publications','pdfs']:
-  p.click('#'+k);p.select_option('#catalogMode','table')
+  p.click('#'+k)
+  if k!='pdfs':p.click('#filtersToggle')
+  p.select_option('#catalogMode','table')
   p.wait_for_selector('#results tbody tr')
   print(k,p.locator('tbody tr').count())
   shot(k)
@@ -59,7 +63,7 @@ with sync_playwright() as pw:
   p.locator('.entry-title').first.click()
   p.wait_for_selector('#reader[open]')
   p.keyboard.press('Escape')
-  p.select_option('#catalogMode','cards')
+  if k=='pdfs':p.select_option('#catalogMode','cards')
  for w,h in [(1440,900),(1024,680),(760,620),(390,720)]:
   p.set_viewport_size({'width':w,'height':h});p.evaluate('document.querySelector("#materials").click()')
   print(w,p.evaluate('document.documentElement.scrollWidth'))

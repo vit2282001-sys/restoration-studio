@@ -78,7 +78,7 @@ function header(eyebrow,title,subtitle,actions=""){
  const show=eyebrow===L("Паспорт")||eyebrow===L("Научный редактор")||title===L("Научный редактор");
  return '<header class="header"><div><h2>'+esc(title)+'</h2>'+(show&&subtitle?'<p>'+esc(subtitle)+'</p>':"")+'</div><div class="actions">'+actions+'</div></header>';
 }
-function navRow(id,icon,name,count=""){return '<button class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
+function navRow(id,icon,name,count=""){return '<button aria-label="'+esc(name)+'" title="'+esc(name)+'" class="nav-row '+(view===id?"active":"")+'" data-action="nav" data-id="'+esc(id)+'"><span class="icon">'+icon+'</span><span class="name">'+esc(name)+'</span>'+(count!==""?'<span class="count">'+esc(count)+'</span>':"")+'</button>';}
 let passportQuery="", passportsCollapsed=true;
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);
  const section=(title,rows)=>L('<div class="nav-group"><span class="nav-label">'+title+'</span><nav class="nav">')+rows+'</nav></div>';
@@ -205,7 +205,9 @@ function refreshPassportFilter(){
 }
 function renderSidebar(){
  const menuScroll=$(".side-menu")?.scrollTop||0,listScroll=$("#passportList")?.scrollTop||0;
- $("#sidebar").innerHTML=renderSide();
+ $("#sidebar").innerHTML='<button id="mainMenu" aria-label="Меню" title="Меню">☰</button>'+renderSide();
+ const collapse=()=>{$(".shell").classList.remove("menu-open");$("#mainMenu").setAttribute("aria-expanded","false")};
+ collapse();$("#mainMenu").onclick=()=>$("#mainMenu").setAttribute("aria-expanded",String($(".shell").classList.toggle("menu-open")));
  refreshPassportFilter();
  const menu=$(".side-menu"),list=$("#passportList"),search=$("#passportSearch"),toggle=$("#passportToggle");
  if(menu)menu.scrollTop=menuScroll;

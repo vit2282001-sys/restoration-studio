@@ -319,3 +319,14 @@ html:has(dialog[open]),body:has(dialog[open]),body:has(dialog[open]) #main{overf
 .passport-status label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;min-width:0}
 .passport-status select{width:auto;min-width:0;max-width:100%;font-size:14px;padding:5px 8px;min-height:32px}
 @media(max-width:740px){.passport-status label{width:100%;display:grid;grid-template-columns:106px minmax(0,1fr)}}
+#mainMenu{display:none}
+.shell:has(.reference-main){grid-template-columns:54px minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
+.shell:has(.reference-main) #mainMenu{display:block;flex:none;font-size:21px;color:inherit;background:transparent;border:0;padding:5px 9px;text-align:left;cursor:pointer}
+.shell:has(.reference-main) #sidebar{display:flex;flex-direction:column;gap:4px;overflow:auto;padding:8px}
+.shell.menu-open:has(.reference-main) #sidebar{position:absolute;inset:0 auto 0 0;width:min(264px,90%);z-index:15;box-shadow:6px 0 24px #0003}
+.shell.menu-open:has(.reference-main) #main{grid-column:2}
+.shell:has(.reference-main) #sidebar .nav{display:flex;flex-direction:column;flex-wrap:nowrap}
+.shell:has(.reference-main):not(.menu-open) #sidebar :is(.name,.brand,.nav-label,.count,.side-docs,.saved){display:none}
+.shell:has(.reference-main):not(.menu-open) #sidebar .nav-row{justify-content:center;min-height:32px;width:100%;padding:5px 3px}
+.shell:has(.reference-main) #sidebar :focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.shell:has(.reference-main) #sidebar .side-menu{flex:1 0 auto}

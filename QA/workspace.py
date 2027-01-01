@@ -67,18 +67,18 @@ with sync_playwright() as pw:
     p.evaluate("nav('materials')")
     frame=p.frame_locator('#referenceFrame')
     frame.locator('.material-card').first.wait_for()
-    frame.locator('#materialType').select_option('pigments')
+    frame.locator('button[data-type=pigments][data-color=""]').click()
     assert frame.locator("body").evaluate("el=>el.scrollWidth<=el.clientWidth+2")
     snap("pigments")
     if not before:
-        frame.locator('#pigmentFamily').select_option(label='Синие')
+        frame.locator('button[data-color="Синие"]').click()
         assert frame.locator('.material-card').count()>1
         frame.locator('#q').fill("азурит")
         frame.locator('.material-card').filter(has_text="Азурит").first.wait_for()
         frame.locator('#clear').click()
         for w in [1024,780,390]:
             p.set_viewport_size(dict(width=w,height=700))
-            frame.locator('#materialType').select_option('pigments')
+            frame.locator('button[data-type=pigments][data-color=""]').click()
             snap('pigments-'+str(w))
             assert frame.locator('body').evaluate('el=>el.scrollWidth<=el.clientWidth+2'),w
         for w in [1440,1024,820,650,390]:

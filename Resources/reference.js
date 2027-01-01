@@ -1294,6 +1294,105 @@ let page=0,results=[];
 const perPage=16;
 function savedIndex(r){const k=keyOf(r);if(!searchable.has(k))searchable.set(k,normalize(saved.get(k)));return searchable.get(k)}
 // Catalog preferences contain display choices only. Data and filters stay in their original renderers.
+// The catalogue keeps the existing data pipeline, reader and identity of each item.
+const CatalogPane=(()=>{
+ const lib=$("#library"),host=$("#results"),rail=node("nav","","catalog-rail");
+ const toolbar=$("#q").parentElement,more=node("button","","btn small"),switcher=node("div","","catalog-switch");
+ const dialog=$("#reader"),split=matchMedia("(min-width:1040px)");
+ let active,previousKind,returnFocus,previous,expand=false;
+ rail.setAttribute("aria-label",say("Категории материалов","Material categories"));
+ lib.prepend(rail);toolbar.classList.add("catalog-query");more.id="filtersToggle";
+ toolbar.append(switcher,more);
+ function filters(on){
+  expand=on;lib.classList.toggle("expanded",on);more.setAttribute("aria-expanded",String(on));
+  const n=[...lib.querySelectorAll("#catalogTools:not([hidden]) select,#materialTools:not([hidden]) select,#treatmentTools:not([hidden]) select,#researchTools:not([hidden]) select")].filter(x=>!["materialType","pigmentFamily"].includes(x.id)&&x.selectedIndex>0).length;
+  more.textContent=say("Фильтры","Filters")+(n?" · "+n:"")+(on?" ▴":" ▾");
+ }
+ more.onclick=()=>filters(!expand);
+ const ui=StudioMaterialUI,all=ui.entries(studioMaterials.records);
+ const count=id=>all.filter(x=>x.category===id);
+ function choose(type,color=""){
+  $("#materialType").value=type;$("#pigmentFamily").value=color;
+  search();
+ }
+ function category(name,id,n,color="",sample=""){
+  const b=node("button","",color?"family":"");
+  b.dataset.type=id;b.dataset.color=color;
+  if(sample){const dot=node("span","","catalog-dot");dot.style.background=sample;b.append(dot)}
+  b.append(node("span",name),node("small",n+""));b.onclick=()=>choose(id,color);rail.append(b);
+ }
+ function mount(){
+  rail.append(node("strong",say("Каталог","Catalogue")));
+  category(say("Все материалы","All materials"),"",studioMaterials.records.length);
+  for(const item of ui.categories.filter(c=>!["analysis","technology"].includes(c.id))){
+   category(materialCategoryName(item.id),item.id,count(item.id).length);
+   if(item.id==="pigments")for(const [i,name] of palette.entries()){
+    category(name,item.id,count(item.id).filter(r=>pigmentGroup(r)===name).length,name,["#fafafa","#e2bf4c","#da7733","#b84039","#946cab","#406ac2","#418268","#865f46","#27262d"][i]);
+   }
+  }
+  rail.append(node("strong",say("Отдельные разделы","Related")));
+  for(const id of ["analysis","technology"])category(materialCategoryName(id),id,count(id).length);
+ }
+ function setup(kind,cfg,picker){
+  const material=kind==="materials",compact=["materials","research","micro","treatments","publications","shelf"].includes(kind);
+  if(previousKind!==kind){expand=false;previousKind=kind}
+  if(dialog.open&&dialog.classList.contains("docked"))dialog.close();
+  document.body.dataset.catalog=kind;lib.classList.toggle("compact",compact);
+  lib.classList.toggle("embedded",window!==parent&&platformName.startsWith("embedded"));
+  $("h1").textContent=material?say("Материалы","Materials"):$("#"+kind)?.textContent||say("Библиотека","Library");
+  switcher.replaceChildren();rail.hidden=!material;more.hidden=!compact;filters(expand);
+  if(!material)return;
+  if(!rail.childElementCount)mount();
+  const type=$("#materialType").value;
+  for(const b of rail.querySelectorAll("button")){
+   b.hidden=!!b.dataset.color&&type!=="pigments";
+   b.setAttribute("aria-pressed",String(type===b.dataset.type&&(!b.dataset.color||b.dataset.color===familySelect.value)));
+  }
+  if($("#materialType").value==="pigments"){
+   for(const [id,title] of [["list",say("Список","List")],["palette",say("Палитра","Palette")]]){
+    const b=node("button",title);b.setAttribute("aria-pressed",String(cfg.mode===id));b.onclick=()=>{picker.value=id;picker.onchange();switcher.querySelector('[aria-pressed=true]')?.focus()};switcher.append(b);
+   }
+  }
+ }
+ split.addEventListener("change",()=>{
+  if(dialog.open&&dialog.classList.contains("docked")&&!split.matches){
+   const scroll=$("#reading").scrollTop;dialog.close();dialog.classList.remove("docked");
+   dialog.showModal();$("#reading").scrollTop=scroll;
+  }
+ });
+ function closeFocus(){
+  if(!dialog.open&&returnFocus?.isConnected){returnFocus.focus({preventScroll:true});returnFocus=null}
+ }
+ dialog.addEventListener("close",()=>{if(!dialog.open){dialog.classList.remove("docked");closeFocus()}});
+ document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&dialog.open&&dialog.classList.contains("docked")&&!document.querySelector("dialog:modal")){e.preventDefault();dialog.close()}
+ });
+ function show(){
+  if(dialog.open)return;
+  const dock=split.matches&&active?.isConnected&&["materials","research","micro"].includes(modeKey);
+  dialog.classList.toggle("docked",!!dock);
+  if(dock){dialog.show();active.focus({preventScroll:true});active.scrollIntoView({block:"nearest"})}
+  else dialog.showModal();
+ }
+ function wire(row,title){
+  row.addEventListener("click",e=>{if(!e.target.closest("button,a,summary,label,input,select,details"))title.click()});
+  const activate=title.onclick;title.onclick=event=>{
+   previous?.removeAttribute("aria-current");previous=row;row.setAttribute("aria-current","true");
+   active=returnFocus=title;
+   try{return activate(event)}finally{active=null}
+  };
+  title.onkeydown=e=>{
+   if(!["ArrowUp","ArrowDown"].includes(e.key))return;
+   const items=[...host.querySelectorAll(".entry-title")].filter(b=>b.offsetHeight);
+   const next=items[items.indexOf(title)+(e.key==="ArrowDown"?1:-1)];
+   e.preventDefault();if(!next)return;
+   next.focus();next.scrollIntoView({block:"nearest"});
+   if(split.matches&&["materials","research","micro"].includes(modeKey))next.click();
+  };
+ }
+ return {setup,show,wire,toolbar};
+})();
+
 const layout=(()=>{
  const bar=node("div","","row density");
  $("#count").parentElement.before(bar);
@@ -1311,30 +1410,38 @@ const layout=(()=>{
   try{localStorage.setItem("studio.catalog.v1."+kind,JSON.stringify(cfg))}catch{}
  }
  function start(){
-  host=$("#results");groups.clear();bar.replaceChildren();
+  $("#diagnosticSearch")?.remove();host=$("#results");groups.clear();bar.replaceChildren();
   kind=modeKey;columns=fields[kind];const desk=kind==="pdfs"&&$("#pdfScope").value==="desk";bar.hidden=!columns;
   host.classList.remove("dense-list","dense-grid");
   if(bar.hidden){cfg={mode:"cards"};return}
   if(!prefs[kind]){
    try{prefs[kind]=JSON.parse(localStorage.getItem("studio.catalog.v1."+kind))}catch{}
   }
-  cfg=prefs[kind]||={mode:"cards",hide:[],group:false};
+  cfg=prefs[kind]||={mode:kind==="pdfs"?"cards":"list",hide:[],group:false};
+  if(kind!=="pdfs"&&cfg.mode==="cards"){cfg.mode="list";write()}
+  if(!Array.isArray(cfg.hide))cfg.hide=[];
+  if(kind==="materials"&&cfg.mode==="palette"&&$("#materialType").value!=="pigments"){
+   if(!host.dataset.initialized)$("#materialType").value="pigments";
+   else cfg={...cfg,mode:"list"};
+  }
+  if(kind==="materials")host.dataset.initialized="true";
   const picker=node("select","");picker.id="catalogMode";picker.setAttribute("aria-label","Представление");
-  for(const [id,name] of [["list","Компактный список"],["cards","Карточки"],["table","Таблица"],...kind==="materials"?[["palette","Цветовые образцы"]]:[]])picker.add(new Option(name,id));
+  for(const [id,name] of [["list","Компактный список"],...kind==="pdfs"?[["cards","Карточки"]]:[],["table","Таблица"],...kind==="materials"?[["palette","Цветовые образцы"]]:[]])picker.add(new Option(name,id));
   if(kind==="pdfs")try{localStorage.setItem("studio.pdf.layout",desk?"desk":"all")}catch{}
   if(kind==="pdfs")picker.add(new Option("Сводный каталог","desk"));
+  CatalogPane.setup(kind,cfg,picker);
   picker.value=desk?"desk":cfg.mode;
   picker.onchange=()=>{
    if(picker.value==="desk"){$("#pdfScope").value="desk";search();return}
    if(desk)$("#pdfScope").value="all";
-   cfg.mode=picker.value;write();search();
+   cfg.mode=picker.value;prefs[kind]=cfg;if(cfg.mode==="palette")$("#materialType").value="pigments";write();search();
   };
   if(desk){bar.append(picker);return}
   const grouped=node("input","");grouped.id="catalogGrouping";grouped.type="checkbox";grouped.checked=cfg.group;
   grouped.onchange=()=>{cfg.group=grouped.checked;write();search()};
   const l=node("label",kind==="materials"?" Категории и цвета":" Группировать");l.prepend(grouped);bar.append(picker,l);
   if(kind==="materials"){
-   const diag=node("button","Поиск по признакам","btn small");diag.id="diagnosticSearch";diag.onclick=()=>Diagnostics.find();bar.append(diag);
+   const diag=node("button","Поиск по признакам","btn small");diag.id="diagnosticSearch";diag.onclick=()=>Diagnostics.find();CatalogPane.toolbar.append(diag);
   }
   if(kind==="pdfs")$("#pdfView").hidden=true;
   if(cfg.mode==="table"){
@@ -1366,19 +1473,44 @@ const layout=(()=>{
    groups.set(key,container);
   }
   const target=groups.get(key);
-  if(kind==="materials"&&cfg.mode==="list")data=data.slice(0,4);
+  if(kind==="materials"&&cfg.mode==="list")data=[data[0],data[1],data[2],data[5]];
+  if(kind==="materials"&&cfg.mode==="table")data=data.slice(0,5);
+  if(["research","micro"].includes(kind)&&cfg.mode==="list")data=data.slice(0,3);
+  if(kind==="treatments"&&cfg.mode==="list")data=[data[0],data[3],data.slice(1,3).filter(Boolean).join(" · ")];
   if(cfg.mode==="cards"){target.append(card);return}
   const table=cfg.mode==="table",row=table?target.insertRow():node("div","","compact-entry"+(cfg.mode==="palette"?" sample-entry":""));
   const title=node("button",data[0],"entry-title");title.type="button";title.onclick=open||(()=>{
    const d=$("#reader");$("#reading").scrollTop=0;$("#readTitle").textContent=data[0];$("#reading").replaceChildren(card);d.showModal();
   });
+  CatalogPane.wire(row,title);
+  if(!table){
+   if(kind==="materials")row.classList.add("material-card");
+   if(["research","micro"].includes(kind))row.classList.add("research-method-card");
+   const action=card.matches("[data-treatment]")?card:card.querySelector("[data-treatment]");
+   if(action){title.dataset.treatment=action.dataset.treatment;title.classList.add("treatment-card");row.classList.add("protocol-card")}
+  }
   data.forEach((v,i)=>{
    if(table&&cfg.hide.includes(i)||!table&&cfg.mode==="palette"&&i>1||!table&&i&&!v)return;
    const cell=table?row.insertCell():node("span","","col-"+i);
    if(!i){cell.append(title);if(extra)cell.append(extra)}
+   else if(!table&&kind==="materials"&&i===3){cell.title=say("Источников","Sources");cell.append(v)}
    else cell.append(v||"—");
    if(!table)row.append(cell);
   });
+  if(kind==="materials"){
+   const status=card.querySelector(".science-status");
+   if(status){status.classList.add("catalog-state");status.setAttribute("aria-label",status.textContent);title.after(status)}
+  }
+  if(!table&&["publications","shelf"].includes(kind)){
+   const links=card.lastElementChild,read=links.querySelector(".primary");
+   if(read){
+    const show=title.onclick;title.onclick=()=>{previous?.removeAttribute("aria-current");previous=row;row.setAttribute("aria-current","true");read.click()};
+    const details=node("button",say("Сведения","Details"),"btn small");details.onclick=show;links.append(details);
+   }else title.onclick=()=>{ $("#readTitle").textContent=data[0];$("#reading").replaceChildren(card);$("#reader").showModal() };
+   const excerpt=card.querySelector("mark")?.parentElement;
+   if(excerpt)row.append(excerpt);
+   row.append(links);
+  }
   if(!table)target.append(row);
  }
  return {start,add,get mode(){return cfg?.mode||"cards"}};
@@ -1410,7 +1542,7 @@ const Diagnostics=(()=>{
  function button(label,fn){const b=node("button",label,"btn small");b.type="button";b.onclick=fn;return b}
  function show(title){
   const d=$("#reader"),body=$("#reading");body.replaceChildren();$("#readTitle").textContent=title;
-  if(!d.open)d.showModal();body.scrollTop=0;return body;
+  CatalogPane.show();body.scrollTop=0;return body;
  }
  function original(body,n){
   const p=STUDIO_OPEN_PDF_CATALOG.find(x=>x.sourceUrl===E.book&&Number(x.year)===2022&&x.pageCount===46);
@@ -1447,9 +1579,11 @@ const Diagnostics=(()=>{
  function methods(body,r){
   const p=E.profiles[r.id],tests=E.tests.filter(t=>t.ids.includes(r.id));
   const box=node("section","","observations");body.append(box);
-  box.append(node("h3","Диагностика · предварительные признаки без экспертной проверки"));
+  box.append(node("h3","Диагностика"),node("small","Наблюдения без экспертного заключения","sub"));
   if(p){
-   methodSection(box,p.page?"Частицы · поляризационный микроскоп":"Диагностический ориентир",p.micro);
+   if(p.form)methodSection(box,"Морфология частиц",p.form);
+   const optic=p.page?disclosure(box,"Микроскопия · поляризованный свет"):box;
+   if(p.micro&&!r.claims.some(c=>c.conflicts.length&&c.text===p.micro))optic.append(node("p",p.micro));
    if(r.microchemical){
     const chem=disclosure(box,"Микрохимические признаки · отделённая проба");
     chem.append(node("p",r.microchemical.text));evidenceLink(chem,r.microchemical.locator);
@@ -1465,13 +1599,17 @@ const Diagnostics=(()=>{
     for(const c of r.plates){slides.append(node("p",c.text));evidenceLink(slides,c.locator)}
    }
    if(p.impurity)methodSection(box,"Возможные примеси",p.impurity);
-   methodSection(box,p.elements?"Элементные ориентиры":"Дифференциальная проверка",[p.elements,p.check].filter(Boolean).join(" · "));
+   if(p.elements)disclosure(box,"Приборные исследования").append(node("p",p.elements+" · "+p.check));
+   else if(p.check)box.append(node("p",p.check));
    evidenceLink(box,p.locator);
-   for(const c of r.claims)for(const issue of c.conflicts)box.append(node("p",issue.text,"negative"));
+   for(const c of r.claims)for(const issue of c.conflicts){
+    box.prepend(node("h3","Расхождение источников","negative"),node("p",c.text),node("p",issue.text,"negative"));
+    evidenceLink(box,issue.locator,true);
+   }
    const c=E.constants[r.id];
    if(c){
-    methodSection(box,"Оптические константы минеральной фазы",c[1]+" Приведены справочные данные минерала. Они не заменяют измерения препарата с учётом среды, ориентации и длины волны.");
-    scienceLink(box,{title:"Webmineral · "+c[0]+" · Optical Data",url:"https://www.webmineral.com/data/"+c[0]+".shtml"});
+    methodSection(optic,"Оптические константы минеральной фазы",c[1]+" Приведены справочные данные минерала. Они не заменяют измерения препарата с учётом среды, ориентации и длины волны.");
+    scienceLink(optic,{title:"Webmineral · "+c[0]+" · Optical Data",url:"https://www.webmineral.com/data/"+c[0]+".shtml"});
    }
   }
   if(r.id==="cotton-canvas"){
@@ -1481,10 +1619,10 @@ const Diagnostics=(()=>{
    scienceLink(box,{url:"https://creativecommons.org/licenses/by/3.0/",title:"Условия лицензии"});
   }
   if(tests.length){
-   box.append(node("h3",tests.every(t=>t.id==="torsion")?"Физическая проба волокна":"Микрохимия · только отделённая проба"));
-   for(const t of tests){box.append(button(t.name,()=>follow(()=>openTest(t))),node("p",t.signal+" "+t.limit));scienceLink(box,{title:t.source,url:t.url})}
+   const reactions=disclosure(box,tests.every(t=>t.id==="torsion")?"Физическая проба волокна":"Микрохимия · только отделённая проба");
+   for(const t of tests){reactions.append(button(t.name,()=>follow(()=>openTest(t))),node("p",t.signal+" "+t.limit));scienceLink(reactions,{title:t.source,url:t.url})}
   }
-  if(r.methods)methodSection(box,"Методы из справочника",r.methods);
+
   const g=disclosure(box,"План исследования · семь групп");
   g.append(node("p","Общие возможности оборудования. Применимость к данному материалу и допустимость отбора оцениваются отдельно."));
   for(const [title,sample,text,id] of E.groups){
@@ -1499,7 +1637,7 @@ const Diagnostics=(()=>{
   if(r.id==="indigo")box.append(node("p","Неприменимо · прямая идентификация индиго по РФА. Писарева, с. 42–43."));
   if(r.id==="smalt"){
    box.append(button("Микрошлифы · рис. 3–4, с. 6",()=>Reader.source("10.3390/arts10020025",6)));
-   methodSection(box,"Микрофотографии LADiPA-COLMICH","Рис. 3 и 4. Оптика ×20, шкала 100 мкм. СЭМ ×200 и ×350, шкалы 100 и 50 мкм соответственно. Это примеры конкретных слоёв двух картин Вильяльпандо. Режим освещения оптических кадров в подписях не указан.");
+   methodSection(disclosure(box,"Микрофотографии · условия съёмки"),"Микрофотографии LADiPA-COLMICH","Рис. 3 и 4. Оптика ×20, шкала 100 мкм. СЭМ ×200 и ×350, шкалы 100 и 50 мкм соответственно. Это примеры конкретных слоёв двух картин Вильяльпандо. Режим освещения оптических кадров в подписях не указан.");
   }
   if(r.id==="smalt")scienceLink(box,{title:"Смальта · микрошлиф El Triunfo de la Iglesia, оптика ×20 и СЭМ ×200 · Arts 2021, 10(2), 25",url:"https://doi.org/10.3390/arts10020025"});
   box.append(document.createElement("br"),button("Сравнить по признакам",()=>follow(find)));
@@ -1589,7 +1727,7 @@ function search(){
   const holder=$(".suggestions");holder.replaceChildren();
   for(const value of suggestions){const b=node("button",value);b.onclick=()=>{$("#q").value=value;search()};holder.append(b)}
  }else if(!rawQuery){const holder=$(".suggestions");holder.replaceChildren();for(const pair of [["Осетровый клей","Sturgeon glue"],["Левкас","Gesso"],["Дублирование","Lining"],["Темпера","Tempera"],["Лак","Varnish"],["Кракелюр","Craquelure"]]){const b=node("button",say(...pair));b.onclick=()=>{clearFilters();$("#q").value=b.textContent;search()};holder.append(b)}}
- $("#foot").hidden=modeKey==="pdfs";
+ $("#foot").hidden=["pdfs","materials","micro","research","treatments"].includes(modeKey);
  if(modeKey==="pdfs"){$("#page").textContent="";renderPdfLibrary();return}
  pdfRenderToken++;$("#results").classList.remove("pdf-compact","pdf-visual");
  if(modeKey==="micro"){Diagnostics.list(rawQuery);return}
@@ -1640,13 +1778,41 @@ function evidenceLink(box,loc,withTitle=false){
  box.append(row);
  return local;
 }
+function publicationGroups(r){
+ const result=new Map();
+ function add(loc,key,why){
+  const id=loc?.sha256||loc?.web||key;
+  if(!id)return;
+  if(!result.has(id))result.set(id,{key,refs:new Map()});
+  const group=result.get(id),address=loc?StudioScienceReview.describe(loc):why;
+  if(!group.refs.has(address))group.refs.set(address,{loc,why});
+ }
+ for(const claim of r.claims||[]){
+  add(claim.locator,claim.locator.key,claim.checked?"Сверенный тезис":"Проверка открыта");
+  for(const loc of claim.independent)add(loc,loc.key,"Независимый источник");
+  for(const item of claim.conflicts)add(item.locator,item.locator.key,"Расхождение");
+ }
+ for(const b of r.bibliography||[])add(b.evidence?.target,b.key,b.evidence?.target?(b.evidence.direct?"Связь с тезисом":"Контекст"):"Нет точного указателя");
+ return result;
+}
+function publicationsFor(body,r){
+ const groups=publicationGroups(r),panel=disclosure(body,"Литература · "+groups.size);
+ panel.classList.add("references");
+ for(const {key,refs} of groups.values()){
+  const work=node("section","");scienceLink(work,studioMaterials.sources[key]);
+  for(const {loc,why} of refs.values()){
+   work.append(node("small",why,"sub"));if(loc)evidenceLink(work,loc);
+  }
+  panel.append(work);
+ }
+}
 function reviewBasis(box,r){
  if(!r.claims?.length)return;
  const detail=disclosure(box,"Основания сверки · "+r.claims.length);
  detail.append(node("p","Сверка относится только к перечисленным наблюдениям. Экспертное заключение не зарегистрировано.","sub"));
  for(const c of r.claims){
   detail.append(node("strong",c.text));
-  const local=evidenceLink(detail,c.locator,true);
+  const local=evidenceLink(detail,c.locator,!r.bibliography);
   detail.append(node("p",[
    c.bibliography?"Библиография сверена с изданием":"Библиография требует сверки",
    local?"Полный текст в библиотеке":"Наличие локальной копии не подтверждено",
@@ -1654,9 +1820,9 @@ function reviewBasis(box,r){
    c.independent.length?"Есть второе независимое основание":"Независимое подтверждение не зафиксировано",
    c.conflicts.length?"Есть расхождение":"Систематическая проверка противоречий не завершена"
   ].join(" · "),"sub"));
-  for(const other of c.independent)evidenceLink(detail,other,true);
+  for(const other of c.independent)evidenceLink(detail,other,!r.bibliography);
   for(const issue of c.conflicts){
-   detail.append(node("p",issue.text,"negative"));evidenceLink(detail,issue.locator,true);
+   detail.append(node("p",issue.text,"negative"));evidenceLink(detail,issue.locator,!r.bibliography);
   }
  }
 }
@@ -1690,7 +1856,10 @@ function openMaterial(rec){
  const dialog=$("#reader"),body=$("#reading");$("#readTitle").textContent=rec.name;body.replaceChildren();
  const fields=[[say("Краткое описание","Summary"),rec.summary],[say("Химический состав / строение","Composition / structure"),rec.formula],[say("История и применение","History and use"),rec.origin],[say("Хронология","Chronology"),rec.period],[say("Датирующее значение","Dating significance"),rec.dating],[say("Ограничения","Limitations"),rec.limits],[say("Примечание","Notes"),rec.notes]];
  const grid=node("div","","material-detail-grid");
- if(rec.pigmentColor){const section=document.createElement("section"),h=node("h3",say("Ориентировочный цвет","Approximate colour")),p=node("p",rec.pigmentColor.label+" — "+rec.pigmentColor.note),sw=node("span","","material-swatch");sw.style.backgroundColor=rec.pigmentColor.cssName;sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+rec.pigmentColor.label);section.append(h,sw,p);grid.append(section)}
+ body.append(scienceBadge(rec));
+ if(rec.aliases?.length)body.append(node("p",rec.aliases.join(" · "),"sub"));
+ const chronology=disclosure(body,say("История и датировка","History and dating"));
+ if(rec.pigmentColor){const section=document.createElement("section"),h=node("h3",say("Ориентировочный цвет","Approximate colour")),p=node("p",rec.pigmentColor.label+" — "+rec.pigmentColor.note),sw=node("span","","material-swatch");sw.style.backgroundColor=rec.pigmentColor.cssName;sw.setAttribute("role","img");sw.setAttribute("aria-label",say("Ориентировочный цвет: ","Approximate colour: ")+rec.pigmentColor.label);section.append(h,sw,p);chronology.append(section)}
  if(rec.chronology){
   const c=rec.chronology;
   const labels=[["discovery","Первое получение"],["industry","Промышленное производство"],["firstArt","Первое применение в искусстве"],["europe","Европа"],["russia","Россия"]];
@@ -1700,18 +1869,21 @@ function openMaterial(rec){
  const seen=new Set();
  for(const [title,value] of fields){
   if(!value||seen.has(normalize(value))||/^(?:нет (данных|отдельного)|не (установлен|извест|указан|определ)|сведений нет|требует уточнения)/i.test(value))continue;
-  seen.add(normalize(value));const section=document.createElement("section");section.append(node("h3",title),node("p",value));grid.append(section)}
+  seen.add(normalize(value));const section=document.createElement("section");section.append(node("h3",title),node("p",value));([rec.summary,rec.formula,rec.limits,rec.latinName].includes(value)?grid:chronology).append(section)}
  body.append(grid);
+ if(rec.methods)methodSection(body,"Методы и оборудование",rec.methods);
  Diagnostics.methods(body,rec);
+ if(chronology.childElementCount>1)body.append(chronology);else chronology.remove();
  protocolLinks(body,protocols.methods.filter(r=>r.materials.some(k=>resolveMaterial(k)?.id===rec.id)));
- body.prepend(scienceBadge(rec));reviewBasis(body,rec);
+ if(rec.claims?.length)publicationsFor(body,rec);
+ reviewBasis(body,rec);
  if(rec.technologyBase){
   const base=rec.technologyBase;
-  body.append(button("Основания по материалу · "+base.name,()=>openMaterial(base)));
+  const open=node("button","Основания по материалу · "+base.name,"btn small");open.onclick=()=>openMaterial(base);body.append(open);
  }
- const cites=rec.claims?disclosure(body,say("Библиография","Bibliography")):body;
+ const cites=body;
  const keys=rec.bibliography||(rec.analysisName?[]:[{key:rec.source}]);
- for(const item of keys){
+ for(const item of rec.claims?.length?[]:keys){
   const ev=item.evidence;
   scienceLink(cites,studioMaterials.sources[item.key],ev?ev.reason:item.locator);
   if(ev?.target)evidenceLink(cites,ev.target);
@@ -1727,7 +1899,7 @@ function openMaterial(rec){
   for(const key of rec.priorSources)scienceLink(extra,studioMaterials.sources[key]);
   body.append(extra);
  }
- if(!dialog.open)dialog.showModal();dialog.scrollTop=0;body.scrollTop=0;
+ CatalogPane.show();dialog.scrollTop=0;body.scrollTop=0;
 }
 const treatments=window.StudioTreatments;
 for(const [id,caption,values] of [
@@ -1763,7 +1935,7 @@ for(const [id,title,get] of protocolFilters){
  s.onchange=search;advanced.append(s);
 }
 const compareProtocols=node("button","Сопоставить","btn small"),resetProtocols=node("button","Сбросить выбор","btn small");
-$("#treatmentTools").append(compareProtocols,resetProtocols);
+const compareBar=node("div","","compare-bar row");compareBar.append(compareProtocols,resetProtocols);$("#treatmentTools").after(compareBar);
 function refreshSelection(){
  compareProtocols.disabled=selectedProtocols.size<2;
  compareProtocols.textContent="Сопоставить · "+selectedProtocols.size;
@@ -1968,7 +2140,7 @@ function openResearchMethod(r){
  reviewBasis(body,r);
  body.append(node("h3",say("Научные источники","Scientific sources")));
  for(const key of r.sources)scienceLink(body,window.STUDIO_RESEARCH_SOURCES[key]);
- dialog.showModal();dialog.scrollTop=0;
+ CatalogPane.show();dialog.scrollTop=0;
 }
 $("#methodGroup").onchange=search;
 function reviewMatches(r,value){
@@ -1996,7 +2168,8 @@ $("#pigmentNote").textContent=say("Цвет на экране ориентиро
 function renderMaterials(){
  const out=$("#results");out.replaceChildren();$("#clip").hidden=true;$("#outside").hidden=true;$("#msg").textContent="";$("#page").textContent="";$("#prev").disabled=true;$("#next").disabled=true;
  const rawQuery=$("#q").value.trim(),query=normalize(rawQuery),category=$("#materialType").value,sort=$("#materialSort").value,records=window.studioMaterials?.records||[];
- let list=window.StudioMaterialUI?.entries(records,category)||records;
+ let list=window.StudioMaterialUI.entries(records,category);
+ if(!category)list=list.filter(r=>!r.analysisName&&!r.technologyBase);
  const pigments=category==="pigments";
  familySelect.hidden=!pigments;
  if(!pigments)familySelect.value="";
@@ -2009,8 +2182,8 @@ function renderMaterials(){
  $("#pigmentNote").hidden=!list.some(r=>r.pigmentColor);
  if(layout.mode==="palette")list=list.filter(r=>r.pigmentColor);
  if(pigments)list.sort((a,b)=>palette.indexOf(pigmentGroup(a))-palette.indexOf(pigmentGroup(b)));
- if(category)$("#count").textContent=materialCategoryName(category)+" · "+list.length;
- else $("#count").textContent=say("Материалов: ","Materials: ")+records.length+" · "+say("карточек показано: ","cards shown: ")+list.length+say(" (включая методы и технологии)"," (including methods and technologies)");
+ if(category)$("#count").textContent=[materialCategoryName(category),familySelect.value,list.length].filter(x=>x!=="").join(" · ");
+ else $("#count").textContent=say("Материалы · ","Materials · ")+list.length+" / "+records.length;
  if(!list.length)out.append(node("p",say("По этому запросу ничего не найдено.","No entries match this search.")));
  let previous="";
  for(const r of list){
@@ -2026,7 +2199,7 @@ function renderMaterials(){
   const properties=[r.formula,r.period].filter(Boolean).join(" · ");if(properties)card.append(node("p",properties,"material-property"));
   card.append(scienceBadge(r));
   card.setAttribute("tabindex","0");card.setAttribute("role","button");card.setAttribute("aria-label",say("Открыть подробности: ","Open details: ")+r.name);
-  card.addEventListener("click",()=>openMaterial(r));card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMaterial(r)}});layout.add(card,[r.name,head.querySelector(".material-swatch")?.cloneNode(true),r.formula,categoryLabel.textContent,r.period],r.pigmentColor?pigmentGroup(r):categoryLabel.textContent,()=>openMaterial(r));
+  card.addEventListener("click",()=>openMaterial(r));card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMaterial(r)}});layout.add(card,[r.name,head.querySelector(".material-swatch")?.cloneNode(true),r.formula||r.latinName||r.summary,categoryLabel.textContent,r.period,String(publicationGroups(r).size||"—")],r.pigmentColor?pigmentGroup(r):categoryLabel.textContent,()=>openMaterial(r));
  }
 }
 
