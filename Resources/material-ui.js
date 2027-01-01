@@ -52,13 +52,15 @@
   return analysis.map(([id,ru,en,rx,summary])=>{
    const support=records.filter(r=>rx.test(String(r.methods||"")));
    if(!support.length)return null;
-   return {id:"analysis-"+id.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:ru,latinName:"",group:en,category:"analysis",summary,formula:"Метод исследования",origin:summary,period:"Метод не датирует объект сам по себе.",dating:"Результат оценивают в контексте слоёв и других данных.",methods:support.slice(0,8).map(r=>r.name).join(" · "),limits:"Метод применим только в пределах своей чувствительности и не заменяет контекстное исследование.",notes:support.length+" материальных карточек упоминают этот метод.",dateOrder:0,source:support[0].source,support,analysisName:id};
+   return {id:"analysis-"+id.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:ru,latinName:"",group:en,category:"analysis",summary,formula:"Метод исследования",origin:summary,period:"Метод не датирует объект сам по себе.",dating:"Результат оценивают в контексте слоёв и других данных.",methods:support.slice(0,8).map(r=>r.name).join(" · "),limits:"Метод применим только в пределах своей чувствительности и не заменяет контекстное исследование.",notes:support.length+" материальных карточек упоминают этот метод.",dateOrder:null,source:support[0].source,support,analysisName:id};
   }).filter(Boolean);
  }
  function technologyEntries(records){
   return technologies.map(([id,ru,en,baseId,summary])=>{
    const base=records.find(r=>r.id===baseId);if(!base)return null;
-   return {...base,id:"technology-"+id,name:ru,category:"technology",technologyBase:base,summary,group:"Историческая технология",origin:base.origin,notes:base.notes};
+   // Evidence about the base material is accessible through its own card.
+   const {claims,bibliography,verification,auditScope,reviewHistory,review,plates,microchemical,powderPlate,...fields}=base;
+   return {...fields,verification:"Не проверено",auditScope:"Подтверждение свойств материала не распространяется на историческую технологию.",bibliography:[],id:"technology-"+id,name:ru,category:"technology",technologyBase:base,summary,group:"Историческая технология",origin:base.origin,notes:base.notes};
   }).filter(Boolean);
  }
  function entries(records,category=""){

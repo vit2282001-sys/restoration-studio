@@ -11,14 +11,15 @@ module.exports=async function domesticPDF(resources,id){
  }
  const rows=JSON.parse(fs.readFileSync(path.join(resources,'domestic.json'),'utf8'));
  const item=rows.find(p=>p.id===id);
- if(!item||!/^https:\/\/www\.eurasia-art\.ru\/art\/ru\/article\/download\/\d+\/\d+$/.test(item.publisherPdfUrl)||item.size>12000000)
+ const verifiedIssue=id==='ru-900020'&&item?.publisherPdfUrl==='https://www.eurasia-art.ru/art/ru/issue/download/20/18';
+ if(!item||(!verifiedIssue&&!/^https:\/\/www\.eurasia-art\.ru\/art\/ru\/article\/download\/\d+\/\d+$/.test(item.publisherPdfUrl))||item.size>(verifiedIssue?28000000:12000000))
   throw Error('Нет в проверенном каталоге');
- const bytes=await boundedDownload(item.publisherPdfUrl,item.size);
+ const bytes=await boundedDownload(item.publisherPdfUrl,item.size,verifiedIssue);
  if(crypto.createHash('sha256').update(bytes).digest('hex')!==item.sha256)throw Error('SHA-256 не совпадает');
  return bytes;
 };
-async function boundedDownload(url,limit){
- const res=await fetch(url,{signal:AbortSignal.timeout(url.endsWith(".pdf")?120000:45000),redirect:'error',credentials:'omit'});
+async function boundedDownload(url,limit,longDownload=false){
+ const res=await fetch(url,{signal:AbortSignal.timeout((longDownload||url.endsWith(".pdf"))?120000:45000),redirect:'error',credentials:'omit'});
  if(!res.ok)throw Error('HTTP '+res.status);
  let total=0;const chunks=[];
  for await(const part of res.body){

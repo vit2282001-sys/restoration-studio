@@ -12,4 +12,4 @@ assert.match(app,/reference\.html#.*\+section/);
 assert.match(ref,/function renderResearchMethods\(/);assert.match(ref,/function openResearchMethod\(/);assert.match(ref,/data-id|methodGroup/);
 assert.match(html,/research-methods\.js/);assert.match(html,/id="research"/);
 assert.doesNotMatch(swift,/final class ArticleReader/);assert.ok(swift.includes("NSApp.windows.filter(\\.isVisible)"),"same-window smoke test counts only visible user-facing windows");
-console.log("Research methods: institutional sources, 22 structured records and same-window navigation passed");
+console.log("Research methods: institutional sources, 29 structured records and same-window navigation passed");

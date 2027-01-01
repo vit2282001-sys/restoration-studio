@@ -6,7 +6,7 @@ import hashlib, os, shutil, subprocess, time, zipfile
 from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parents[1]
-output = root / 'build' / 'qa-260'
+output = root / 'build' / 'qa-270'
 output.mkdir(exist_ok=True, parents=True)
 live = os.getenv('STUDIO_LIVE') == '1'
 sample = 'Проведена Raman-спектроскопия киновари.'
@@ -113,19 +113,23 @@ def test(tmp, pw):
         print('Live review',p.inner_text('#ri-network'),flush=True)
     nav('library')
     f = p.frame_locator('#referenceFrame')
+    expect(f.locator('.d-row').first).to_be_visible()
+    f.locator('#pdfScope').select_option('all')
     expect(f.locator('.pdf-card')).to_have_count(22)
     f.locator('#pdfScope').select_option('ru')
     expect(f.locator('.pdf-card')).to_have_count(16)
     wait_for(lambda: f.locator('.pdf-cover img').first.evaluate('x=>x.naturalHeight>0'))
     shot('06-library')
-    f.locator('#pdfView').select_option('compact')
+    f.locator('#catalogMode').select_option('list')
+    expect(f.locator('.compact-entry')).to_have_count(16)
     expect(f.locator('.pdf-cover')).to_have_count(0)
     shot('07-list')
+    f.locator('#catalogMode').select_option('cards')
     f.locator('#pdfScope').select_option('saved')
     expect(f.locator('.pdf-card')).to_have_count(1)
     f.locator('#pdfScope').select_option('all')
     f.locator('#domesticDownload').click()
-    expect(f.locator('.open-candidate')).to_have_count(5)
+    expect(f.locator('.open-candidate')).to_have_count(p.evaluate('STUDIO_DOMESTIC.length'))
     shot('08-downloads')
     if live:
         frame = next(frame for frame in p.frames if 'reference.html' in frame.url)
@@ -157,6 +161,7 @@ def test(tmp, pw):
     assert not p.is_checked('#ri-auto')
     if live:
         nav('library')
+        p.frame_locator('#referenceFrame').locator('#pdfScope').select_option('all')
         expect(p.frame_locator('#referenceFrame').locator('.pdf-card')).to_have_count(23)
     # Exercise upgrade and daily scheduling in this temporary profile only.
     p.goto(url+'reference.html')
@@ -202,11 +207,39 @@ def test(tmp, pw):
            state.history.old.lastPage===3 && state.bookmarks.old[0].page===2;
     }""")
     print("Missed check, same-day restart, clear profile, remove index, preserved PDF/history/bookmarks OK")
-    p.goto((root/'Restoration-Reference-2.6.0-Windows.html').as_uri())
+    p.goto((root/'Restoration-Reference-2.7.0-Windows.html').as_uri())
     p.click('#pdfs')
+    p.wait_for_selector('.d-row')
+    p.select_option('#pdfScope','all')
     p.wait_for_selector('.pdf-card')
     wait_for(lambda:p.locator('.pdf-cover img').first.evaluate('x=>x.naturalHeight>0'))
     print('Restart and standalone OK',errors,flush=True)
+    p.click('#materials')
+    p.click('#filtersToggle')
+    p.select_option('#materialStatus','Проверено по источникам')
+    p.fill('#q','Фунори')
+    expect(p.locator('.material-card')).to_have_count(0)
+    p.select_option('#materialStatus','Частично подтверждено')
+    expect(p.locator('.material-card').first).to_be_visible()
+    p.locator('.material-card').first.click()
+    expect(p.locator('#reading')).to_contain_text('Gloiopeltis')
+    expect(p.locator('#reading')).to_contain_text('Swider')
+    expect(p.locator('#reading')).to_contain_text('Основания сверки')
+    expect(p.locator('#reading')).to_contain_text('PDF 24')
+    shot('12-material')
+    p.click('#dismiss')
+    p.select_option('#materialStatus','')
+    p.fill('#q','prussian-blue-detail')
+    expect(p.locator('.material-card')).to_have_count(1)
+    p.click('.material-card')
+    expect(p.locator('#readTitle')).to_contain_text('Берлинская')
+    p.click('#dismiss')
+    p.click('#research')
+    p.fill('#q','Дендрохронология')
+    expect(p.locator('.research-method-card')).to_have_count(1)
+    p.click('.research-method-card')
+    expect(p.locator('#reading')).to_contain_text('Dendrochronology')
+    shot('11-validation')
     ctx.close()
     assert not errors,errors
 

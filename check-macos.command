@@ -10,4 +10,6 @@ xcrun clang++ -std=c++17 -O2 -fmodules-cache-path="$tmp/clang-cache" App/WordBin
 xcrun swiftc -module-cache-path "$tmp/swift-cache" -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" App/SourceImporter.swift Tests/native-test.swift -o "$tmp/native-test"
 echo "Проверка большого DOCX, полноты текста, UTF-8, привязки файла и RTF…"
 "$tmp/native-test"
+xcrun swiftc -module-cache-path "$tmp/swift-cache" -swift-version 5 App/SourceImporter.swift App/ProfileFiles.swift Tests/profile-files.swift -o "$tmp/profile-test"
+"$tmp/profile-test"
 echo "Нативные тесты прошли. Для проверки Word откройте паспорт в приложении."

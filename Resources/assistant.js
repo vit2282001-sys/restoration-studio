@@ -40,13 +40,13 @@ function transcript(context=false,draft=false){
 }
 function openLog(){
  const dlg=$("#modal"),s=session();
- $("#modalBody").innerHTML='<h3>'+say("Журнал для передачи","Share transcript")+'</h3><p>'+
+ $("#modalBody").innerHTML='<h3>'+say("Журнал для передачи","Share transcript")+'</h3><div class="modal-scroll"><p>'+
  say("Проверьте цитаты, имена и номера. Удалите лишнее перед копированием. Приложение ничего не отправляет.",
  "Review quotes, names and IDs. Remove private details before copying. Nothing is sent automatically.")+'</p>'+
  '<textarea id="logText" spellcheck="false" style="width:100%;height:32vh" aria-label="Log">'+esc(transcript())+'</textarea>'+
  '<div class="flex">'+(s.draft.trim()?button(say("Добавить запрос","Append draft"),"appendDraft","btn small"):"")+
  (localContext()?button(say("Добавить контекст","Append context"),"appendContext","btn small"):"")+'</div>'+
- '<div id="logStatus" role="status" class="note"></div><div class="modal-actions">'+button(L("Закрыть"),"closeLog")+
+ '<div id="logStatus" role="status" class="note"></div></div><div class="modal-actions">'+button(L("Закрыть"),"closeLog")+
  button(L("Сохранить TXT"),"saveLog")+button(say("Скопировать лог","Copy log"),"copyLog","btn primary")+'</div>';
  $("#modalForm").onsubmit=e=>e.preventDefault();
  dlg.showModal();$("#logText").focus();
@@ -87,7 +87,8 @@ function assistant(){
  (archiveFor(d)?'<p class="notice">' +(page.part?say("Часть ","Part ")+(page.part.index+1):say("Только начало. Другую часть выберите в «Источнике».","Beginning only. Choose another part in Source."))+'</p>':"")+
  (s.useText&&page.count>1?'<div class="flex">'+b("←","prevPage")+say("Фрагмент ","Excerpt ")+(s.page+1)+" / "+page.count+b("→","nextPage")+'</div>':"")+
  '<details><summary>'+say("Проверить контекст","Review context")+'</summary><pre class="prompt-preview">'+esc(localContext())+'</pre></details>':"")+'</section>'+
- '<section class="panel"><h3>'+say("Справочник реставратора","Conservation glossary")+'</h3><p>'+deskCards.length+say(" тем · "," topics · ")+Object.keys(deskRefs).length+say(" источников"," sources")+'</p>'+b(say("Темы и источники","Topics and sources"),"browseDesk","btn secondary")+'<div style="margin-top:12px">'+deskCards.map(([name,,note,id])=>'<details style="margin:8px 0"><summary style="cursor:pointer">'+esc(name)+'</summary><p>'+esc(note)+'</p><small style="overflow-wrap:anywhere">'+esc(deskRefs[id].join(" · "))+'</small></details>').join("")+'</div></section></aside></div>';
+ '<details class="panel"><summary>'+say("Словарь и источники","Glossary and sources")+'</summary>'+b(say("Открыть указатель","Open index"),"browseDesk","btn secondary")+'</details></aside></div>';
+
 }
 async function assistantAction(a,el){
  if(a==="openLog")return openLog();
@@ -239,6 +240,7 @@ function deskRead(s,text){
    const sample="Строка "+s.line+" · «"+excerpt+"»"+(change?" → «"+change+"»":"");
    if(!g.examples.includes(sample))g.examples.push(sample);
   }
+  for(const tip of window.StudioReview?.compact(line)||[])add(tip.code,categories[2],tip.kind,tip.reason,tip.start,tip.quote.length);
   for(const sentence of line.matchAll(/[^.!?;]+/gu)){
    const t=sentence[0].split(" — ").at(-1).trim();
    if(!t||!s.section)continue;

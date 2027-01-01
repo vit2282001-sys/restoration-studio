@@ -28,7 +28,8 @@
       "doi": "10.3390/heritage2020099",
       "lastChecked": "2026-12-20",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/open-pdf-copper-greens-2019.jpg"
+      "preview": "open-pdfs/previews/open-pdf-copper-greens-2019.jpg",
+      "printedPages": "1614–1629"
     },
     {
       "id": "open-pdf-boznanska-palette-2023",
@@ -57,7 +58,8 @@
       "doi": "10.3390/heritage6020078",
       "lastChecked": "2026-12-20",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/open-pdf-boznanska-palette-2023.jpg"
+      "preview": "open-pdfs/previews/open-pdf-boznanska-palette-2023.jpg",
+      "printedPages": "1429–1443"
     },
     {
       "id": "open-pdf-apulian-pigments-2023",
@@ -86,13 +88,14 @@
       "doi": "10.3390/heritage6020084",
       "lastChecked": "2026-12-20",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/open-pdf-apulian-pigments-2023.jpg"
+      "preview": "open-pdfs/previews/open-pdf-apulian-pigments-2023.jpg",
+      "printedPages": "1567–1593"
     },
     {
       "id": "open-pdf-clerici-2023-xray-pigment-discoloration",
       "filename": "clerici-et-al-2023-pigment-discoloration.pdf",
       "title": "Multi-Scale X-ray Imaging of the Pigment Discoloration Processes Triggered by Chlorine Compounds in the Upper Basilica of Saint Francis of Assisi",
-      "author": "Ermanno Arvanovich Clerici; Steven de Meyer; Frederik Vanmeert; Stijn Legrand; Letizia Monico; Costanza Miliani; Koen Janssens",
+      "author": "Ermanno Avranovich Clerici; Steven de Meyer; Frederik Vanmeert; Stijn Legrand; Letizia Monico; Costanza Miliani; Koen Janssens",
       "year": 2023,
       "publisher": "Molecules 28(16), MDPI, article 6106",
       "category": "Пигменты · повреждение стенописи · synchrotron X-ray / XRF / XRD",
@@ -142,7 +145,8 @@
       "doi": "10.3390/heritage7040102",
       "lastChecked": "2026-12-20",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/open-pdf-gueli-2024-red-pigment-identification.jpg"
+      "preview": "open-pdfs/previews/open-pdf-gueli-2024-red-pigment-identification.jpg",
+      "printedPages": "2161–2175"
     },
     {
       "id": "open-pdf-innocenti-2024-historical-pigment-raman-library",
@@ -174,34 +178,33 @@
     },
     {
       "id": "ru-nt65-016",
-      "title": "Развитие методов реставрации шпалер в странах Западной Европы и США в XIX – первой половине XX века",
-      "author": "И.В. Бородин",
+      "title": "Современные приемы показа древних сооружений Рима",
+      "author": "Д. А. Шатилов",
       "year": 2023,
       "language": "ru",
-      "doi": "10.62625/2782-1889.2023.65.65.016",
+      "doi": "10.62625/2782-1889.2023.65.65.015",
       "publisher": "Научные труды Санкт-Петербургской академии художеств имени Ильи Репина · вып. 65",
-      "sourceUrl": "https://repin-book.ru/nt65-016.html",
+      "sourceUrl": "https://repin-book.ru/nt65-015.html",
       "publisherPdfUrl": "https://repin-book.ru/assets/pdf/2023/65/nt65_016.pdf",
       "license": "CC BY 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "size": 358672,
       "sha256": "142c05129ff1391cf1d0105d108968ae8ef66b33b98e2c07ce7f7de7be151ba7",
       "pageCount": 12,
-      "lastChecked": "2026-12-20",
+      "lastChecked": "2026-12-21",
       "keywords": [
-        "Мануфактура гобеленов",
-        "повторное шпалерное ткачество",
-        "синтетические красители",
-        "восстановление шпалер",
-        "дублирование шпалер",
-        "подвешивание шпалер"
+        "Рим",
+        "экспонирование",
+        "археология"
       ],
-      "category": "Предметы и текстиль",
+      "category": "Архитектура",
       "domestic": true,
       "filename": "ru-nt65-016.pdf",
       "file": "open-pdfs/ru-nt65-016.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt65-016.jpg"
+      "preview": "open-pdfs/previews/ru-nt65-016.jpg",
+      "note": "С. 164–175 выпуска № 65. Описание исправлено по содержимому PDF. Сохранены идентификатор файла и привязка закладок.",
+      "printedPages": "164–175"
     },
     {
       "id": "ru-nt66-001",
@@ -229,7 +232,8 @@
       "filename": "ru-nt66-001.pdf",
       "file": "open-pdfs/ru-nt66-001.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-001.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-001.jpg",
+      "printedPages": "3–17"
     },
     {
       "id": "ru-nt66-002",
@@ -259,7 +263,8 @@
       "filename": "ru-nt66-002.pdf",
       "file": "open-pdfs/ru-nt66-002.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-002.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-002.jpg",
+      "printedPages": "18–36"
     },
     {
       "id": "ru-nt66-003",
@@ -290,7 +295,8 @@
       "filename": "ru-nt66-003.pdf",
       "file": "open-pdfs/ru-nt66-003.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-003.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-003.jpg",
+      "printedPages": "37–49"
     },
     {
       "id": "ru-nt66-005",
@@ -322,7 +328,8 @@
       "filename": "ru-nt66-005.pdf",
       "file": "open-pdfs/ru-nt66-005.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-005.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-005.jpg",
+      "printedPages": "69–88"
     },
     {
       "id": "ru-nt66-007",
@@ -352,7 +359,8 @@
       "filename": "ru-nt66-007.pdf",
       "file": "open-pdfs/ru-nt66-007.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-007.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-007.jpg",
+      "printedPages": "107–119"
     },
     {
       "id": "ru-nt66-008",
@@ -383,7 +391,8 @@
       "filename": "ru-nt66-008.pdf",
       "file": "open-pdfs/ru-nt66-008.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt66-008.jpg"
+      "preview": "open-pdfs/previews/ru-nt66-008.jpg",
+      "printedPages": "120–136"
     },
     {
       "id": "ru-nt70-003",
@@ -412,7 +421,8 @@
       "filename": "ru-nt70-003.pdf",
       "file": "open-pdfs/ru-nt70-003.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt70-003.jpg"
+      "preview": "open-pdfs/previews/ru-nt70-003.jpg",
+      "printedPages": "30–47"
     },
     {
       "id": "ru-nt70-006",
@@ -441,7 +451,8 @@
       "filename": "ru-nt70-006.pdf",
       "file": "open-pdfs/ru-nt70-006.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt70-006.jpg"
+      "preview": "open-pdfs/previews/ru-nt70-006.jpg",
+      "printedPages": "88–96"
     },
     {
       "id": "ru-nt73-001",
@@ -474,7 +485,8 @@
       "filename": "ru-nt73-001.pdf",
       "file": "open-pdfs/ru-nt73-001.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt73-001.jpg"
+      "preview": "open-pdfs/previews/ru-nt73-001.jpg",
+      "printedPages": "3–23"
     },
     {
       "id": "ru-nt76-002",
@@ -506,7 +518,8 @@
       "filename": "ru-nt76-002.pdf",
       "file": "open-pdfs/ru-nt76-002.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt76-002.jpg"
+      "preview": "open-pdfs/previews/ru-nt76-002.jpg",
+      "printedPages": "27–45"
     },
     {
       "id": "ru-nt77-001",
@@ -536,7 +549,8 @@
       "filename": "ru-nt77-001.pdf",
       "file": "open-pdfs/ru-nt77-001.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt77-001.jpg"
+      "preview": "open-pdfs/previews/ru-nt77-001.jpg",
+      "printedPages": "3–19"
     },
     {
       "id": "ru-nt77-005",
@@ -570,7 +584,8 @@
       "filename": "ru-nt77-005.pdf",
       "file": "open-pdfs/ru-nt77-005.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt77-005.jpg"
+      "preview": "open-pdfs/previews/ru-nt77-005.jpg",
+      "printedPages": "87–122"
     },
     {
       "id": "ru-nt78-001",
@@ -605,7 +620,8 @@
       "filename": "ru-nt78-001.pdf",
       "file": "open-pdfs/ru-nt78-001.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt78-001.jpg"
+      "preview": "open-pdfs/previews/ru-nt78-001.jpg",
+      "printedPages": "3–32"
     },
     {
       "id": "ru-nt78-004",
@@ -638,7 +654,8 @@
       "filename": "ru-nt78-004.pdf",
       "file": "open-pdfs/ru-nt78-004.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt78-004.jpg"
+      "preview": "open-pdfs/previews/ru-nt78-004.jpg",
+      "printedPages": "69–86"
     },
     {
       "id": "ru-nt78-006",
@@ -670,7 +687,8 @@
       "filename": "ru-nt78-006.pdf",
       "file": "open-pdfs/ru-nt78-006.pdf",
       "fullTextStatus": "bundled",
-      "preview": "open-pdfs/previews/ru-nt78-006.jpg"
+      "preview": "open-pdfs/previews/ru-nt78-006.jpg",
+      "printedPages": "104–121"
     }
   ]
 }

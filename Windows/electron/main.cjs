@@ -2,6 +2,8 @@ const { ipcMain, app, BrowserWindow, shell, Menu, dialog } = require('electron')
 const path = require('node:path');
 const fs = require('node:fs');
 
+app.setPath("userData",path.join(app.getPath("appData"),"RestorationStudioPreview270"));
+if(!app.requestSingleInstanceLock())app.exit(0);
 const devResources = path.resolve(__dirname, '..', '..', 'Resources');
 const RESOURCES = !app.isPackaged && fs.existsSync(path.join(devResources,"index.html")) ? devResources : path.join(app.getAppPath(), 'Resources');
 let mainWindow;
@@ -35,7 +37,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Файл', submenu: [{ label: 'Перезапустить окно', accelerator: 'Ctrl+R', click: () => mainWindow?.reload() }, { type: 'separator' }, { role: 'quit', label: 'Выход' }] },
     { label: 'Вид', submenu: [{ role: 'resetZoom', label: 'Обычный масштаб' }, { role: 'zoomIn', label: 'Увеличить' }, { role: 'zoomOut', label: 'Уменьшить' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'На весь экран' }] },
-    { label: 'Справка', submenu: [{ label: 'О Restoration Studio', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: 'Restoration Studio', message: 'Restoration Studio 2.6.0', detail: 'Локальное приложение для документации, поиска и научного справочника реставратора живописи.' }) }] }
+    { label: 'Справка', submenu: [{ label: 'О Restoration Studio', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: 'Restoration Studio', message: 'Restoration Studio 2.7.0', detail: 'Локальное приложение для документации, поиска и научного справочника реставратора живописи.' }) }] }
   ]));
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

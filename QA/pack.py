@@ -6,6 +6,8 @@ p=root/"Resources"
 s=(p/'reference.html').read_text(encoding='utf-8')
 s=s.replace('<link rel="stylesheet" href="style.css">','<style>'+(p/'style.css').read_text(encoding='utf-8')+'</style>')
 s=s.replace('<script type="module" src="pdf-search.js"></script>','')
+# Preserve third-party attribution even when the offline file travels alone.
+s=s.replace("</head>","<!-- fflate 0.8.2\n"+(p/"fflate-LICENSE.txt").read_text(encoding="utf-8")+"-->\n</head>",1)
 hashes=[]
 def js(m):
  code=(p/m[1]).read_text(encoding='utf-8')
@@ -17,4 +19,4 @@ def js(m):
  hashes.append("'sha256-"+base64.b64encode(hashlib.sha256(code.encode('utf-8')).digest()).decode('ascii')+"'")
  return '<script>'+code+'</script>'
 s=re.sub('<script src="(.*?)"></script>',js,s).replace("script-src 'self'","script-src "+" ".join(hashes))
-(root/"Restoration-Reference-2.6.0-Windows.html").write_bytes(s.encode('utf-8'))
+(root/"Restoration-Reference-2.7.0-Windows.html").write_bytes(s.encode('utf-8'))

@@ -145,7 +145,7 @@ enum SourceImporter {
         } else if binary {
             guard let helper = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("WordBinary"),
                   fm.isExecutableFile(atPath: helper.path) else {
-                throw StudioError.message("Отсутствует модуль чтения DOC. Повторите установку версии 2.6.0.")
+                throw StudioError.message("Отсутствует модуль чтения DOC. Повторите установку версии 2.7.0.")
             }
             do {
                 try capture(helper.path, [url.path], to: output)

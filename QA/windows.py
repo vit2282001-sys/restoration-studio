@@ -41,6 +41,8 @@ def build(runtime, pdfjs):
             if isinstance(name,str):
                 out.write(PACKAGE/name,app+name)
         for name in assets:
+            if name.startswith('Resources/local-library/'):
+                raise ValueError('Private catalogue must not be part of a public build')
             if name:
                 out.write(ROOT/name,app+name)
         with tarfile.open(pdfjs) as files:
@@ -53,7 +55,7 @@ def build(runtime, pdfjs):
     with zipfile.ZipFile(dest) as out:
         assert out.testzip() is None
         assert out.read(prefix+'Restoration Studio.exe')[:2] == b'MZ'
-        for name in ('main.cjs','preload.cjs','domestic-pdf.cjs','Resources/index.html','Resources/vendor/pdf.mjs','Resources/vendor/pdf.worker.mjs'):
+        for name in ('Resources/local-reader.js','main.cjs','preload.cjs','domestic-pdf.cjs','Resources/index.html','Resources/vendor/pdf.mjs','Resources/vendor/pdf.worker.mjs'):
             assert out.getinfo(app+name).file_size > 0
         docs = json.loads(out.read(app+'Resources/open-pdf-catalog.json').decode('utf-8'))['items']
         for doc in docs:

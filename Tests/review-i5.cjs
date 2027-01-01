@@ -1,0 +1,34 @@
+"use strict";
+const assert=require("node:assert/strict");
+global.window=global;global.snowballFactory=require("../Resources/snowball-ru.js");
+for(const module of ["materials-reference","research-methods","treatments","reading","protocols","review-materials","evidence","reviewer"])require("../Resources/"+module+".js");
+const E=StudioEvidence,R=StudioReview;
+assert.equal(E.extract("искусства археологич").length,0);
+assert.equal(E.extract("Археологический предмет из раскопок").length,1);
+assert.equal(E.extract("Фактурная масляная живопись, с изображением летнего пейзажа вероятно монастыря…")[0].status,"упоминание");
+assert.equal(E.extract("Вероятно, масляная живопись")[0].status,"предположение");
+const support=E.extract("Холст натянут на деревянный подрамник");
+assert.deepEqual(support.map(x=>x.role),["основа","подрамник"]);
+assert.deepEqual(E.keywords(support),["canvas"]);
+assert.ok(E.keywords(support,"подрамник").includes("stretcher"));
+assert.deepEqual(E.extract("На холсте зафиксированы утраты грунта").map(x=>x.role),["основа","грунт","грунт"]);
+const plan="Дублирование холста планировалось, но не выполнялось";
+assert.equal(E.extract(plan)[0].performed,false);
+assert.equal(R.mode(plan,"work"),"план · не выполнено");
+const book={id:"p",title:"Материалы",pageCount:2,textPages:[{text:"Холст, грунт и киноварь.",page:1},{text:"Киноварь в красочном слое.",page:2}]};
+const text="Холст, грунт, киноварь.";
+assert.equal(R.compact(text).length,0);
+const literature=E.review(text,[book,book]);
+assert.equal(literature.publications.length,1);
+assert.equal(literature.publications[0].excerpts.length,2);
+assert.equal(E.review(text,[book,{...book,edition:"B"}]).publications.length,2);
+function compare(proof="",claim="В пробе № 3 установлен азурит.",idea="В пробе № 3 предположительно обнаружен азурит."){
+ const fields=[idea,proof,claim].map((text,row)=>({key:row===2?"decision":"research",label:"Тест",text,row,col:1}));
+ return R.analyze(fields).tips.filter(t=>t.code==="hypothesis");
+}
+const pair=compare();
+assert.equal(pair.length,1);assert.equal(pair[0].related.field.row,0);
+assert.equal(R.channel(pair[0]),0);
+assert.equal(compare("Проба № 4. Азурит подтверждён методом рамановской спектроскопии.").length,1);
+assert.equal(compare("Проба № 3. Азурит подтверждён методом рамановской спектроскопии.").length,0);
+module.exports={compare,E,R};
