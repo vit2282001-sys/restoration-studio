@@ -12,7 +12,7 @@ window.StudioReview=(()=>{
  const method=id=>({section:"methods",id,title:STUDIO_RESEARCH_METHODS.find(x=>x.id===id)?.title+" · ограничения метода"});
  const channels=["Научная рецензия","Логика реставрационных мероприятий","Терминология","Полнота документации","Орфография и пунктуация","Типографика и оформление"];
  function channel(t){
-  if(t.source||["lab","origin","auth","support","formula","year","period"].includes(t.code)||t.kind==="Обоснование")return 0;
+  if(t.source||["hypothesis","lab","origin","auth","support","formula","year","period"].includes(t.code)||t.kind==="Обоснование")return 0;
   if(["future","past","change","dates","sequence","outcome","recipe","ratio","fraction"].includes(t.code)||/совпадает с программ/i.test(t.reason))return 1;
   if(t.type===3||/Словарь|Терминология/.test(t.kind)||/операци.*границ/i.test(t.advice))return 2;
   if(/Орфография|Пунктуация|Грамматика|Стиль/.test(t.kind))return 4;
@@ -71,7 +71,8 @@ window.StudioReview=(()=>{
  }
  const split=new Intl.Segmenter("ru",{granularity:"sentence"});
  function mode(text,key,previous=""){
-  const s=text.toLowerCase().replace(/ё/g,"е");
+  const s=text.toLowerCase().replace(/ё/g,"е").split(/,?\s+(?:с\s+)?изображени/iu)[0];
+  if(/планиров|предусмотр|намеч/.test(s)&&/не (?:был[оаи]? )?(?:выполн|провод|провед|осуществ)/.test(s)&&!/отказ|отмен|решено не/.test(s))return "план · не выполнено";
   if(/автор[а-я]* (?:исследования|статьи|публикации)/.test(s)&&/публикаци|статье|литератур/i.test(previous))return "цитирование";
   if(/по данным литератур|в стать[еия]|цитат|согласно публикац|в публикаци|«.+»/.test(s))return "цитирование";
   if(/не отказал|не отменен/.test(s))return "упоминание";
@@ -82,14 +83,14 @@ window.StudioReview=(()=>{
   if(/при предыдущем исследован|предыдущ|предшеств|прежн|при прошл|ранее|старой реставрац/.test(s)||["history","paintRepair","coatingRepair"].includes(key))return "прежняя реставрация";
   if(/изменени[ея] программ|взамен|вместо|заменен/.test(s)||key==="deviation")return "изменение программы";
   if(/утвержден|одобрен|согласован/.test(s))return "утверждено";
-  if(/в будущем|в дальнейшем (?:выполнить|провести)|планиру|намечен|предстоит|предложен|предлага|запланир|будет |рекомендуется|рекомендовано|рекомендованы|предусмотр/.test(s))return "предложено";
+  if(/в будущем|в дальнейшем (?:выполнить|провести)|планиров|планиру|намечен|предстоит|предложен|предлага|запланир|будет |рекомендуется|рекомендовано|рекомендованы|предусмотр/.test(s))return "предложено";
   if(/(?:выполнен|проведен|завершен|осуществлен|применен|удален|укреплен)[аоы]?(?![а-я])/.test(s)&&key!=="research")return "выполнено";
   if(/установлен|идентифицир|обнаруж|выявлен|доказан|определен|подтвержд|показал/.test(s))return key==="research"||/рфа|xrf|проб[аеы]|анализ/.test(s)?"результат исследования":"утверждение";
   if(/видн[аоы]|наблюд|при осмотр|отмечен/.test(s))return "наблюдение";
   if(key==="plan"||/предлагается:|план работ:|планируется:/i.test(previous))return "предложено";
   return "упоминание";
  }
- const tentative=m=>["цитирование","отказ","нет сведений","отрицание","прежняя реставрация","предположение","диагностическая гипотеза","предложено","изменение программы"].includes(m);
+ const tentative=m=>["план · не выполнено","цитирование","отказ","нет сведений","отрицание","прежняя реставрация","предположение","диагностическая гипотеза","предложено","изменение программы"].includes(m);
  function statements(field){
   const out=[];let prev="",key=field.key;
   for(const seg of split.segment(field.text)){
@@ -108,6 +109,51 @@ window.StudioReview=(()=>{
    }
   }
   return out;
+ }
+ // A working hypothesis is not evidence for a definite conclusion.
+ // Suppress only for an affirmative, assigned analytical result on the same material.
+ function sampleQuestions(rows,row,add){
+  const samples=s=>[...new Set([...s.matchAll(/(?:микро)?(?:проб[ауеы]|образ(?:ец|ц[аеу]))\s*(?:№|#|N)?\s*(\d+[а-яa-z]?(?:[-/]\d+)?)(?![\dа-яa-z])/giu)].map(m=>m[1].toLowerCase()))];
+  const layers=[[/грунт|левкас/iu,"грунт"],[/красочн|живопис/iu,"живопись"],[/покровн|лаков/iu,"покрытие"],[/поновлен|запис[ьи]/iu,"поновление"]];
+  const claims=[],proof=new Set(),seen=new Set();
+  for(const field of rows){
+   const conclusion=["decision","after","conclusion"].includes(field.key);
+   if(!conclusion&&!["research","labEntry"].includes(field.key))continue;
+   const source=field.key==="labEntry"?field.label+" "+field.text:row(field);
+   const ids=samples(source);
+   if(!ids.length)continue;
+   const text=field.text.replace(/\s/g," ");
+   for(const {material,start,end} of ReviewMaterials.mentions(text)){
+    const left=text.slice(0,start).split(/[;.!?]|,\s*(?=(?:но|однако|а |в проб|в сло))/iu).pop();
+    const right=text.slice(end).split(/[;.!?]|,\s*(?=(?:но|однако|а |в проб|в сло))/iu)[0];
+    const clause=left+text.slice(start,end)+right;
+    const local=samples(clause),sample=local.length===1?local[0]:ids.length===1?ids[0]:null;
+    if(!sample)continue;
+    const status=mode(clause,field.key),hyp=/предположение|гипотеза/.test(status);
+    if((!hyp&&tentative(status))||/не\s+(?:подтверж|выяв|обнаруж|установ|идентифиц|доказ|содерж)|не доказан|нет основан|отрицательн/iu.test(clause))continue;
+    const layer=layers.find(([re])=>re.test(clause))?.[1]||"";
+    const key=sample+"|"+material.id;
+    const record={field,text:field.text.slice(start-left.length,end+right.length).trim(),start:start-left.trimStart().length,status,layer,sample,material,key,conclusion,hyp};
+    const positive=/установлен|выявлен|идентифицирова[нл]|обнаружен|подтвержд[её]н|подтвердил|содержит|присутствует|определ[её]н/iu.test(clause);
+    if(hyp&&!conclusion||!hyp&&positive&&conclusion)claims.push(record);
+    if(!conclusion&&!hyp&&positive&&ids.length===1&&/раманов|раман-спектр|raman|рентгенодифрак|рентгенофаз|дифракци[яи]|xrd|ик-фурье|ftir|хроматограф/iu.test(field.row!=null?source:clause)&&!/заплан|не выполня|не провод|требуется|рекоменд|не удалось/iu.test(source)){
+     proof.add(key+"|"+layer);
+    }
+   }
+  }
+  for(const b of claims.filter(x=>x.conclusion)){
+   for(const a of claims.filter(x=>x.hyp&&x.key===b.key)){
+    if(a.layer&&b.layer&&a.layer!==b.layer)continue;
+    const layer=a.layer||b.layer;
+    if(proof.has(a.key+"|"+layer))continue;
+    const id=JSON.stringify([a.key,layer,a.field.table,a.field.row,a.start,a.text,b.field.key,b.start,b.text]);
+    if(seen.has(id))continue;
+    seen.add(id);
+    add("hypothesis",b.field,"Проба № "+a.sample+" · "+a.material.name+" — на чём основан вывод?",
+     a.field.label+" · "+a.text,"Сопоставьте гипотезу с протоколом идентификации по этой пробе и слою. Если подтверждения нет, уточните степень определённости.",0,null,
+     "Проверка сопоставляет записи и не устанавливает состав материала.",b,a);
+   }
+  }
  }
  function analyze(fields,doc={},context={}){
   const tips=[],rows=fields.filter(f=>f.text.trim()&&f.key),all=fields.flatMap(statements);
@@ -244,14 +290,14 @@ window.StudioReview=(()=>{
    ["lab",["research"],["decision","after"],/киновар|свинец|титанов[а-я]+ белил|берлинск[а-я]+ лазур|азурит/i],
    ["outcome",["work"],["after","decision"],/дублирован|тонирован|укреплен|расчищен/i]
   ];
-  const sample=s=>s.text.match(/проб[аыуе]\s*№?\s*(\d+)/iu)?.[1];
+  const sample=s=>(s.field.row==null?s.text:row(s.field)).match(/проб[аыуе]\s*№?\s*(\d+)/iu)?.[1];
   const different=(a,b)=>sample(a)&&sample(b)&&sample(a)!==sample(b);
   for(const [code,left,right,re] of comparisons){
    const term=s=>s.text.match(re)?.[0].toLowerCase().slice(0,4);
    const usable=all.filter(s=>(left.includes(s.key)||right.includes(s.key))&&term(s)&&(!tentative(s.status)||s.status==="отрицание"));
    for(const b of usable.filter(s=>right.includes(s.key))){
     const a=usable.find(s=>left.includes(s.key)&&!different(s,b)&&(["support","ground"].includes(code)?term(s)!==term(b)&&![s,b].some(r=>/наклеен|дублиров|комбин|двухслойн|смешан/i.test(r.text)):term(s)===term(b)&&(s.status==="отрицание")!==(b.status==="отрицание")));
-    if(a)add(code,b.field,"Возможное расхождение в описаниях",cite(a.field),"Сопоставьте участок, слой, время и метод наблюдения.",2,null,"Разные пробы или участки могут объяснять различия.",b);
+    if(a){add(code,b.field,"Возможное расхождение в описаниях",cite(a.field),"Сопоставьте участок, слой, время и метод наблюдения.",2,null,"Разные пробы или участки могут объяснять различия.",b);tips.at(-1).related=a;}
    }
   }
   for(const f of get("condition")){
@@ -272,6 +318,9 @@ window.StudioReview=(()=>{
     if((["research","work","photos"].includes(k)&&!get(k).some(f=>k==="work"?String(doc.operationInfo?.[f.row]?.id??f.row)===i:f.row===+i))||(k==="lab"&&!context.labs?.some(l=>l.id===i))||(k==="issue"&&!doc.issues?.some(x=>x.id===i)))add("link",anchor||{text:p.name,label:"Фототека",selector:"",key:"photoLink"},"Не найдена связанная запись · "+id,p.name+(obj===p?" · фото":" · картограмма"),"Проверьте связь в фототеке. Отсутствие связи не опровергает выполнение.",2);
    }
   }
+  sampleQuestions(rows,row,(code,f,reason,basis,advice,type,source,limit,s,related)=>{
+   add(code,f,reason,basis,advice,type,source,limit,s);tips.at(-1).related=related;
+  });
   return {tips,all};
  }
  function compact(text){
@@ -311,8 +360,14 @@ function reviewControls(root,doc,result,active,rerun){
  const kinds=StudioReview.types;
  const btn=(a,t)=>'<button type="button" class="btn small" data-review="'+a+'">'+esc(t)+'</button>';
  const decisions=doc.reviewDecisions||[],history=doc.reviewHistory||[];
- const key=t=>JSON.stringify([t.field.selector,t.field.index,t.field.label,t.start,t.code,t.reason,t.quote,t.basis,t.field.text.slice(Math.max(0,t.start-70),t.start+t.quote.length+70),t.field.row==null?null:doc.form?.[t.field.key+"Rows"]?.[t.field.row]]);
- const decision=t=>decisions.find(d=>d.key===key(t));
+ const previousKey=t=>JSON.stringify([t.field.selector,t.field.index,t.field.label,t.start,t.code,t.reason,t.quote,t.basis,t.field.text.slice(Math.max(0,t.start-70),t.start+t.quote.length+70),t.field.row==null?null:doc.form?.[t.field.key+"Rows"]?.[t.field.row]]);
+ const identity=f=>[f.key,f.selector,f.index,f.row,f.col,f.text];
+ const key=t=>JSON.stringify([doc.id,previousKey(t),identity(t.field),t.related&&identity(t.related.field),t.source?.id,t.source?.page]);
+ const index=new Map(decisions.map(d=>[d.key,d]));
+ const decision=t=>index.get(key(t))||(!t.related&&index.get(previousKey(t)));
+ const selected=new Set(),comments=new Map();
+ const current=new Set(tips.map(decision));
+ const unmatched=decisions.filter(d=>!current.has(d));
  const editable=f=>f.selector&&f.selector!=="#sourceEdit";
  const ctrl=document.createElement("div");ctrl.className="review-tools";
  const list=document.createElement("div");
@@ -334,9 +389,18 @@ function reviewControls(root,doc,result,active,rerun){
   }
   ctrl.insertBefore(box,ctrl.querySelector("details"));
  }
- ctrl.insertAdjacentHTML("beforeend",ReviewGroups.filters(tips)+btn("batch","Предпросмотр исправлений пробелов"));
+ ctrl.insertAdjacentHTML("beforeend",ReviewGroups.filters(tips)+(tips.some(t=>t.replacement&&["Размеры","Пунктуация"].includes(t.kind))?btn("batch","Предпросмотр исправлений пробелов"):""));
  ReviewGroups.bind(root);
  const diagnosticExamples=[{"match": "очист|расчист", "label": "Оценка проб очистки · Cutajar et al. · PDF 21", "text": "Для поверхностей без лака сопоставлены спектральные и основанные на изображении показатели. Отдельно фиксируйте условия съёмки и критерий сравнения.", "page": 21, "id": "fond-h2-ad7951adad2907c0ce5366b33cf95f4d561a62263bffb21d4407121b9e7d90f3"}, {"match": "деревянн|доск[аи]|панел", "label": "Живопись на доске · Varfi et al. · PDF 1", "text": "В исследовании иконы термографию сопоставляли с мультиспектральной съёмкой и картированием элементов. Сигналы относятся к разным областям исследования.", "page": 1, "id": "fond-h2-d099ca1b67967dcd53be564ae4d4c326282eb8831b570ee7b2d3a96c4345df16"}, {"match": "термограф|рентгеногр|рефлектограф", "label": "Многослойная проба · Cavaleri et al. · PDF 1", "text": "Данные неинвазивной съёмки панели сопоставлены с оптической микроскопией и SEM/EDS многослойной микропробы.", "page": 1, "id": "fond-h2-0202c192fd5a484d7be0713df6c61010ecd2ddca2c576128d33e43cb805cba97"}];
+ const output=document.createElement("div");output.className="review-word";
+ output.innerHTML=btn("word","Рецензия специалиста · Word")+
+  ((doc.readingLinks||[]).length?'<details><summary>Источники для Word</summary>'+doc.readingLinks.map((r,i)=>'<label><input type="checkbox" data-ref="'+i+'"> '+esc(r.source||r.title)+" "+esc(r.page||"")+"</label>").join("")+'</details>':"");
+ ctrl.after(output);
+ if(unmatched.length){
+  const old=document.createElement("details");
+  old.innerHTML="<summary>Повторная сверка · "+unmatched.length+"</summary><p>Исходный текст или основание изменились, либо вопрос больше не возникает.</p>"+unmatched.map(d=>"<p>"+esc([d.label,d.quote,d.status,d.comment].filter(Boolean).join(" · "))+"</p>").join("");
+  output.append(old);
+ }
  const related=diagnosticExamples.filter(x=>all.some(s=>new RegExp(x.match,"i").test(s.text)));
  if(related.length){
   const box=document.createElement("details");box.innerHTML="<summary>Публикации для сопоставления · "+related.length+"</summary>";
@@ -354,16 +418,47 @@ function reviewControls(root,doc,result,active,rerun){
    const d=decision(t);
    if(!show&&d?.status)return "";
    const f=t.field;
-   return '<article class="review-item" data-index="'+i+'"><small>'+esc(kinds[t.type])+" · "+esc(t.severity)+" · "+esc(t.proof)+'</small><h4>'+esc(t.reason)+'</h4><small>'+esc(f.section)+" / "+esc(f.label)+(t.status?" · "+esc(t.status):"")+'</small><blockquote>'+esc(t.quote)+'</blockquote>'+
-    (d?.status?'<strong>'+esc(d.status)+'</strong> ':"")+(f.selector?'<button class="btn small" type="button" data-wording-index="'+i+'">Перейти к фрагменту</button>':f.key==="labEntry"?btn("lab","Исследования"):btn("photos","Фототека"))+
-    '<details><summary>Основание и решение</summary><p>'+esc(t.basis||f.label+" · "+(t.kind||"Проверка формулировки"))+'</p>'+
-    (t.source?btn("source",t.source.title):"")+(t.material?btn("material","Состав и диагностика"):"")+(t.code==="xrf"?btn("method","Ограничения РФА"):"")+'<p>'+esc(t.limit||"Сверьте с контекстом документа и исходными записями.")+'</p><p>'+esc(t.advice||"Проверьте формулировку по протоколу.")+'</p>'+
-    (editable(f)?'<label>Вариант специалиста<textarea data-revision maxlength="40000" rows="3">'+esc(t.replacement||t.quote)+'</textarea></label>':"<p>Импортированный источник доступен только для чтения.</p>")+
-    '<label>Комментарий специалиста<textarea data-comment rows="2" maxlength="1800">'+esc(d?.comment)+'</textarea></label><div class="flex">'+(editable(f)?btn("apply","Принять правку"):"")+btn("reject","Отклонить")+btn("verify","Проверено специалистом")+btn("save","Сохранить комментарий")+(d?.status?btn("reset","Вернуть в работу"):"")+'</div></details></article>';
+   const peer=t.related;
+   return '<article class="review-item" data-index="'+i+'"><small>'+esc(StudioReview.channels[t.channel]||kinds[t.type])+" · "+esc(f.section||f.key)+" / "+esc(f.label)+'</small><h4>'+esc(t.reason)+'</h4>'+
+    (peer?'<small>'+esc(peer.field.label)+'</small><blockquote>'+esc(peer.text)+'</blockquote>':"")+
+    '<blockquote>'+esc(t.quote)+'</blockquote><p>'+esc(t.advice||t.replacement||t.basis)+'</p>'+
+    (d?.status?'<strong>'+esc(d.status)+'</strong> ':"")+
+    '<div class="flex">'+(f.selector?'<button class="btn small" type="button" data-wording-index="'+i+'">К фрагменту</button>':f.key==="labEntry"?btn("lab","К пробе"):btn("photos","К фотографии"))+
+    (peer?'<button class="btn small" type="button" data-wording-index="'+i+'" data-peer>Сопоставить</button>':"")+
+    (t.source?btn("source","Открыть источник"):"")+
+    '<label><input type="checkbox" data-include '+(selected.has(i)?"checked":"")+'> В Word</label></div>'+
+    '<details><summary>Основание и решение</summary>'+
+    (!peer?'<p>'+esc(t.basis||f.label+" · "+(t.kind||"Проверка формулировки"))+'</p>':"")+
+    (t.source?'<p>'+esc(t.source.title)+'</p>':"")+(t.material?btn("material","Состав и диагностика"):"")+(t.code==="xrf"?btn("method","Ограничения РФА"):"")+
+    (t.limit?'<p>'+esc(t.limit)+'</p>':"")+
+    (editable(f)?'<div class="revision" '+(t.replacement?"":"hidden")+'><label>После правки<textarea data-revision maxlength="40000" rows="3">'+esc(t.replacement||t.quote)+'</textarea></label>'+btn("apply","Принять правку")+'</div>'+(t.replacement?"":btn("edit","Предложить правку")):"")+
+    '<div class="flex">'+btn("verify","Отметить рассмотренным")+btn("reject","Отклонить замечание")+
+    ((d?.status||d?.comment)?btn("reset","Отменить"):"")+btn("comment","Добавить комментарий")+'</div>'+
+    '<div class="comment" '+((comments.get(i)??d?.comment)?"":"hidden")+'><textarea data-comment aria-label="Комментарий" rows="2" maxlength="1800">'+esc(comments.get(i)??d?.comment)+'</textarea>'+btn("save","Сохранить комментарий")+'</div></details></article>';
   }).join("")||'<p>Открытых замечаний по выбранным правилам нет. Это не подтверждает полноту документа.</p>';
   ReviewGroups.refresh(root);
  }
+ list.onchange=e=>{if(e.target.matches("[data-include]")){
+  const i=+e.target.closest("article").dataset.index;
+  if(e.target.checked)selected.add(i);else selected.delete(i);
+  output.querySelector("button").textContent="Рецензия специалиста · Word · "+selected.size;
+ }};
+ list.oninput=e=>{if(e.target.matches("[data-comment]"))comments.set(+e.target.closest("article").dataset.index,e.target.value)};
  ctrl.onchange=draw;draw();
+ async function specialist(){
+  const lines=["Рецензия специалиста",doc.title];
+  for(const i of selected){
+   const t=tips[i],d=decision(t);
+   lines.push([t.field.section,t.field.label,t.reason].filter(Boolean).join(" · "),t.quote);
+   if(t.related)lines.push(t.related.field.label+" · "+t.related.text);
+   lines.push(...[t.basis,t.advice,t.limit,t.source?.title,d?.status,comments.get(i)??d?.comment].filter(Boolean));
+  }
+  for(const ref of output.querySelectorAll("[data-ref]:checked")){
+   const r=doc.readingLinks[ref.dataset.ref];lines.push(...[r.source||r.title,r.page&&"стр. "+r.page,r.quote,r.comment].filter(Boolean));
+  }
+  if(lines.length===2)throw Error("Отметьте вопросы или источники для Word.");
+  return StudioWorkspace.exportReview(lines);
+ }
  function write(f,before,next){
   const input=$(f.selector);
   if(!input||input.value!==before||!editable(f)||next.length>input.maxLength)throw Error("Поле изменилось или превышена его длина. Повторите проверку.");
@@ -374,6 +469,10 @@ function reviewControls(root,doc,result,active,rerun){
   if(!action||!active())return;
   const item=e.target.closest("article"),t=tips[item?.dataset.index];
   try{
+   if(root.dataset.stale&&action!=="run")return;
+   if(action==="word")return await specialist();
+   if(action==="edit"){item.querySelector(".revision").hidden=false;item.querySelector("[data-revision]").focus();return}
+   if(action==="comment"){item.querySelector(".comment").hidden=false;item.querySelector("[data-comment]").focus();return}
    if(action==="method")return PassportSpace.reference("methods","xrf");
    if(action==="material")return PassportSpace.reference("materials",t.material);
    if(action==="source")return PassportSpace.reference(t.source.section,t.source.id,t.source.page);
@@ -443,11 +542,12 @@ function reviewControls(root,doc,result,active,rerun){
     audit(doc,"Принята правка · "+f.label);persist();return rerun();
    }
    let d=decision(t);
-   if(!d){d={key:key(t)};decisions.push(d);doc.reviewDecisions=decisions}
-   d.comment=comment;d.time=new Date().toISOString();
-   if(action!=="save")d.status=({reject:"Отклонено",verify:"Проверено специалистом",reset:""})[action];
-   audit(doc,(d.status||"Комментарий рецензии")+" · "+t.field.label);persist();
-   if(action!=="save")draw();
+   if(!d){d={key:key(t)};decisions.push(d);index.set(d.key,d);doc.reviewDecisions=decisions}
+   d.label=t.field.label;d.quote=t.quote;d.comment=action==="reset"?"":comment;d.time=new Date().toISOString();
+   if(action==="reset")comments.delete(+item.dataset.index);
+   if(action!=="save")d.status=({reject:"Отклонено",verify:"Рассмотрено",reset:""})[action];
+   ReviewLedger.event(doc,{key:d.key,scope:"review",label:d.label,fragment:t.quote,related:t.related?.text,basis:t.basis||t.reason,location:t.field.selector},action==="reset"?"Отменено":d.status||"Комментарий",d.comment);
+   persist();draw();
    info.textContent="Решение записано · "+t.field.label;
   }catch(err){info.textContent=err.message;info.scrollIntoView({block:"nearest"})}
  });

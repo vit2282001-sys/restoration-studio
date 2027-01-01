@@ -29,12 +29,12 @@ window.StudioWordReview=(()=>{
    [/^(?:проведение реставрационных мероприятий|ход работ|выполненные операции)/,"work","Ход работ"],
    [/^(?:иллюстративный материал|фотофиксация)/,"photos","Иллюстрации"],
    [/^(?:результат.*(?:работ|мероприяти|реставрац)|описание изменени)/,"after","Результат"],
-   [/^(?:заключение.*совет|выписка из протокола)/,"decision","Заключение"],
+   [/^(?:заключение(?:.*совет|$)|выводы$|выписка из протокола)/,"decision","Заключение"],
    [/^рекомендац.*хранен/,"storage","Хранение"],
    [/^(?:приложени[яе]|перечень приложений)/,"appendix","Приложения"],
    [/^наблюдени.*состояни/,"observations","Последующие наблюдения"]
   ];
-  const service=v=>/^(?:место печати|укажите|указать|привести сведения|описать |заполняет|заполнить|подчеркнуть|нужное подчеркнуть|инструкция)[\s\S]*$|^(?:ф\.\s*и\.\s*о\.|подпись исполнителя|_{3,}|\(.*(?:указать|заполняется|перечислить).*\)$)/iu.test(v);
+  const service=v=>/^(?:искусства\s+археологич\.?\s*$|место печати|укажите|указать|привести сведения|описать |заполняет|заполнить|подчеркнуть|нужное подчеркнуть|инструкция)[\s\S]*$|^(?:ф\.\s*и\.\s*о\.|подпись исполнителя|_{3,}|\(.*(?:указать|заполняется|перечислить).*\)$)/iu.test(v);
   function paragraph(node){
    const value=text(node);if(!value)return;
    const title=value.split(":")[0].trim();
@@ -76,7 +76,7 @@ window.StudioWordReview=(()=>{
      const header=tr[i].getElementsByTagNameNS(ns,"tblHeader").length>0||kind!=="table"&&(!i||!j&&/^[№\d .)]+$/.test(v)||i===1&&cells.every(c=>!c||/^[\d .№)]+$/.test(c)));
      const caption=j===0&&kind==="table"&&/^(?:наименован|техник|материал|размер|основа|автор|датировк|место хранен|организаци|инвентарн|год создан)/i.test(v);
      const role=header?"tableHeader":caption?"label":service(v)?"instruction":"content";
-     add(header?"header":j===0&&kind==="table"?"table":kind==="table"&&k==="table"&&["plan","rationale","deviation"].includes(key)?key:k,"Таблица "+table+" · строка "+(i+1)+" · столбец "+(j+1),v,{table,row:i,col,role});
+     add(header?"header":j===0&&kind==="table"?"table":kind==="table"&&k==="table"&&["plan","rationale","deviation","decision","after","research"].includes(key)?key:k,"Таблица "+table+" · строка "+(i+1)+" · столбец "+(j+1),v,{table,row:i,col,role});
     });
    });
    section=prior;

@@ -111,6 +111,22 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
           if (\(CommandLine.arguments.contains("--test-i4") ? "true" : "false")) {
             await Reader.ready;
             if(Reader.index.size!==92)return "i4-offline-index";
+            tab.click();
+            if(document.querySelectorAll(".material-card").length!==109)return "material-count";
+            document.querySelector('.catalog-rail [data-type=pigments][data-color=""]').click();
+            document.querySelector('.catalog-rail [data-color="Синие"]').click();
+            const blues=[...document.querySelectorAll('#results .entry-title')];
+            if(blues.length!==12)return "blue-filter";
+            const smalt=blues.find(b=>b.textContent==="Смальта");
+            smalt.click();
+            const evidence=document.querySelector("#reading .observations > .science-citation [data-evidence]");
+            if(!evidence)return "smalt-link";
+            await evidence.onclick();
+            if(!document.querySelector("#pdfViewer").open || +document.querySelector("#pdfPage").value!==24)return "smalt-page";
+            document.querySelector("#pdfDismiss").click();
+            document.querySelector("#reader").close();
+            if(document.querySelector("#pigmentFamily").value!=="Синие" || !smalt.closest('[aria-current=true]'))return "blue-selection";
+            document.querySelector("#pdfs").click();
             for(const [id,page] of [["spruce-panel",49],["funori",24],["rabbit-skin-glue",3]]){
               openMaterial(resolveMaterial(id));
               const link=document.querySelector("#reading .observations > .science-citation [data-evidence]");
@@ -298,6 +314,8 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                  if(ReviewMaterials.approved.size!==13||ReviewMaterials.pairs('Формула титановых белил — ZnO.').length!==1)throw Error('material relations');
                  if(StudioReview.sampleKind('Проба № 1',{key:'work'},'Подбор состава')==='Лабораторная проба')throw Error('trial role');
                  const reviewed=state.documents[0];
+                 const fields=[{key:"research",row:0,col:1,label:"Проба",text:"В пробе № 3 предполагается азурит."},{key:"decision",label:"Заключение",text:"В пробе № 3 установлен азурит."}];
+                 if(!StudioReview.analyze(fields).tips.some(t=>t.code==="hypothesis"&&t.related))throw Error("hypothesis");
                  reviewed.form={researchRows:[['РФА','Однозначно идентифицирован пигмент киноварь.','','']],albumRows:[['','Фото 1.','1','test']]};
                  render();await reviewPanel(reviewed);
                  if(document.querySelectorAll('.review-filters [data-channel]').length!==6)throw Error('review categories');
@@ -308,6 +326,8 @@ final class StudioController: NSObject, NSApplicationDelegate, WKScriptMessageHa
                  document.querySelector('#contextClose').click();
                  tip.querySelector('[data-comment]').value='QA';
                  tip.querySelector('[data-review=verify]').click();
+                 const retained=await StudioResearchStore.get(labKey(reviewed));
+                 if(reviewed.reviewLog?.length!==1 || retained?.length!==1 || retained[0].citation!=="source")throw Error("review journal");
                  document.querySelector('#modal').close();
                  view='qa';tab='photos';render();
                  await wait(()=>document.querySelector('#pFiles'));

@@ -330,3 +330,45 @@ html:has(dialog[open]),body:has(dialog[open]),body:has(dialog[open]) #main{overf
 .shell:has(.reference-main):not(.menu-open) #sidebar .nav-row{justify-content:center;min-height:32px;width:100%;padding:5px 3px}
 .shell:has(.reference-main) #sidebar :focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .shell:has(.reference-main) #sidebar .side-menu{flex:1 0 auto}
+body{--review-width:clamp(382px,35vw,510px)}
+#modal.review-side[open]{margin:0;position:fixed;inset:0 0 0 auto;z-index:25;width:min(100%,var(--review-width));height:100dvh;max-height:100dvh;max-width:100%;border:0;border-left:1px solid var(--line);border-radius:0;padding:0;box-shadow:-3px 0 14px #1122}
+.review-side #modalBody{height:100dvh;max-height:100dvh}
+.review-side #modalBody>.modal-scroll{padding:10px 15px}
+.review-side .modal-scroll>p{color:var(--muted);margin:0 0 8px}
+.review-side .review-item h4{font-size:16px;line-height:1.26}
+.review-side .review-item blockquote{border-color:var(--accent);line-height:1.4;margin:8px 0;padding:3px 0 3px 9px}
+.review-side .review-item .flex,.review-side .review-tools .flex{gap:6px;flex-wrap:wrap}
+.review-side .review-tools>details:not(.review-filters){display:inline-block;margin-right:8px;font-size:13px}
+.review-side .review-tools>details[open]{display:block}
+.review-side .review-tools summary{padding:3px 0}
+.review-side .review-tools{padding-bottom:6px}
+.review-word{margin-bottom:10px;overflow-wrap:anywhere}
+.review-word label{display:block}
+.review-side .btn.small{padding:5px 8px;white-space:normal}
+.review-side input[type=checkbox]{width:auto;margin:0 4px;vertical-align:middle}
+.review-content[data-stale] .review-item,.review-content[data-stale] .review-word{display:none}
+body:has(.review-side[open]) :is(#contextPanel,.context-toggle){display:none}
+body:has(.review-side[open]) .passport-space{grid-template-columns:minmax(0,1fr)}
+body:has(.review-side[open]) #main{container-type:inline-size}
+@media(min-width:901px){
+ body:has(.review-side[open]) .shell{margin-right:var(--review-width)}
+ body:has(.review-side[open]) #sidebar{overflow:auto}
+}
+@media(max-width:900px){#modal.review-side[open]{box-shadow:0 0 0 100vw #1225}}
+@container(max-width:700px){
+ .passport-form .pref-grid,.passport-form .grid2,.passport-form .grid3{grid-template-columns:minmax(0,1fr)}
+ .passport-form .form-section{overflow:auto}
+ .passport-form .form-section textarea{max-width:100%}
+}
+.ri-result details{padding:6px 0}
+.ri-result summary{cursor:pointer;overflow-wrap:anywhere}
+.ri-result small{color:var(--muted)}
+.ri .ri-result blockquote{margin:8px 0;padding:5px 12px;border-left:2px solid var(--accent)}
+#modal.review-side #cancelModal[hidden]{display:none}
+body:has(.review-side[open]) .passport-nav{flex-wrap:wrap;overflow:auto;max-height:23dvh}
+#selectionSearch{background:var(--accent2);color:var(--accent);font-weight:600}
+#selectionSearch[hidden]{display:none}
+.ri-excerpt{padding:10px 0;border-top:1px solid var(--line)}
+.ri-task{margin:6px 0;padding-left:9px;border-left:2px solid var(--line)}
+.ri-task p{margin:4px 0}
+.ri .ri-task details[open]{width:100%}

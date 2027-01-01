@@ -1,0 +1,18 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {compare,E}=require("./review-i5.cjs");
+for(const text of ["Льняной холст закреплён на сосновом подрамнике","Холст натянут на подрамник из древесины."])assert.equal(E.extract(text)[0].role,"основа");
+assert.equal(E.extract("Утраты грунта на холсте.").at(-1).role,"основа");
+const mixed=E.extract("В слое грунта предположительно азурит, в живописи установлена киноварь.");
+assert.equal(mixed.at(-1).status,"результат");
+assert.equal(mixed.at(-1).layer,"красочный слой");
+assert.equal(compare("","Проба № 4 содержит азурит.").length,0);
+assert.equal(compare("","Проба № 3 не содержит азурит.").length,0);
+assert.equal(compare("","В пробе № 3, возможно, азурит.").length,0);
+assert.equal(compare("Проба № 3. Азурит не подтверждён методом Raman.").length,1);
+assert.equal(compare("Проба № 3. Киноварь подтверждена методом Raman.").length,1);
+assert.equal(compare("Проба № 3. РФА выявил азурит.").length,1);
+assert.equal(compare("","В пробе № 3 в грунте установлен азурит.","Проба № 3. В красочном слое вероятно присутствует азурит.").length,0);
+assert.equal(compare("","Образец № 7 содержит киноварь.","В образце № 7, вероятно,\nприсутствует киноварь.").length,1);
+assert.equal(compare("Образец № 7. Методом Raman подтверждена киноварь.","Образец № 7 содержит киноварь.","В образце № 7, вероятно,\nприсутствует киноварь.").length,0);
+console.log("Scoped assertions, additional examples OK");

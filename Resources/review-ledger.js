@@ -32,10 +32,13 @@ window.ReviewLedger=(()=>{
   const row={...entry,status,comment,id:uid(),time:now()};
   log.unshift(row);persist();return row;
  }
- function bibliography(doc,entry,hit,text,choice,comment){
+ function citationEntry(doc,entry,hit,version,location){
   const source=hit?StudioEvidence.citation(hit.record):"",page=hit?.page,quote=hit?.quote||"";
-  const key=JSON.stringify([doc.id,entry.start,entry.end,entry.label,entry.fragment,source,page,quote,text]);
-  return event(doc,{key,scope:"literature",label:entry.label,fragment:entry.fragment,start:entry.start,source,page,quote},choice,comment);
+  const key=JSON.stringify([doc.id,location,entry.start,entry.end,entry.label,entry.fragment,source,page,quote,version,hit?.record?.sha256,hit?.record?.edition,entry.status,entry.layer]);
+  return {key,scope:"literature",location,version,label:entry.label,fragment:entry.fragment,start:entry.start,source,page,quote};
+ }
+ function bibliography(doc,entry,hit,version,choice,comment,location=""){
+  return event(doc,citationEntry(doc,entry,hit,version,location),choice,comment);
  }
  function validate(doc){
   for(const name of ["readingLinks","reviewLog","labRoles"]){
@@ -66,6 +69,7 @@ window.ReviewLedger=(()=>{
     button(p,"Оставить исследованием",()=>change("lab"));
    }
   }
+  for(const r of doc.reviewLog||[])add("Журнал рецензирования",r.label,[r.time,r.status,r.comment,r.fragment,r.basis,r.source,r.page&&"стр. "+r.page].filter(Boolean).join(" · "));
   for(const r of [...(doc.readingLinks||[]),...rows.filter(x=>legacy(x)==="source")]){
    const p=add("Подборка источников",r.title,[r.source,r.page&&"стр. "+r.page,r.publicationTarget?.label,r.comment,r.quote].filter(Boolean).join(" · "));
    if(r.contextRef)p.append(PassportSpace.openSaved(r.contextRef));
@@ -75,5 +79,5 @@ window.ReviewLedger=(()=>{
    if(r.articleID)button(p,"Открыть источник",()=>PassportSpace.reference("library",r.articleID,r.page));
   }
  }
- return {legacy,kind,classify,research,reference,event,bibliography,validate,show};
+ return {citationEntry,legacy,kind,classify,research,reference,event,bibliography,validate,show};
 })();

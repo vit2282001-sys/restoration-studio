@@ -29,6 +29,7 @@ with sync_playwright() as pw:
  expect(p.locator('#referenceFrame')).to_have_attribute('data-review-page','7')
  expect(frame.locator('#pdfPage')).to_have_value('7')
  p.locator('#contextClose').click()
+ item.locator('[data-review=comment]').click()
  item.locator('[data-comment]').fill("Сверить протокол.")
  item.locator('[data-review=verify]').click()
  expect(item).to_have_count(0)

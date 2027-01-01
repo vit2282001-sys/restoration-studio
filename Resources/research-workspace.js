@@ -89,35 +89,83 @@ window.StudioWorkspace=(()=>{
   return [d.title,d.sourceText,d.notes,...fields].filter(Boolean).join("\n");
  }
  function select(d){
-  docId=d?.id||"";draft=d?docText(d):"";report=null;remote=[];networkInfo="";
+  runId++;origin=null;docId=d?.id||"";draft=d?docText(d):"";report=null;remote=[];networkInfo="";
+ }
+ let origin=null,limit=12;
+ const available=hit=>hit.page&&/^[a-z0-9_-]+$/i.test(hit.record.id||"");
+ async function excerpt(doc,input){
+  const start=input.selectionStart,end=input.selectionEnd;
+  if(start===end)return toast("Выделите фрагмент в поле паспорта.");
+  const field=wordingFields(doc).find(f=>f.selector&&$(f.selector)===input);
+  if(!field)return toast("Выберите поле паспорта.");
+  select(doc);origin={selector:field.selector,label:field.label,start,end,key:field.key};
+  draft=input.value.slice(start,end);nav("review");
+  try{await review(false)}catch(e){toast(e.message)}
+ }
+ function back(){
+  const target=origin,d=getDoc(docId);if(!d)return;
+  view=d.id;tab="form";render();
+  if(!target)return;
+  const input=$(target.selector);
+  if(!input)return;
+  for(let el=input.closest("details");el;el=el.parentElement?.closest("details"))el.open=true;
+  input.focus();input.scrollIntoView({block:"center"});
+  if(input.value.slice(target.start,target.end)===draft)input.setSelectionRange(target.start,target.end);
+ }
+ function parallels(){
+  const items=new Map();
+  for(const {material:m} of ReviewMaterials.mentions(draft))items.set(m.id,m);
+  const related=PassportSpace.topics(draft,origin?.key);
+  const methods=StudioProtocols.methods.filter(m=>related.includes(m.op)||m.materials.some(id=>items.has(id)));
+  return '<div class="flex">'+[...items.values()].map(m=>action("material",m.name,false,m.id)).join("")+
+   (methods.length?'<details><summary>Методики по теме · '+methods.length+'</summary>'+methods.map(m=>action("protocol",m.title,false,m.id)).join("")+'</details>':"")+'</div>';
+ }
+ function resultList(doc){
+  const groups=report.publications;
+  const logs=(doc?.reviewLog||[]).filter(x=>x.scope==="literature");
+  const stale=logs.some(x=>x.location===report.location&&x.version!==report.version);
+  function card(hit,address){
+   const record=hit.record;
+   const commands=available(hit)?action("page","Открыть источник",false,address):"";
+   const decisions=!doc?"":hit.entries.map((entry,j)=>{
+    const id=address+"-"+j,info=ReviewLedger.citationEntry(doc,entry,hit,report.version,report.location);
+    const last=logs.find(x=>x.key===info.key);
+    const status=last?.status==="Отменено"?null:last;
+    return '<div class="ri-task"><small>'+esc([origin?.label,entry.label,entry.layer,entry.status].filter(Boolean).join(" · "))+'</small><p>'+esc(entry.fragment)+'</p>'+
+      (status?'<strong>'+esc(status.status)+'</strong> '+esc(status.comment)+' ':"")+
+      '<div class="flex">'+(status?action("decision","Отменить",false,id+"|Отменено"):
+      action("decision","Отметить рассмотренным",false,id+"|Рассмотрено")+action("decision","Отклонить совпадение",false,id+"|Отклонено"))+
+      '<details><summary>Добавить комментарий</summary><textarea rows="2" maxlength="1800" id="conclusion-'+id+'">'+esc(status?.comment)+'</textarea>'+action("decision","Сохранить комментарий",false,id+"|"+(status?.status||"Комментарий"))+'</details></div></div>';
+   }).join("");
+   return '<div class="ri-excerpt"><b>'+esc(hit.type)+'</b> · '+esc(hit.nearby.join(", "))+'<blockquote>'+esc(hit.quote)+'</blockquote>'+
+    '<div class="flex">'+commands+(doc?action("collect","Сохранить ссылку",false,address)+action("associate","Связать с записью…",false,address):"")+'</div>'+decisions+'</div>';
+  }
+  return '<section class="panel"><div class="section-title"><h3>Публикации · '+groups.length+'</h3>'+
+   action("online","Искать в научных каталогах")+'</div><small>Внешний запрос · art conservation '+esc(E.keywords(report.entities).slice(0,2).join(" "))+'</small><div id="ri-network" role="status">'+esc(networkInfo)+'</div>'+
+   (stale?'<p>Были решения по другой редакции. Нужна повторная сверка.</p>':"")+
+   (groups.length?'<p>Совпадение терминов не устанавливает состав или технику произведения.</p>':'<p>В доступных текстах совпадений не найдено.</p>')+
+   parallels()+'</section>'+groups.slice(0,limit).map(({record:r,excerpts:h},i)=>
+    '<article class="panel ri-result"><h3>'+esc(r.title)+'</h3><p class="muted">'+esc([r.author,r.publisher,r.edition,r.year,E.doi(r.doi)].filter(Boolean).join(" · "))+" "+link(E.source(r),"Издатель")+'</p>'+
+    card(h[0],i+"-0")+(h.length>1?'<details><summary>Другие фрагменты · '+(h.length-1)+'</summary>'+h.slice(1).map((x,j)=>card(x,i+"-"+(j+1))).join("")+'</details>':"")+'</article>').join("")+
+    (groups.length>limit?action("moreMatches","Показать ещё"):"")+
+    (remote.length?'<h3>Результаты каталогов · '+remote.length+'</h3>'+remote.map(p=>publication({p,why:["Поиск по терминам паспорта"]})).join(""):"");
  }
  function reviewPage(){
-  const source=getDoc(docId);
-  const fields='<section class="panel"><select id="ri-doc" aria-label="Паспорт"><option value="">Вставить текст для проверки</option>'+state.documents.map(d=>'<option value="'+esc(d.id)+'" '+(docId===d.id?"selected":"")+'>'+esc(d.title)+'</option>').join("")+'</select>'+
-    '<textarea id="ri-text" rows="5" placeholder="Описание объекта, повреждения, исследования и выполненные работы">'+esc(draft)+'</textarea>'+
-    (source&&archiveFor(source)?'<p>Показано начало большого документа. '+action("whole","Прочитать все части")+'</p>':"")+
-    '<div class="flex">'+action("review","Сверить с библиотекой",true)+action("read","Открыть файл")+(report?action("export","Скачать рецензию в формате Word"):"")+'</div></section>';
-  let result="";
-  if(report){
-   const lines=E.lines(report);
-   result='<section class="panel"><div class="section-title"><h3>Распознано в паспорте</h3><span class="muted">Источников с найденными терминами · '+report.refs.length+'</span></div>'+
-    (report.reviewTips||[]).map(t=>'<p>'+esc(t.kind)+" · «"+esc(t.quote)+"»<br>"+esc(t.reason)+'</p>').join("")+
-    lines.slice(2,2+new Set(report.entities.map(x=>x.kind)).size).map(x=>'<p>'+esc(x)+'</p>').join("")+
-    (report.entities.some(x=>x.kind==="operation")?'<p>'+esc(lines.find(x=>x.startsWith("В порядке"))||"")+'</p>':"")+
-    '<p class="ri-warning">'+(report.refs.length?"":"В доступных текстах совпадений по выбранным терминам не найдено. ")+'Совпадение терминов не подтверждает безопасность или применимость вмешательства.</p>'+
-    '<div class="flex">'+action("online","Искать в научных каталогах")+'<span class="muted">Запрос · art conservation '+esc(E.keywords(report.entities).slice(0,2).join(" "))+'</span></div><p id="ri-network" role="status">'+esc(networkInfo)+'</p></section>'+
-    report.findings.map(({entry,hit,limit,alternatives},i)=>'<article class="panel ri-result"><h3>'+esc(entry.label)+" · "+esc(entry.status)+'</h3><small>ПАСПОРТ</small><p>'+esc(entry.fragment)+'</p><p>'+esc(entry.layer)+'</p>'+
-      (source?'<textarea id="conclusion-'+i+'" placeholder="Комментарий специалиста"></textarea>'+["Принять","Отклонить","Изменить"].map(x=>action("decision",x,false,i+"|"+x)).join(""):"")+
-      (hit?'<small>'+esc(hit.type)+'</small><blockquote>'+esc(hit.quote)+'</blockquote><b>'+esc(hit.record.title)+'</b><p class="muted">'+esc([hit.record.author,hit.record.publisher,hit.record.year,E.doi(hit.record.doi)].filter(Boolean).join(" · "))+' '+link(E.source(hit.record),"Оригинал")+'</p><p><strong>Совпадение по терминам</strong> · '+esc(hit.nearby.join(", "))+' · '+hit.confirmation+'</p>':'<p>В доступных текстах совпадений по этому термину не найдено.</p>')+
-      '<p><strong>Ограничение</strong> · материалы объекта и условия обработки могут отличаться от описанных в публикации.</p><p><strong>Рекомендация</strong> · '+esc(limit)+'</p>'+
-      (alternatives?.length?'<details><summary>Другие совпадения · '+alternatives.length+'</summary>'+alternatives.map(p=>'<p>'+link(E.source(p),p.title)+' '+esc(p.year||"")+'</p>').join("")+'</details>':"")+'</article>' ).join("")+
-    (remote.length?'<h3>Результаты каталогов · '+remote.length+'</h3>'+remote.map(p=>publication({p,why:["Поиск по терминам паспорта"]})).join(""):"");
-  }
-  return page(banner("Научное рецензирование","Поиск терминов в доступном тексте PDF. Страницы с пометкой OCR не используются для цитат. Для внешнего поиска передаются только термины из словаря.")+fields+result);
+  const d=getDoc(docId);
+  return page('<header class="ri-head"><h2>Литература по фрагменту</h2>'+(d?action("back","К паспорту"):"")+'</header>'+
+    '<section class="panel"><select id="ri-doc" aria-label="Паспорт"><option value="">Отдельный текст</option>'+state.documents.map(x=>'<option value="'+esc(x.id)+'" '+(docId===x.id?"selected":"")+'>'+esc(x.title)+'</option>').join("")+'</select>'+
+    '<p>'+esc(origin?.label||"")+'</p><textarea id="ri-text" rows="3" placeholder="Выделенный фрагмент или текст для поиска">'+esc(draft)+'</textarea>'+
+    (d&&archiveFor(d)&&!origin?action("whole","Прочитать все части"):"")+
+    '<div class="flex">'+action("review","Сверить с библиотекой",true)+action("read","Открыть файл")+
+    (/подрамник/iu.test(draft)?action("stretcher","О подрамнике"):"")+
+    (report?action("export","Автоматическая подборка · Word"):"")+'</div></section>'+(report?resultList(d):""));
  }
- function word(){
+ function exportReview(lines){
+  return call("export",{filename:"Рецензия специалиста.docx",docx:true,text:base64(word(lines))});
+ }
+ function word(lines=E.lines(report)){
   const xml=s=>esc(s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,""));
-  const paragraphs=E.lines(report).map((text,i)=>'<w:p><w:r><w:rPr><w:sz w:val="'+(i===0?36:22)+'"/></w:rPr><w:t xml:space="preserve">'+xml(text)+'</w:t></w:r></w:p>').join("");
+  const paragraphs=lines.map((text,i)=>'<w:p><w:r><w:rPr><w:sz w:val="'+(i===0?36:22)+'"/></w:rPr><w:t xml:space="preserve">'+xml(text)+'</w:t></w:r></w:p>').join("");
   return packWord({
    "[Content_Types].xml":'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
    "_rels/.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
@@ -260,7 +308,7 @@ window.StudioWorkspace=(()=>{
   setup=false;
   refresh().catch(e=>toast(e.message));
  }
- async function review(online){
+ async function review(online,subject=""){
   const text=$("#ri-text").value;
   if(!text.trim())throw Error("Укажите текст паспорта");
   draft=text;const current=++runId;
@@ -277,7 +325,11 @@ window.StudioWorkspace=(()=>{
   const context=profile.personal?E.unique(archive.flatMap(d=>d.terms)):[];
   const local=items.map(p=>S.rank(p,profile,[],context)).sort((a,b)=>b.score-a.score).map(x=>x.p);
   remote=found;networkInfo=info;
-  report=E.review(text,[...local,...remote]);report.reviewTips=window.StudioReview?.compact(text)||[];render();
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  if(current!==runId||text!==draft||view!=="review")return;
+  report=E.review(text,[...local,...remote],subject);
+  report.version=base64(new Uint8Array(digest));report.location=origin?JSON.stringify(origin):"text";
+  limit=12;render();
  }
  let runId=0;
  function choose(which){
@@ -295,12 +347,28 @@ window.StudioWorkspace=(()=>{
  }
  async function handle(id,el){
   const k=el.dataset.key;
-  if(id==="decision"){
-   const [i,choice]=k.split("|"),d=getDoc(docId),row=report?.findings[i];
-   if(!row||!d||$("#ri-text").value!==draft)throw Error("Повторите проверку паспорта");
-   const comment=$("#conclusion-"+i).value.trim();
-   ReviewLedger.bibliography(d,row.entry,row.hit,draft,choice,comment);
-   toast("Решение сохранено в журнале рецензирования");return
+  if(id==="back")return back();
+  if(id==="material")return PassportSpace.reference("materials",k);
+  if(id==="protocol")return PassportSpace.reference("treatments",k);
+  if(id==="moreMatches"){limit+=12;render();return}
+  if(id==="stretcher")return review(false,"подрамник");
+  if(["decision","page","collect","associate"].includes(id)){
+   const [address,choice]=k.split("|"),[i,j,h]=address.split("-"),d=getDoc(docId);
+   const hit=report?.publications[i]?.excerpts[j];
+   if(!hit||$("#ri-text").value!==draft)throw Error("Повторите поиск");
+   if(id==="page"&&available(hit))return PassportSpace.reference("library",hit.record.id,hit.page);
+   if(!d)throw Error("Выберите паспорт");
+   const citation=E.citation(hit.record);
+   if(id==="collect"){
+    const added=ReviewLedger.reference(d,{title:hit.record.title,articleID:available(hit)?hit.record.id:null,source:citation,page:hit.page,quote:hit.quote,fragment:hit.entries[0]?.fragment,publicationLocation:report.location});
+    toast(added?"Ссылка сохранена":"Ссылка уже в подборке");return;
+   }
+   if(id==="associate")return linkPublication({citation,key:hit.record.id,page:hit.page,quote:hit.quote,doc:d.id});
+   const comment=choice==="Отменено"?"":$("#conclusion-"+address).value.trim();
+   ReviewLedger.bibliography(d,hit.entries[h],hit,report.version,choice,comment,report.location);
+   const positions=[...document.querySelectorAll(".ri-result details")].map(x=>x.open),scroll=$("#main").scrollTop;
+   render();document.querySelectorAll(".ri-result details").forEach((x,n)=>x.open=positions[n]);$("#main").scrollTop=scroll;
+   return;
   }
   if(id==="from"){select(getDoc(k));return nav("review")}
   if(id==="skip"){await save(defaults());return nav("overview")}
@@ -333,7 +401,7 @@ window.StudioWorkspace=(()=>{
    if(doc.id===docId){draft=parts.join("");report=null;render()}
   }
   if(id==="review"||id==="online")return review(id==="online");
-  if(id==="export"&&report&&$("#ri-text").value===draft)return call("export",{filename:"Научная рецензия.docx",docx:true,text:base64(word())});
+  if(id==="export"&&report&&$("#ri-text").value===draft)return call("export",{filename:"Автоматическая подборка литературы.docx",docx:true,text:base64(word())});
   if(id==="filter"){category=k;visible=20;if(k==="saved")day="";render()}
   if(id==="more"){visible+=20;render()}
   if(id==="openlibrary"){
@@ -393,9 +461,9 @@ window.StudioWorkspace=(()=>{
  });
  document.addEventListener("input",e=>{
   if(e.target.id==="ri-text"){
-   draft=e.target.value;
+   origin=null;draft=e.target.value;
    if(report){report=null;remote=[];const pos=e.target.selectionStart;render();$("#ri-text").focus();$("#ri-text").setSelectionRange(pos,pos)}
   }
  });
- return {start,handle,draftHints,settingsBlock,aiAllowed:()=>profile.ai,views:{profile:profilePage,archive:archivePage,monitor:monitorPage,review:reviewPage}};
+ return {excerpt,exportReview,start,handle,draftHints,settingsBlock,aiAllowed:()=>profile.ai,views:{profile:profilePage,archive:archivePage,monitor:monitorPage,review:reviewPage}};
 })();

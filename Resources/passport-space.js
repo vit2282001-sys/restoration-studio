@@ -60,6 +60,8 @@ window.PassportSpace=(()=>{
  // A mention belongs to its clause and layer. Keep the catalogue accessible even without a match.
  function topics(input,field,materials=false){
   const found=new Set();
+  // Scope incidental stretchers to their own phrase; retain the support.
+  input=input.replace(/((?:холст|полотн)[а-яё]*\s+(?:натянут|закрепл|смонтир)[а-яё]*)\s+на\s+[^.;\n]*?подрамник[а-яё]*/giu,"$1.");
   for(const clause of input.replace(/[^.;!\n?]+[?]?/gu,s=>/\?|предположительно|возможно|вероятно|допускается,? что|по предварительной оценке|по описи|по архивным данным|не исключено|в прошлом|ранее|в публикации|в источнике/iu.test(s)?".":s).toLowerCase().replace(/ё/g,"е").split(/[.,;:!?\n]|(?:^|\s)(?:но|однако|тогда как|а также|зато|а)\s/u)){
    const words=clause.match(/[а-я]+/gu)||[];
    const has=re=>words.some(w=>re.test(w));
@@ -93,7 +95,7 @@ window.PassportSpace=(()=>{
    if(support&&has(/^стекл/)&&has(/^(чешу|отсло|шелуш)/))found.add("glass");
    if((canvas||field==="support"&&!has(/^(доск|стекл|бумаг|дерев|надпис|этикет|наклей|стикер|пленк)/))&&!ground&&!coating&&has(/^(прорыв|разрыв|разорван)/))found.add("butt");
    if(has(/^кромо?к/)&&(loss||damage||has(/^(деформ|дублир|разрыв)/)))found.add("edge");
-   if(canvas&&has(/^дублир/))found.add("lining");
+   if(canvas&&has(/^дублир/)&&!window.StudioEvidence?.extract(input).some(x=>x.label==="Дублирование"&&x.performed===false))found.add("lining");
    if(ground&&loss)found.add("ground");
    if((paint||ground)&&has(/^кракелюр/)&&has(/^(жестк|приподнят|покороб|домик)/))found.add("cupping");
    if(paint&&has(/^(фактур|рельеф|пастозн)/)&&has(/^(очист|расчист|загрязн)/))found.add("relief");
@@ -253,7 +255,15 @@ window.PassportSpace=(()=>{
   form.before(toolbar,layout);layout.append(form,panel);
   const sectionsInForm=[...form.querySelectorAll(".form-section")];
   const fieldFor=k=>form.querySelector('[data-form="'+k+'"],[data-grid="'+k+'"]');
+  let focused;
+  const search=control("Литература по выделению",()=>{if(focused)StudioWorkspace.excerpt(d,focused)},"jump");
+  search.id="selectionSearch";search.hidden=true;
+  const showSearch=input=>{focused=input;search.hidden=!(input?.matches("[data-form],[data-grid]")&&input.selectionEnd>input.selectionStart)};
+  form.addEventListener("select",e=>showSearch(e.target),true);
+  form.addEventListener("keyup",e=>showSearch(e.target));
+  form.addEventListener("mouseup",e=>showSearch(e.target));
   const activate=input=>{
+   showSearch(input);
    const k=input.dataset.form||input.dataset.grid||(input.dataset.extra?"work":"museum");
    const key=contextKey(k),previous=last.get(d.id);
    const row=input.dataset.row??input.closest(".operation")?.dataset.operation;
@@ -289,7 +299,7 @@ window.PassportSpace=(()=>{
    if(!collapsed&&matchMedia("(max-width:1040px)").matches)
     main.scrollTop+=panel.getBoundingClientRect().top-main.getBoundingClientRect().top-toolbar.offsetHeight-8;
   },"jump context-toggle");
-  toggle.dataset.contextToggle="";toggle.setAttribute("aria-controls",panel.id);toolbar.append(toggle);
+  toggle.dataset.contextToggle="";toggle.setAttribute("aria-controls",panel.id);toolbar.append(search,toggle);
   const visibility=()=>{
    panel.hidden=collapsed;toggle.setAttribute("aria-expanded",String(!collapsed));
    toggle.textContent=collapsed?"＋ Контекст":"− Контекст";

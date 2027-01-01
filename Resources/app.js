@@ -82,8 +82,8 @@ function navRow(id,icon,name,count=""){return '<button aria-label="'+esc(name)+'
 let passportQuery="", passportsCollapsed=true;
 function renderSide(){const count=state.documents.reduce((n,d)=>n+openIssues(d).length,0);
  const section=(title,rows)=>L('<div class="nav-group"><span class="nav-label">'+title+'</span><nav class="nav">')+rows+'</nav></div>';
- const work=navRow("overview","▤",say("Главная панель","Dashboard"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка текста","Text review"))+navRow("archive","▧",say("Архив паспортов","Project archive"))+navRow("profile","◎",say("Профиль","Profile"));
- return '<div class="side-menu">'+L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Restoration<br>Studio</h1><small>Research workspace</small></div></div>')+section(say("Рабочее пространство","Workspace"),work)+section(say("Материалы","Materials"),navRow("materials","◈",say("Каталог материалов","Materials catalogue")))+section(say("Научные исследования","Scientific research"),navRow("methods","⌕",say("Методы научных исследований","Research methods"))+navRow("review","≡",say("Научная рецензия","Scientific review"))+navRow("monitor","◷",say("Научный мониторинг","Research feed")))+section(say("Реставрация и консервация","Conservation"),navRow("treatments","◇",say("Методики реставрации и консервации","Conservation treatments")))+section(say("Библиотека","Library"),navRow("library","▥",say("Публикации и PDF","Publications and PDFs")))+
+ const work=navRow("overview","▤",say("Главная панель","Dashboard"),state.documents.length)+navRow("allIssues","◉",L("Замечания"),count)+navRow("editor","✎",L("Научный редактор"))+navRow("assistant","✧",say("Проверка отдельных текстов","Standalone text review"))+navRow("archive","▧",say("Архив паспортов","Project archive"))+navRow("profile","◎",say("Профиль","Profile"));
+ return '<button id="mainMenu" aria-label="Меню" title="Меню">☰</button><div class="side-menu">'+L('<div class="brand"><div class="brand-mark">Р</div><div><h1>Restoration<br>Studio</h1><small>Research workspace</small></div></div>')+section(say("Рабочее пространство","Workspace"),work)+section(say("Материалы","Materials"),navRow("materials","◈",say("Каталог материалов","Materials catalogue")))+section(say("Научные исследования","Scientific research"),navRow("methods","⌕",say("Методы научных исследований","Research methods"))+navRow("review","≡",say("Литература по фрагменту","Find literature"))+navRow("monitor","◷",say("Научный мониторинг","Research feed")))+section(say("Реставрация и консервация","Conservation"),navRow("treatments","◇",say("Методики реставрации и консервации","Conservation treatments")))+section(say("Библиотека","Library"),navRow("library","▥",say("Публикации и PDF","Publications and PDFs")))+
  '</div><section class="side-docs'+(passportsCollapsed?' is-collapsed':'')+'"><div class="passport-header">'+
  '<button type="button" id="passportToggle" class="passport-toggle" aria-expanded="'+!passportsCollapsed+'" aria-controls="passportBody">'+esc(say("Паспорта объектов","Object passports"))+'</button>'+
  '<button type="button" class="passport-add" data-action="addDoc" aria-label="'+esc(say("Добавить паспорт","Add passport"))+'" title="'+esc(say("Добавить паспорт","Add passport"))+'">+</button></div>'+
@@ -178,7 +178,7 @@ function renderDoc(d){
  if(tab==="laboratory")body='<section class="panel"><h3>Результаты исследований</h3><form id="lab-form"><p>Метод или вид документа</p><input required name="title" maxlength="160"><p>Точка отбора, слой</p><input name="location"><p>Прибор, режим и условия измерения</p><input name="instrument"><p>Заключение и автор</p><textarea name="comment"></textarea><p>Спектр, карта, фотография или протокол</p><input type="file" name="attachment"><button class="btn primary">Сохранить</button></form><p>Вложения хранятся на устройстве отдельно от экспорта паспорта.</p><div id="lab-list"></div></section>';
  if(tab==="source")body=renderSource(d);
  if(tab==="audit")body=L('<div class="panel"><div class="section-title"><h3>Журнал изменений</h3></div>')+'<div id="auditEntries">'+auditList(d)+'</div></div>';
- return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Научная рецензия","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(say("Изменить реквизиты","Edit details"),"editDoc","btn")+button(say("Проверить текст","Review text"),"askDoc","btn primary"))+
+ return header(L("Паспорт"),d.title,[d.subtitle,d.year,d.inventory].filter(Boolean).join(" · "),button(L("Открыть в Word"),"openWord","btn secondary") + button(L("Научный редактор"),"ed-enter","btn")+button("Поиск литературы","ri-from","btn",'data-key="'+esc(d.id)+'"')+button(say("Изменить реквизиты","Edit details"),"editDoc","btn")+button(say("Отдельная проверка текста","Standalone text review"),"askDoc","btn"))+
  statusControls(d)+'<div id="statusRisk">'+(d.signedSourceChanged&&d.stage==="signed"?'<p class="notice">'+say("Источник изменён после отметки о подписи. Сверьте редакцию.","Source changed after signing. Check the revision.")+'</p>':"")+'</div><details class="report-progress"><summary>'+say("Этапы и рабочая запись","Stages and notes")+'</summary>'+
  L('<div class="layout2"><div class="panel"><div class="section-title"><h3>Этапы реставрации и оформления</h3>')+button(L("Править"),"editMilestones","btn small")+'</div>'+d.milestones.map(m=>'<div class="milestone"><strong>'+esc(L(m.label))+'</strong>'+chip(milestones[m.status])+'<p>'+esc(m.evidence==="Не подтверждено."?L(m.evidence):m.evidence)+'</p></div>').join("")+'</div>'+
  '<div class="panel"><label class="field-label" for="docNotes">'+L("Рабочая запись")+'</label><textarea id="docNotes" style="width:100%">'+esc(d.notes)+'</textarea><div class="actions" style="margin-top:8px">'+button(L("Сохранить запись"),"saveNotes","btn small")+'</div></div></div>'+
@@ -205,8 +205,8 @@ function refreshPassportFilter(){
 }
 function renderSidebar(){
  const menuScroll=$(".side-menu")?.scrollTop||0,listScroll=$("#passportList")?.scrollTop||0;
- $("#sidebar").innerHTML='<button id="mainMenu" aria-label="Меню" title="Меню">☰</button>'+renderSide();
- const collapse=()=>{$(".shell").classList.remove("menu-open");$("#mainMenu").setAttribute("aria-expanded","false")};
+ $("#sidebar").innerHTML=renderSide();
+ const collapse=()=>{$(".shell").classList.remove("menu-open");$("#mainMenu").setAttribute?.("aria-expanded","false")};
  collapse();$("#mainMenu").onclick=()=>$("#mainMenu").setAttribute("aria-expanded",String($(".shell").classList.toggle("menu-open")));
  refreshPassportFilter();
  const menu=$(".side-menu"),list=$("#passportList"),search=$("#passportSearch"),toggle=$("#passportToggle");
@@ -220,7 +220,7 @@ function renderSidebar(){
   $(".side-docs").classList.toggle("is-collapsed",passportsCollapsed);
  };
 }
-function render(){window.PhotoDesk?.close();renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
+function render(){if($("#modal")?.open&&$("#modal").classList.contains("review-side"))$("#modal").close();window.PhotoDesk?.close();renderSidebar();let html;if(view==="overview")html=renderOverview();else if(view==="allIssues")html=header(L("Контроль качества"),L("Замечания"),L("Редактируйте формулировки и фиксируйте фактические основания закрытия."))+issueList(state.documents,true);else if(view==="editor")html=edRender();else if(view==="assistant")html=assistant();else if(view==="settings")html=settings();else if(Object.hasOwn(window.StudioWorkspace?.views||{},view))html=window.StudioWorkspace.views[view]();else if((["materials","methods","library"].includes(view)||view==="treatments"))html=renderReference(view);else {const d=getDoc();html=d?renderDoc(d):renderOverview();}$("#main").innerHTML=html;
  if(getDoc()&&tab==="form"){window.PassportSpace?.mount(getDoc());window.PassportEditor?.mount(getDoc())}
  if(getDoc()&&["photos","form","issues","laboratory"].includes(tab))window.PhotoDesk?.mount(getDoc()).catch(e=>toast(e.message));
  if(tab==="laboratory"&&getDoc()&&$("#lab-form"))showLabs(getDoc()).catch(e=>toast(e.message));$("#main").classList?.toggle?.("reference-main",(["materials","methods","library"].includes(view)||view==="treatments"));
@@ -233,8 +233,11 @@ function render(){window.PhotoDesk?.close();renderSidebar();let html;if(view==="
 
  }if(view==="assistant"){const log=$("#chatLog");if(log)log.scrollTop=log.scrollHeight;}}
 function nav(id){view=id;tab="issues";issueFilter="all";statusFilter="unresolved";render();$("#main").scrollTop=0;}
-function modal(title,desc,fields,submit){
- const dialog=$("#modal");dialog.wordingRun=null;$("#modalBody").innerHTML='<h3>'+esc(title)+'</h3><div class="modal-scroll">'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('</div><div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');dialog.showModal();
+function modal(title,desc,fields,submit,side=false){
+ const dialog=$("#modal");dialog.wordingRun=null;
+ if(dialog.open&&dialog.classList.contains("review-side")&&!side){dialog.reviewCleanup?.();dialog.close()}
+ dialog.classList.toggle("review-side",side);
+ $("#modalBody").innerHTML='<h3>'+esc(title)+'</h3><div class="modal-scroll">'+(desc?'<p>'+esc(desc)+'</p>':"")+fields+L('</div><div class="modal-actions"><button type="button" class="btn" id="cancelModal">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>');if(!dialog.open){if(side)dialog.show();else dialog.showModal()}
  $("#cancelModal").onclick=()=>dialog.close();
  $("#modalForm").onsubmit=async e=>{e.preventDefault();let fd=Object.fromEntries(new FormData(e.target).entries());try{if(await submit(fd)!==false)dialog.close();}catch(err){toast(err.message);}};
 }
@@ -608,7 +611,7 @@ async function linkPublication(publication){
   });
  const docSelect=$("#fld_doc"),targetSelect=$("#fld_target");
  const refresh=()=>targetSelect.replaceChildren(...(targetsByDoc.get(docSelect.value)||[]).map(([id,label])=>new Option(label,id)));
- if(getDoc())docSelect.value=getDoc().id;
+ if(publication.doc&&getDoc(publication.doc))docSelect.value=publication.doc;else if(getDoc())docSelect.value=getDoc().id;
  docSelect.addEventListener("change",refresh);
  refresh();
 }
@@ -1108,7 +1111,7 @@ function draftPanel(d){
  '<div class="pref-grid">'+identity(d).map(([k,v])=>'<div><span class="field-label">'+esc(k)+'</span><br>'+esc(v||missing())+'</div>').join("")+'</div>'+
  '</details><div class="flex passport-tools"><button class="btn" data-op="import">Создать из DOCX</button><button class="btn" data-op="preset">Реквизиты организации</button><button class="btn" data-op="project">Архив произведения</button>'+
  (Object.keys(suggested).length?button(say("Из источника","From source")+" · "+Object.keys(suggested).length,"autoForm","btn secondary"):"")+
- button(say("Сверить со справочником","Check against glossary"),"deskDraft","btn secondary")+button(say("Проверить формулировки","Check wording"),"offlineForm","btn secondary")+
+ button(say("Сверить со справочником","Check against glossary"),"deskDraft","btn secondary")+button(say("Проверить паспорт","Review passport"),"offlineForm","btn secondary")+
  (native&&window.StudioWorkspace?.aiAllowed()?button(say("Анализ OpenAI…","OpenAI review…"),"onlineForm","btn secondary"):"")+
  button("Просмотр","viewWord")+button("DOCX","wordForm","btn primary")+(native?button("PDF","pdfForm"):"")+'</div>'+
  (window.StudioWorkspace?.draftHints()||"")+
@@ -1404,7 +1407,7 @@ function editorialReview(fields,doc,context){
  const {tips:checks,all}=StudioReview.analyze(fields,doc,context);
  const seen=new Set(),out=[];
  for(const t of [...checks,...tips]){
-  const id=[t.field.selector,t.field.index,t.field.label,t.start,t.reason].join("|");
+  const id=JSON.stringify([t.field.selector,t.field.index,t.field.label,t.start,t.reason,t.related?.field.selector,t.related?.start,t.related?.text,t.source?.id,t.source?.page]);
   if(seen.has(id))continue;
   seen.add(id);
   if(t.type==null){
@@ -1423,15 +1426,15 @@ async function reviewPanel(doc){
  const fields=wordingFields(doc),archiveID=doc.sourceArchiveID,source=doc.sourceText,form=doc.form;
  const dialog=$("#modal");
  const show=(title,desc,html="")=>{
-  modal(title,desc,html,()=>{});
+  modal(title,desc,html,()=>{},true);
   $("#cancelModal").hidden=true;
   $("#modalForm").querySelector('[type=submit]').textContent="Закрыть";
  };
- show("Проверка формулировок","Читаю содержательные поля и сохранённый текст оригинала.");
+ show("Проверка паспорта","Читаю содержательные поля и сохранённый текст оригинала.");
  const run={};
  dialog.wordingRun=run;
  const active=()=>dialog.open&&dialog.wordingRun===run&&getDoc()===doc&&tab==="form"
-  &&doc.sourceArchiveID===archiveID&&doc.sourceText===source&&doc.form===form;
+  &&doc.sourceArchiveID===archiveID&&doc.sourceText===source;
  const addSource=(text,index)=>fields.push({section:"Источник паспорта",label:index===null?"Источник паспорта":"Источник · часть "+(index+1),text,index,selector:"#sourceEdit"});
  let result;
  try{
@@ -1459,25 +1462,42 @@ async function reviewPanel(doc){
   return;
  }
  if(!active())return;
+ if(doc.form!==form)return reviewPanel(doc);
  const {tips,sections,characters}=result;
- $("#modalBody h3").textContent=characters?"Проверка формулировок":"Нет текста для проверки";
+ $("#modalBody h3").textContent=characters?"Проверка паспорта":"Нет текста для проверки";
  $("#modalBody p").textContent="Разделов: "+sections+" · Символов: "+characters+" · Замечаний: "+tips.length;
  const findings=document.createElement("div");
+ findings.className="review-content";
+ const changed=()=>{
+  if(!active())return;
+  findings.dataset.stale="true";
+  $("#modalBody p").textContent="Текст изменён. Нужна повторная сверка.";
+ };
+ const main=$("#main");
+ dialog.reviewCleanup?.();
+ main.addEventListener("input",changed);
+ const escape=e=>{if(e.key==="Escape"&&active()&&!document.querySelector("dialog:modal"))dialog.close()};
+ document.addEventListener("keydown",escape);
+ dialog.reviewCleanup=()=>{main.removeEventListener("input",changed);document.removeEventListener("keydown",escape)};
+ dialog.addEventListener("close",()=>{if(!dialog.open&&dialog.wordingRun===run)dialog.reviewCleanup?.()},{once:true});
  reviewControls(findings,doc,result,active,()=>reviewPanel(doc));
  findings.onclick=async event=>{
   const button=event.target.closest("[data-wording-index]");
   if(!button||!active())return;
-  const {field,quote,start}=tips[Number(button.dataset.wordingIndex)];
+  if(findings.dataset.stale)return;
+  const tip=tips[Number(button.dataset.wordingIndex)],peer=button.hasAttribute("data-peer");
+  const {field,start}=peer?tip.related:tip,quote=peer?tip.related.text:tip.quote;
+  if(field.key==="labEntry"){dialog.close();tab="laboratory";render();return}
   try{
    if(Number.isInteger(field.index)){
     const part=await call("readExtract",{archiveID,index:field.index});
     if(!active())return;
     sourceChunk={...part,docId:doc.id,archiveID};
    }
-   dialog.close();
+   if(field.selector==="#sourceEdit"||matchMedia("(max-width:900px)").matches)dialog.close();
    if(field.selector==="#sourceEdit"){tab="source";render();}
-   const input=$(field.selector),group=input?.closest("details");
-   if(group)group.open=true;
+   const input=$(field.selector);
+   for(let group=input?.closest("details");group;group=group.parentElement?.closest("details"))group.open=true;
    if(input){
     input.focus();
     input.scrollIntoView({block:"center"});

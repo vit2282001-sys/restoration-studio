@@ -20,7 +20,7 @@ window.StudioEvidence = (() => {
   ["Графика","graphic art","график[аиу]|гравюр[а-я]*|graphic art|engravings?"],
   ["Рукопись","manuscript","рукопис[а-я]*|manuscripts?"],
   ["Скульптура","sculpture","скульптур[а-я]*|sculptures?"],
-  ["Археологические материалы","archaeological artefacts","археологич[а-я]*|archaeolog[a-z]*"],
+  ["Археологические материалы","archaeological artefacts","археологическ[а-я]+|archaeolog[a-z]*"],
   ["Декоративно-прикладное искусство","decorative arts","декоративно-прикладн[а-я]*|decorative arts"],
   ["Современное искусство","contemporary art","современн[а-я]* искусств[а-я]*|contemporary art"]
  ]);
@@ -107,7 +107,7 @@ window.StudioEvidence = (() => {
  // paragraph boundaries, or coordinated clauses with independent predicates.
  const negative=/(?:^|[\s,])(?:не\s+(?:(?:был[аои]?|буд[еуа][тм]|удалось|следует|нужно|требуется|планируется)\s+){0,2}(?:заверш|провод|прове[слд]|выпол|потреб|требу|примен|использ|предусмотр|выяв|обнаруж|подтверж|установ|идентифиц|найд|делал|воспол|выяв|наблюд|зафикс|планир|укреп|расчищ|дублир|получ|удал|произв|сдела|отмеч|обнар|определ|содерж|удалос|обнаруж)|нет(?:\s|$)|отсутств|отказ(?:ались|аться)? от|исключен|без (?:их |признаков )?|необходимости в .{0,30}нет)|\b(?:no|not|never|without|absent)\b/iu;
  const uncertain=/предварительн[а-я]* оцен|допускается,? что|допускают|можно предположить|предполож|предполага|по-видимому|возможн|вероят|гипотез|не исключ|под вопросом|мог(?:л[аио]?)? (?:быть|использ|явля)|может (?:быть|явля|содерж)|\b(?:may|might|possibly|probably|suspected)\b/iu;
- const plan=/запланир|планиру|намеч|предлага|предстои|предусмотр|будет|будут|рекоменд|решено|решили|решени[ея] (?:о |пров|вып|прибег)|необходимо\s+(?:полностью\s+)?\S+(?:ть|ти)(?:\s|$)|следует |подлежит|план работ|реставрационное задание|предполагается (?:пров|вып|сдел|примен)|\b(?:planned|will|proposed)\b/iu;
+ const plan=/запланир|планиров|планиру|намеч|предлага|предстои|предусмотр|будет|будут|рекоменд|решено|решили|решени[ея] (?:о |пров|вып|прибег)|необходимо\s+(?:полностью\s+)?\S+(?:ть|ти)(?:\s|$)|следует |подлежит|план работ|реставрационное задание|предполагается (?:пров|вып|сдел|примен)|\b(?:planned|will|proposed)\b/iu;
  const done=/завершил|закончил|осуществил|выполнен|выполнил|проведен|провел|провели|проводил|производил|произведен|завершен|завершал|сделан|после (?:завершения |проведения |выполнения )?(?:\S+\s+){0,2}(?:пропитк|расчистк|укреплен|очистк|дублирован|тониров)|укреп(?:ил|лен(?!и))|пропит(?:ан|ал|ывал)|дублирова(?:н(?!и)|ли)|(?:за)?тонирова(?:н|ли)|восполн(?:ил|ен)|очищен|расчищен|удал(?:ен(?!и)|ил)|использова(?:л|н)|примен(?:ил|ен|ял)|\b(?:performed|carried out|completed)\b/iu;
  const result=/выяв(?:лен(?!и)|ил)|установ(?:л|ил)|обнаруж(?:ен|ил)|идентифицирова(?:л|н)|определ(?:ен|ил)|подтверд|зафиксир|наблюда|име(?:ет|ют)|присутству|видны|отмечен|появил|образовал|показал|позволил|по результатам|\b(?:found|identified|detected|observed)\b/iu;
  const predicate=s=>[negative,uncertain,plan,done,result].some(r=>r.test(s));
@@ -115,6 +115,12 @@ window.StudioEvidence = (() => {
   const fence=/[\n.!?;]|,\s*(?:но|а|однако|затем|при этом|тогда как|в то время как)\s+|\s+(?:но|однако|зато|but|whereas)\s+/iu;
   let left=text.slice(Math.max(0,start-160),start).split(fence).pop();
   let right=text.slice(end,end+170).split(fence)[0];
+  // Bind assertion and uncertainty to their subject. Keep a qualifier before
+  // a comma ("вероятно, ..."), but separate the next described object.
+  const nextSubject=/,?\s+(?=(?:с\s+)?изображени|сюжет|на\s+котор|(?:а\s+)?в\s+(?:смежном|другом|слое|грунте|живописи|краске|лаке|пробе)|(?:в\s+)?(?:проб[аеы]|образец)\s*№)/iu;
+  right=right.split(nextSubject)[0];
+  const parts=left.split(/,\s*(?=(?:в|на)\s+(?:проб|сло|грунт|живопис|лак|краск))/iu);
+  if(parts.length>1&&/(?:проб|грунт|живопис|сло|лак|краск)/iu.test(parts.at(-2)))left=parts.at(-1);
   const join=/,\s*|\s+(?:и|and)\s+/iu;
   const localLeft=left.split(join).pop(),localRight=right.split(join)[0];
   if(/(?:установить|проверить|выяснить|уточнить|определить),\s*(?:есть|использ|был|содерж|примен|присутств)/iu.test(left)&&plan.test(left))return (left+text.slice(start,end)+localRight).trim();
@@ -166,12 +172,19 @@ window.StudioEvidence = (() => {
     const tail=text.slice(end,end+150).split(/[.!?;\n]/)[0];
     const refuted=uncertain.test(fragment)&&/,\s*(?:но|однако)\s+(?:исследования?|анализ|результаты)?\s*(?:эт[оау]|гипотезу|этого)?\s*не подтверд/iu.test(tail);
     const trade=/торгов(?:ое|ым) назван|на этикетке|маркировк/iu.test(fragment);
-    const status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
-    const role=roleOf(fragment);
-    const layer=[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
+    let status=refuted?"не подтверждено":trade?"маркировка":classify(fragment,kind);
+    let role=roleOf(fragment);
+    const canvas=label==="Холст"&&!/дублировочн|вставк|заплат|реставрационн[а-я]* холст/iu.test(fragment);
+    if(canvas)role="основа";
+    if(label==="Грунт")role="грунт";
+    const planned=kind==="operation"&&status==="план";
+    const rest=planned?text.slice(start+fragment.length-fragment.toLowerCase().lastIndexOf(hit[0].toLowerCase()),start+210):"";
+    const skipped=planned&&/^\s*[,;]?\s*(?:но|однако|а|фактически)\s+(?:фактически\s+)?не\s+(?:был[оаи]?\s+)?(?:выполн|провод|провед|осуществ)/iu.test(rest);
+    if(skipped)status="план · не выполнено";
+    const layer=canvas?"основа":role==="подрамник"?role:[[/поновлен|поздн\S* запис/i,"поновление"],[/загрязн/,"загрязнение"],[/примес/,"примесь"],[/старени|деградац/,"старение"],[/реставрацион/,"реставрация"],[/грунт/,"грунт"],[/в живописи|красочн/,"красочный слой"],[/авторск|первоначальн/,"авторский слой"]].find(([re])=>re.test(fragment.toLowerCase()))?.[1]||"слой не установлен";
     if(label==="Пигменты"&&rules.some(r=>r.kind==="pigment"&&r.label!==label&&[...text.slice(end,end+50).matchAll(r.re)].some(m=>/^\s*$/u.test(text.slice(end,end+m.index)))))continue;
     const period=/в (?:1[5-9][0-9]{2}) году|ранее|прежн|предыдущ|прошл[а-я]+ реставрац/iu.test(fragment)?"историческое упоминание":"период не установлен";
-    found.push({kind,end,period,role,label:kind==="parameter"?hit[0]:label,fragment:refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
+    found.push({kind,end,period,role,...(planned?{planned,performed:skipped?false:null}:{}),label:kind==="parameter"?hit[0]:label,fragment:skipped?text.slice(start,end+tail.length):refuted?fragment+tail.slice(tail.indexOf(",")):fragment,start,status,layer});
    }
   }
   found.sort((a,b)=>a.start-b.start||b.end-a.end);
@@ -182,9 +195,10 @@ window.StudioEvidence = (() => {
    return true;
   });
  }
- const eligible=e=>!["рама","подрамник","оборудование"].includes(e.role)&&e.period!=="историческое упоминание"&&!["предположение","требует проверки","отрицание","литература","не подтверждено","маркировка"].includes(e.status);
+ const eligible=e=>e.performed!==false&&!["рама","подрамник","оборудование"].includes(e.role)&&e.period!=="историческое упоминание"&&!["предположение","требует проверки","отрицание","литература","не подтверждено","маркировка"].includes(e.status);
  const unique = xs=>[...new Set(xs)];
- function keywords(entities) {
+ function keywords(entities,subject="") {
+  if(subject==="подрамник"&&entities.some(e=>e.role===subject))return ["stretcher","wood"];
   const ids=new Set(entities.filter(eligible).map(e=>e.label));
   return rules.filter(r=>ids.has(r.label)&&r.en&&targets.includes(r.kind)).sort((a,b)=>targets.indexOf(a.kind)-targets.indexOf(b.kind)).map(r=>r.en).slice(0,3);
  }
@@ -228,9 +242,9 @@ window.StudioEvidence = (() => {
   }
   return [...best.values()].sort((a,b)=>b.score-a.score)
  }
- function review(text,records) {
+ function review(text,records,subject="") {
   const entities=extract(text);
-  const items=entities.filter(x=>targets.includes(x.kind)&&eligible(x)&&x.label!=="Сурик (вид не указан)");
+  const items=entities.filter(x=>targets.includes(x.kind)&&(subject==="подрамник"?x.role===subject&&eligible({...x,role:""}):eligible(x))&&x.label!=="Сурик (вид не указан)");
   const terms=unique(items.map(x=>x.label));
   const tests=rules.filter(r=>terms.includes(r.label));
   const evidence=[];
@@ -297,10 +311,22 @@ window.StudioEvidence = (() => {
     findings.push(item);used.add(first.record);
    }
   }
-  return {entities,findings,refs:[...used]};
+  const groups=new Map();
+  // One publication / edition, distinct addresses and distinct passport contexts.
+  const contexts=new Map(terms.map(term=>[term,items.filter(x=>x.label===term)]));
+  for(const hit of [...evidence,...findings.filter(x=>x.entry.label==="Сходный текст").map(x=>x.hit)]){
+   const p=hit.record,id=JSON.stringify([p.sha256||doi(p.doi)||p.id||p.url||citation(p),p.edition,p.year,p.originalFormat]);
+   if(!groups.has(id))groups.set(id,{record:p,excerpts:new Map()});
+   const group=groups.get(id),address=JSON.stringify([hit.page,hit.type,hit.quote]);
+   if(!group.excerpts.has(address))group.excerpts.set(address,{...hit,entries:new Set()});
+   const entries=group.excerpts.get(address).entries;
+   for(const e of contexts.get(hit.term)||findings.filter(x=>x.hit===hit).map(x=>x.entry))entries.add(e);
+  }
+  const publications=[...groups.values()].map(g=>({record:g.record,excerpts:[...g.excerpts.values()].map(h=>({...h,entries:[...h.entries]}))}));
+  return {entities,findings,refs:[...used],publications};
  }
  function lines(report) {
-  const lines=["Научная рецензия","Совпадение терминов не подтверждает безопасность или применимость вмешательства."];
+  const lines=["Автоматическая подборка литературы","Совпадение терминов не подтверждает безопасность или применимость вмешательства."];
   for(const [key,label] of Object.entries(labels)){
    const terms=unique(report.entities.filter(x=>x.kind===key).map(x=>x.label+" ("+x.status+")"));
    if(terms.length)lines.push(label+" — "+terms.join(", "));
@@ -327,5 +353,5 @@ window.StudioEvidence = (() => {
    studies:entities.filter(e=>e.kind==="method").slice(0,25).map(e=>e.fragment),
    references:unique(text.match(/10\.\d{4,9}\/[^\s,]+|https?:\/\/\S+|(?:^|\n)\s*\[\d+\][^\n]+/g)||[]).slice(0,50)};
  }
- return {passages,labels,extract,keywords,review,lines,archive,norm,doi,source,citation,unique};
+ return {passages,labels,context,classify,extract,keywords,review,lines,archive,norm,doi,source,citation,unique};
 })();

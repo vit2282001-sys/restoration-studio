@@ -9,6 +9,7 @@ with sync_playwright() as pw:
  p.set_default_timeout(5000)
  p.goto((Path(__file__).resolve().parents[1] / 'Restoration-Reference-2.7.0-Windows.html').as_uri())
  print('topics',p.evaluate('wikiQueue("all",["ru","en"],0,"wikipedia","").tasks.length'))
+ p.click('#filtersToggle')
  p.get_by_text('Wikimedia · загрузить').click()
  assert 'Общая химия' in p.inner_text('#reader')
  p.click('#dismiss')
@@ -40,6 +41,7 @@ with sync_playwright() as pw:
  print(p.inner_text('#importStatus'))
  p.reload()
  p.route('https://en.wikibooks.org/**',wiki)
+ p.click('#filtersToggle')
  p.get_by_text('Продолжить · 0/1').click()
  for _ in range(100):
   if p.evaluate('!activeDownload'):break
@@ -88,6 +90,7 @@ with sync_playwright() as pw:
  assert hits==['New','Fallback','Fallback','Missing']
  assert 'уже есть 27' in p.inner_text('#importStatus') and 'добавлено 2' in p.inner_text('#importStatus')
  p.reload()
+ p.click('#filtersToggle')
  p.locator('details:has(pre) summary').first.click()
  assert 'Нет страницы · Missing' in p.inner_text('details pre')
  p.get_by_text('Повторить недостающие').click()

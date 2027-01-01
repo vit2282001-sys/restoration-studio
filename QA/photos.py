@@ -220,7 +220,7 @@ with sync_playwright() as pw:
    h=hashlib.sha256(x).hexdigest()
    assert dest.evaluate('async h=>encodedWord(new Uint8Array(await (await StudioResearchStore.get("original:"+h)).arrayBuffer()))',h)==base64.b64encode(x).decode()
   if os.environ.get("STUDIO_I1"):
-   assert dest.evaluate("async()=> (await StudioResearchStore.get('lab:photo-test')).some(x=>x.quote==='Первый фрагмент')")
+   assert dest.evaluate("async()=> getDoc('photo-test').readingLinks.some(x=>x.quote==='Первый фрагмент')")
    assert dest.evaluate("async()=> (await StudioResearchStore.get('albums:photo-test'))[0].items.length===3")
    if mode=="frames":dest.evaluate("state=>call('save',{state})",registry)
    dest.reload();dest.wait_for_function("()=>ready")

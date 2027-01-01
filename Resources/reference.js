@@ -1478,7 +1478,7 @@ const layout=(()=>{
   if(["research","micro"].includes(kind)&&cfg.mode==="list")data=data.slice(0,3);
   if(kind==="treatments"&&cfg.mode==="list")data=[data[0],data[3],data.slice(1,3).filter(Boolean).join(" · ")];
   if(cfg.mode==="cards"){target.append(card);return}
-  const table=cfg.mode==="table",row=table?target.insertRow():node("div","","compact-entry"+(cfg.mode==="palette"?" sample-entry":""));
+  const table=cfg.mode==="table",row=table?target.insertRow():node(["publications","shelf"].includes(kind)?"article":"div","","compact-entry"+(cfg.mode==="palette"?" sample-entry":""));
   const title=node("button",data[0],"entry-title");title.type="button";title.onclick=open||(()=>{
    const d=$("#reader");$("#reading").scrollTop=0;$("#readTitle").textContent=data[0];$("#reading").replaceChildren(card);d.showModal();
   });
@@ -2947,7 +2947,7 @@ if(focusCard&&/^[a-z0-9-]+$/.test(focusCard)){
 
 // Only resolve a catalogue ID inside this frame. No document text, file path or URL from the parent.
 if(section==="library"&&platformName.startsWith("embedded")&&parent!==window&&
-   /^[a-z0-9-]+$/.test(focusCard||"")&&/^[1-9][0-9]{0,5}$/.test(reviewPage||"")){
+   /^[a-z0-9_-]+$/i.test(focusCard||"")&&/^[1-9][0-9]{0,5}$/.test(reviewPage||"")){
  (async()=>{
   const page=Number(reviewPage);
   let ok=false;
@@ -2957,6 +2957,7 @@ if(section==="library"&&platformName.startsWith("embedded")&&parent!==window&&
     await StudioLocal.loadManaged(nativeRequest);
     record=STUDIO_OPEN_PDF_CATALOG.find(x=>x.id===focusCard);
    }
+   if(!record)record=(await pdfAll()).find(x=>x.id===focusCard&&x.blob);
    if(!record||page>record.pageCount)throw Error("Указанная страница недоступна.");
    await pdfOpen(record,page);
    ok=$("#pdfViewer").open&&activePdfRecord?.id===focusCard&&Number($("#pdfPage").value)===page;
