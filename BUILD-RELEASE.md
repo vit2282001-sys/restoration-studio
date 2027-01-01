@@ -68,3 +68,22 @@ CI=true GITHUB_ACTIONS=false STUDIO_ARCH=x86_64 bash build-dmg.command
 Из корня запустить `python3 -B QA/pack.py`, `python3 -B Tests/standalone_pack.py`, `node Tests/science-review.cjs`, `python3 -B QA/science-i4.py`, `python3 -B QA/sidebar.py` и `python3 -B QA/status.py`. Браузерные проверки используют Playwright. Расширенная проверка `node Tests/science-review.cjs "$CATALOG" "$LEDGER"` принимает локальный JSON с items из встроенного и управляемого фондов, создаёт TSV связей вне Git. Отдельно выполнить `node Tests/protocols.cjs "$CATALOG"`.
 
 Для снимка I.4 задать STUDIO_QA_COUNT=212, STUDIO_QA_ARTICLES=92 и STUDIO_QA_PROFILE на изолированное восстановление. Запустить бинарный файл с `--test-reference --test-migration --test-i4`. Проверяются локальные PDF, глава EPUB с якорем, HTML и переход от методики. Числа описывают контрольный снимок. Рабочий профиль для тестов не использовать.
+
+## I.5 · дополнительные проверки Preview
+
+В дополнение к общим проверкам запустить в изолированных профилях
+
+```bash
+node Tests/review-ledger.cjs
+node Tests/review-i5.cjs
+node Tests/variants-i5.cjs
+python3 -B QA/catalog-i5.py
+python3 -B QA/review-i5.py
+python3 -B QA/unified.py
+python3 -B QA/reviewer.py
+python3 -B QA/h2.py
+```
+
+Переменная STUDIO_BLANK задаёт путь к чистой форме DOCX для дополнительной проверки экспорта синтетического паспорта. Переменная T при необходимости задаёт локальный каталог результатов вне Git. При проверке корпуса нужен общий items, содержащий и встроенные записи из open-pdf-catalog.js с текстовыми индексами. Отдельный каталог управляемых PDF исключает необходимые встроенные источники.
+
+Для кода 6762a0a локально проверены 30 сценариев Node и 23 браузерных сценария, генерация автономного HTML и Windows x64 ZIP с проверкой компонентов и содержимого. На Mac arm64 проверены чистый профиль WKWebView с восстановлением проекта и фотографий, копия фонда с переходом к Смальте, PDF, EPUB, HTML и связанные материалы. Проверены Word и PDF на синтетическом примере, пять страниц паспорта и одна страница отдельной рецензии. Установку проводить только после проверки данных и архивной сборки согласно разделу об обновлениях.
